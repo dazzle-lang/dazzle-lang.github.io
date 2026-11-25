@@ -1,0 +1,66 @@
+// Threads with no data races, checked at compile time. `parallel for` runs a loop's passes
+// on every core, each given an element no other pass is given; `parallel { … }` runs calls
+// side by side, none touching what another writes. Try writing `total += p.x` inside the
+// loop, or `report(&w.positions)` beside `physics` in the block.
+struct Particle {
+    pub x:     f32
+    pub speed: f32
+    pub trail: List<f32>
+}
+
+struct World {
+    pub positions: List<f32>
+    pub speeds:    List<f32>
+    pub names:     List<String>
+}
+
+static STEPS: Atomic<u32> = Atomic<u32>(0)
+
+fn physics(positions: &mut List<f32>, speeds: &List<f32>, dt: f32) {
+    for i, &mut p in positions.indexed() {
+        p += speeds[i] * dt
+    }
+    STEPS.add(1)
+}
+
+fn label(names: &mut List<String>, count: usize) kills names@items {
+    for i in 0..count {
+        names.push(format!("unit {}", i))
+    }
+    STEPS.add(1)
+}
+
+fn report(positions: &List<f32>) {
+    println!("{} positions", positions.len())
+}
+
+fn main() {
+    let mut particles = List<Particle>()
+    for i in 0..10000 {
+        particles.push(Particle{ x: 0.0, speed: i as f32 * 0.01, trail: List<f32>() })
+    }
+    let dt: f32 = 0.5
+    for _ in 0..3 {
+        parallel for &mut p in particles {
+            p.x += p.speed * dt
+            p.trail.push(p.x)
+        }
+    }
+    let mut total: f32 = 0.0
+    for &p in particles {
+        total += p.x
+    }
+    println!("particles moved {} in all, the last {} steps", total, particles[9999].trail.len())
+
+    let mut w = World{ positions: List<f32>(), speeds: List<f32>(), names: List<String>() }
+    for i in 0..100 {
+        w.positions.push(0.0)
+        w.speeds.push(i as f32)
+    }
+    parallel {
+        physics(&mut w.positions, &w.speeds, dt)
+        label(&mut w.names, 100)
+    }
+    report(&w.positions)
+    println!("{} at {}, after {} systems", w.names[99], w.positions[99], STEPS.load())
+}

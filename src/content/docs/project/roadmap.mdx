@@ -137,6 +137,6 @@ Every recorded run is now kept, so a change that makes Dazzle's side slower show
 - **The editor:** incremental analysis, and the rest of the quick fixes.
 - **Microcontrollers:** builds with no heap and no operating system, for boards such as an Arduino Uno and an STM32.
 - **The web:** the same game running in a browser, through Emscripten.
-- **Threads:** a mutex, atomics and a job system.
+- **Threads**, for 0.3: atomics, a mutex, `spawn`, `Send` and `Share`, `#[main_thread]`, `parallel { … }`, `lends` and `parallel for` are built. A pool of workers, an `Rc` in parallel code, ECS queries in parallel and ThreadSanitizer in CI are next. The [Threads](/tour/threads/) tour shows what works today.
 
 Not planned for now: **Jolt Physics**, the other C++ library once planned beside ImGui. The milestones are in [spec §19](/spec/19-roadmap/).

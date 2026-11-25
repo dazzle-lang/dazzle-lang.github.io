@@ -17,8 +17,10 @@ export const COMPILERS = [
  * `-fwrapv` is the language's, not an option: Dazzle's integer arithmetic wraps (spec
  * §5.1), and without it an optimiser may assume a signed overflow never happens. The
  * program is one translation unit, so link-time optimisation would add nothing.
+ * `-pthread`, as `dz build` links with: `parallel for`, `parallel { … }` and `spawn` start
+ * threads (spec §22.3), and Compiler Explorer's runner gives them more than one core.
  */
-export const FLAGS = '-std=c++17 -fno-exceptions -fno-rtti -fwrapv -O1';
+export const FLAGS = '-std=c++17 -fno-exceptions -fno-rtti -fwrapv -O1 -pthread';
 
 const lines = (output) => (output ?? []).map((l) => l.text).join('\n');
 

@@ -71,7 +71,14 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 ## Handles
 
 - **`Box<T>`** owns one value behind a pointer: for a recursive type, or a value whose type is a base and whose contents are a derived struct. Dropping it drops the whole value.
-- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Both are single-threaded.
+- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Neither reaches parallel code yet: their counts are to become atomic in a program that runs anything at once ([Threads](/tour/threads/#what-is-not-built-yet)).
+
+## Threads
+
+- **`spawn(entry, value)`** runs a function on a new thread with one value moved to it, and returns a **`Thread`**, whose `join()` waits for it.
+- **`Atomic<T>`**, for a `bool` or an integer: `load`, `store`, `swap`, `compare_exchange`, `add` and `sub`, sequentially consistent.
+- **`Mutex<T>`**: `lock()` returns a `MutexGuard<T>` that unlocks when it is dropped, and whose `get()` and `get_mut()` cannot outlive it.
+- **`Send`** and **`Share`**, worked out from a type's fields, say what may reach another thread. **`ParallelIterate`** is what a container's iterator implements for `parallel for` to split it. The [Threads](/tour/threads/) tour has the language side: `parallel for` and `parallel { … }`.
 
 ## Math
 

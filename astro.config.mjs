@@ -57,6 +57,7 @@ export default defineConfig({
 						'tour/safety',
 						'tour/memory-placement',
 						'tour/ownership',
+						'tour/threads',
 						'tour/errors',
 						'tour/cpp-interop',
 						'tour/tooling',
