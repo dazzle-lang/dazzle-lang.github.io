@@ -31,6 +31,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 | Copy semantics | `Copy` is bitwise; `Clone` is explicit | Plain data copies with nothing declared; everything else moves, and `a.clone()` copies, through an `impl Clone` copy constructor where a type needs one |
 | Inheritance | None | Single struct inheritance with `virtual`/`override`, opt-in |
 | Function overloading | None | None for now; default arguments cover most of it |
+| Any number of type parameters | None: a trait over tuples or function types is implemented once per arity, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as C++ has them |
 | Output | Machine code through LLVM | Standard C++17, compiled by clang++, g++ or a vendor's compiler |
 | C++ libraries | Bindings through bindgen, cxx or similar | Built from source and imported directly, classes and overloaded methods included |
 | Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are on the roadmap |

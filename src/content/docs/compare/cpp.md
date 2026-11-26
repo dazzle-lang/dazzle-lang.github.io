@@ -24,6 +24,7 @@ Dazzle is meant as a replacement for C++ wherever it is used, and it compiles *t
 | `new` and `delete`, or an allocator passed by hand | **Placed by the compiler**: a scope's region when it can prove that safe, otherwise the heap; ordinary code names no allocator |
 | Exceptions, or error codes nobody checks | **Errors as values**: `!->` on the signature, one `or` clause to handle it, and an unhandled failure is a compile error |
 | Templates checked at instantiation, with long error traces | **Generics checked at the definition**, against their bounds, then monomorphized by Dazzle |
+| Variadic templates, `Ts...` and `f(g(args)...)` | **[Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs)**, `<..T>` and `f(..g(args))`, checked at the definition like any generic |
 | Headers, include order, the preprocessor | **Modules**: a `dazzle.toml` per module, no headers, declaration order irrelevant |
 | `public` by convention, `struct` members public by default | **Private by default**, enforced by the compiler |
 | Implicit numeric conversions | **None**: `as` casts you can see |

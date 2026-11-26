@@ -183,21 +183,16 @@ The attribute is checked against the body both ways, as a `kills` clause is, and
 
 ## Threads of their own, atomics and a mutex
 
-`spawn(entry, value)` runs `entry(value)` on a new thread and returns a `Thread`, whose `join()` waits for it. The value moves to the thread, so it must be `Send`. A thread shares what it finds through an **`Atomic<T>`**, for a `bool` or an integer, or a **`Mutex<T>`**, whose `lock()` returns a guard that unlocks when it is dropped:
+`spawn(entry, args…)` runs `entry(args…)` on a new thread and returns a `Thread`, whose `join()` waits for it. It takes any number of arguments, each of its own type, through a [type parameter pack](/tour/types-and-generics/#any-number-of-types-packs); they move to the thread, so each must be `Send`. A thread shares what it finds through an **`Atomic<T>`**, for a `bool` or an integer, or a **`Mutex<T>`**, whose `lock()` returns a guard that unlocks when it is dropped:
 
 ```dz
 static DONE: Atomic<u32> = Atomic<u32>(0)
 
 static TOTAL: Mutex<u64> = Mutex<u64>(0)
 
-struct Job {
-    pub first: u64
-    pub last:  u64
-}
-
-fn sum_range(job: Job) {
+fn sum_range(first: u64, last: u64) {
     let mut sum: u64 = 0
-    for n in job.first..job.last {
+    for n in first..last {
         sum += n
     }
     let mut held = TOTAL.lock()
@@ -207,8 +202,8 @@ fn sum_range(job: Job) {
 }
 
 fn main() {
-    let mut low = spawn(sum_range, Job{ first: 0, last: 500000 })
-    let mut high = spawn(sum_range, Job{ first: 500000, last: 1000000 })
+    let mut low = spawn(sum_range, 0, 500000)
+    let mut high = spawn(sum_range, 500000, 1000000)
     low.join()
     high.join()
     let held = TOTAL.lock()
@@ -247,7 +242,7 @@ It is held to the body as `kills` is, and `dz fix` writes it. Only what may own 
 | An `Rc` or a `Weak` in parallel code. It is refused for now; its counts will be atomic in a program that runs anything at once, and plain in one that does not | [T-0266](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0266-rc-or-weak-in-parallel-block.md) |
 | Results from a `parallel` block: each call returns nothing, and writes its result through a `&mut` argument | [T-0267](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0267-parallel-block-hands-back-its-calls.md) |
 | A `parallel for` over an ECS query keyed by component type, `parallel for _, &mut p, &v in w.query<&mut Position, &Velocity>()` | [§22.8](/spec/22-threads/#228-queries-keyed-by-type) |
-| A pool of workers that stays, so a loop each frame stops starting threads (the job system), and `spawn!` | [T-0011](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0011-threads-mutex-atomics-job-system.md) |
+| Jobs a program hands the pool of workers itself, with dependencies between them: the rest of the job system | [T-0011](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0011-threads-mutex-atomics-job-system.md) |
 | A way for a `parallel for` to collect, such as two units striking one target | [§22.3](/spec/22-threads/#223-running-at-the-same-time) |
 | A function given a `&mut` and a `&` to one value, which then writes through one and reads through the other at the same time. Dazzle allows both to reach one function on one thread, so this is a data race safe code can still write | [T-0268](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0268-two-parameters-that-may-be-one.md) |
 | The whole test suite run under ThreadSanitizer in CI | [T-0248](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0248-threadsanitizer-job-in-ci.md) |
