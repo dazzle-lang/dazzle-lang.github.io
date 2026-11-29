@@ -138,7 +138,15 @@ const KINDS = [
 	{ key: debug ? 'debug_rebuild' : 'rebuild', label: 'one-line change' },
 ].filter((k) => latest.results.every((r) => r[k.key]?.phases));
 const hasPhases = KINDS.length > 0;
-const buildMax = Math.max(...latest.results.flatMap((r) => KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp])));
+// Rust's builds, one figure a program whatever the C++ compiler: the median of its
+// versions'. Runs from before they were measured in all four ways show none.
+const rustBuild = (p, k) => {
+	const rr = rustOf(latest, p);
+	return rr && KINDS.every((x) => rr[x.key] != null) ? rr[k] : null;
+};
+const buildMax = Math.max(
+	...latest.results.flatMap((r) => KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp, rustBuild(r.program, k.key) ?? 0])),
+);
 const s1 = (t) => (t >= 1 ? `${t.toFixed(2)} s` : `${Math.round(t * 1000)} ms`);
 const phaseRows = hasPhases ? Object.keys(latest.results[0][KINDS[0].key].phases) : [];
 const buildFlags = debug ? '-O0 -g' : flags;
@@ -277,13 +285,33 @@ const buildFlags = debug ? '-O0 -g' : flags;
 							);
 						});
 					})}
+					{KINDS.filter((k) => rustBuild(p, k.key) != null).map((k) => {
+						const t = rustBuild(p, k.key);
+						// Over clang's C++, which shares Rust's backend, as for run time.
+						const llvm = find(latest, p, 'clang++') ?? find(latest, p, compilers[0]);
+						return (
+							<div class="pair">
+								<div class="who">
+									Rust
+									<br />
+									<small>{k.label}</small>
+								</div>
+								<div class="bars">
+									<div class="bar rust" style={`width: ${(100 * t) / buildMax}%`}>
+										<span>Rust {s1(t)}</span>
+									</div>
+								</div>
+								<div class="ratio" title="Rust's build over clang's C++">{(t / llvm[k.key].cpp).toFixed(1)}×</div>
+							</div>
+						);
+					})}
 				</section>
 			))}
 			<p class="legend">
-				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> C++ compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation.
+				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> C++ compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s.
 			</p>
 			<p class="legend">
-				<code>{buildFlags}</code>. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated C++ again and links, and C++ compiles its one file again.
+				<code>{buildFlags}</code>. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated C++ again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
 			</p>
 			{KINDS.map((k) => (
 				<details class="phases-details">
@@ -381,8 +409,10 @@ const buildFlags = debug ? '-O0 -g' : flags;
 							<tr>
 								<td class="run">
 									<a href={COMMIT + run.commit}>{run.commit}</a> <small>{run.date}, {versions(run)}</small>
-									<br />
-									<small>{run.summary}</small>
+									<details class="run-notes">
+										<summary>What changed</summary>
+										<small>{run.summary}</small>
+									</details>
 								</td>
 								{columns.map((c) => {
 									const r = find(run, c.program, c.cxx);
@@ -394,6 +424,8 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				</table>
 			</div>
 			<p class="legend">Run time: Dazzle's over C++'s.</p>
+			<details class="phases-details">
+			<summary>Build time, every run</summary>
 			<div class="table-wrap">
 				<table>
 					<thead>
@@ -448,6 +480,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				</table>
 			</div>
 			<p class="legend">Build time from clean: Dazzle's over C++'s, with both times below it, and the part of Dazzle's spent in its own phases, from reading the manifests to emitting the C++. Where a run measured it, also a rebuild after a one-line change: Dazzle's time, then C++'s.</p>
+			</details>
 		</div>
 	)
 }
@@ -677,6 +710,11 @@ const buildFlags = debug ? '-O0 -g' : flags;
 	td.run {
 		min-width: 14rem;
 		max-width: 24rem;
+	}
+	.run-notes summary {
+		cursor: pointer;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
 	}
 	.legend .key:not(:first-child) {
 		margin-left: 0.9rem;
