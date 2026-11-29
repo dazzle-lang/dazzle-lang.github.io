@@ -261,14 +261,40 @@ fn main() {
 
 ## Reflection with no per-object cost
 
-`typeinfo_of<T>()` reads one static table that describes every type: names, fields, offsets, enum values, union variants, and field tags. Structs carry zero extra bytes. The repository's [`reflect` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/reflect) is a JSON serializer of about 50 lines written against it, honouring tags like these:
+`typeof<T>()` gives a `Type`, and everything about it is asked by calling a function: its name, kind, fields, enum values, union variants and field tags. They are read from one static table the compiler writes, so structs carry zero extra bytes.
 
 ```dz
 struct Stats {
     pub strength: i32 = 0
     pub agility:  f32 = 0 `json:"agi"`
 }
+
+fn describe(t: Type) {
+    if t.generic_type() == typeof<List>() {
+        println!("a list of {}", t.generic_argument(0).name())
+        return
+    }
+    println!("{}", t.name())
+    for &f in t.fields() {
+        let key = f.tag_value("json") or f.name()
+        println!("  {}: {}", key, f.field_type().name())
+    }
+}
+
+fn main() {
+    describe(typeof<Stats>())
+    describe(typeof<List<Stats>>())
+}
 ```
+
+```text
+Stats
+  strength: i32
+  agi: f32
+a list of Stats
+```
+
+`typeof<List>()`, a generic named without arguments, is the generic itself, so one comparison asks whether a type is a list of anything. The repository's [`reflect` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/reflect) is a JSON serializer written against reflection, honouring tags like the one above.
 
 ## Fewer ways to do the same thing
 

@@ -95,7 +95,7 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 
 ## Reflection
 
-`typeinfo_of<T>()` reads one static table describing every type: names, fields, offsets, enum values, union variants and field tags. Structs carry no extra bytes for it. See [Types and generics](/tour/types-and-generics/#reflection-with-no-per-object-cost).
+`typeof<T>()` gives a `Type`, which answers by function call about one static table describing every type: names, fields, offsets, enum values, union variants and field tags. Structs carry no extra bytes for it. See [Types and generics](/tour/types-and-generics/#reflection-with-no-per-object-cost).
 
 ## The traits the language uses
 
