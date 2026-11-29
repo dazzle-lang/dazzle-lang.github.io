@@ -25,6 +25,7 @@ const PROGRAMS = {
 	frame: 'A frame loop refilling a draw list',
 	generics: 'Generic code, six instances',
 	json: 'JSON reader and writer',
+	nbody: 'N-body gravity, on every core',
 	raytrace: 'Ray tracer',
 	words: 'Word count',
 };
@@ -37,7 +38,8 @@ const cxxLabel = (run, cxx) => {
 const cxxName = (cxx) => (cxx === 'clang++' ? 'clang' : 'g++');
 const versions = (run) => Object.keys(run.machine.compilers).map((c) => cxxLabel(run, c)).join(', ');
 const ms = (s) => `${Math.round(s * 1000)} ms`;
-const mib = (k) => (k ? `${(k / 1024).toFixed(0)} MiB` : '—');
+// One decimal under 10 MiB, so the figures beside two bars agree with what the bars say.
+const mib = (k) => (k ? `${(k / 1024).toFixed(k < 10240 ? 1 : 0)} MiB` : '—');
 const ratio = (r) => r.dazzle.median / r.cpp.median;
 // Peak memory hardly depends on the compiler, so a program shows one row for it, the
 // average, when each half's peaks are within 10% of each other across the compilers, and
@@ -82,6 +84,7 @@ const IN_PROSE = {
 	frame: 'the frame loop',
 	generics: 'the generic code',
 	json: 'the JSON reader and writer',
+	nbody: 'n-body gravity',
 	raytrace: 'the ray tracer',
 	words: 'the word count',
 };
@@ -148,12 +151,14 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				const rows = compilers.map((c) => find(latest, p, c)).filter(Boolean);
 				const rust = rustOf(latest, p);
 				const rustRows = rust ? Object.entries(rust.versions) : [];
-				const fastest = Math.min(...rows.map((r) => r.dazzle.median));
 				const max = Math.max(...rows.flatMap((r) => [r.dazzle.median, r.cpp.median]), ...rustRows.map(([, t]) => t.median));
 				const memory = memoryRows(rows);
 				const rustMemory = rustRows.filter(([, t]) => t.peak_kib);
 				const memMax = Math.max(...memory.flatMap((m) => [m.dazzle.peak_kib, m.cpp.peak_kib]), ...rustMemory.map(([, t]) => t.peak_kib));
-				const leanest = Math.min(...memory.map((m) => m.dazzle.peak_kib));
+				// Every figure on the right is its bar over C++'s, Rust's too: over clang's C++
+				// half, which shares Rust's backend, and for memory over the C++ halves' average.
+				const llvm = rows.find((r) => r.cxx === 'clang++') ?? rows[0];
+				const cppPeak = rows.reduce((a, r) => a + r.cpp.peak_kib, 0) / rows.length;
 				return (
 					<section class="program">
 						<h4>{PROGRAMS[p] ?? p}</h4>
@@ -186,7 +191,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 										<span>Rust {ms(t.median)}</span>
 									</div>
 								</div>
-								<div class="ratio" title="Dazzle's faster build over this Rust version">{(fastest / t.median).toFixed(2)}×</div>
+								<div class="ratio" title="This Rust version's time over clang's C++">{(t.median / llvm.cpp.median).toFixed(2)}×</div>
 							</div>
 						))}
 						{memory.length > 0 && <div class="metric">Peak memory</div>}
@@ -212,19 +217,19 @@ const buildFlags = debug ? '-O0 -g' : flags;
 										<span>Rust {mib(t.peak_kib)}</span>
 									</div>
 								</div>
-								<div class="ratio" title="Dazzle's peak over this Rust version's">{(leanest / t.peak_kib).toFixed(2)}×</div>
+								<div class="ratio" title="This Rust version's peak over C++'s">{(t.peak_kib / cppPeak).toFixed(2)}×</div>
 							</div>
 						))}
 					</section>
 				);
 			})}
 			<p class="legend">
-				<span class="key dz" /> Dazzle <span class="key cpp" /> C++. Shorter is better. The figure on the right is Dazzle's over C++'s: how many times as long, or as much memory; below 1.00× Dazzle is ahead.{' '}
+				<span class="key dz" /> Dazzle <span class="key cpp" /> C++. Shorter is better. Every figure on the right is its bar over C++'s: how many times as long, or as much memory; below 1.00× it beats C++.{' '}
 				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest resident set of any of them, averaged over the two compilers, with a row for each where they differ by more than 10%.
 			</p>
 			{(latest.rust ?? []).length > 0 && (
 				<p class="legend">
-					<span class="key rust" /> Rust: built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>) and the standard library alone. Its figure is Dazzle's over Rust's, taking Dazzle's faster or leaner build. The battle is written <a href="#three-languages">three ways</a>.
+					<span class="key rust" /> Rust: built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>) and the standard library alone. Its figure is Rust over C++, like Dazzle's: over clang's C++ half, which shares its backend, and for memory over the C++ halves' average. The battle is written <a href="#three-languages">three ways</a>.
 				</p>
 			)}
 			<p class="legend">
