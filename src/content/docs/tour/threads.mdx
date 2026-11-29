@@ -240,6 +240,14 @@ fn update(enemies: &mut List<Enemy>, dt: f32) kills enemies[*].seen@items lends 
 }
 ```
 
+A function type says it too, `fn(w: &mut World) kills w lends w`, so an ECS can keep systems in a list and some of them can split their loops. A function that lends nothing fits the same list:
+
+```dz
+let mut systems = List<fn(w: &mut World) kills w lends w>()
+systems.push(movement)        // loops with `parallel for`
+systems.push(naming)          // an ordinary system
+```
+
 It is held to the body as `kills` is, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. Nothing is locked or checked at run time. A program pays for threads only in what it gives them.
 
 ## What is not built yet
