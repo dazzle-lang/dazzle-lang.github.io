@@ -112,7 +112,7 @@ Each half is built two ways, three times each, and the median is shown: **from c
 </Tabs>
 
 <Aside type="note" title="Where the build time goes">
-**In release, Dazzle builds faster than Rust on every program**: 0.36–1.30 s from clean against 1.37–1.68 s. A one-line change takes Rust as long as a build from clean, 1.34–1.66 s, since its release profile optimises the whole program again; Dazzle takes 0.31–1.20 s.
+**In release, against Rust optimised the same way** (whole-program LTO), Dazzle builds every program here faster: 0.36–1.30 s from clean against 1.37–1.68 s, and 0.31–1.20 s after a one-line change against 1.34–1.66 s. That is not cargo's default release profile, which has no LTO and builds much faster. It was not measured for these programs; [at 100 modules](#at-scale) it builds several times faster than Dazzle.
 
 **In debug, Rust builds faster than Dazzle on every program.** From clean, Dazzle takes 0.20–0.73 s and Rust 0.13–0.24 s. After a one-line change, Dazzle takes 0.15–0.35 s and Rust 0.08 s, since `rustc` compiles only what changed in a file, where Dazzle compiles all the C++ the program's own file became and links again.
 
@@ -127,19 +127,31 @@ These programs are small, a single file each but for the battle's two modules, w
 
 | 100 modules, about 50,000 lines | Dazzle | C++ | Rust, a crate per module | Rust, one crate |
 |---|---:|---:|---:|---:|
-| From clean | 8.2 s | 5.2 s | 4.8 s | 2.8 s |
-| Nothing changed | 0.01 s | 0.05 s | 0.06 s | 0.01 s |
-| A module nothing depends on changed | 0.90 s | 1.09 s | 0.22 s | 0.59 s |
-| The module everything depends on changed | 0.89 s | 0.98 s | 2.86 s | 0.60 s |
+| From clean | 7.8 s | 5.2 s | 4.9 s | 2.8 s |
+| Nothing changed | 0.01 s | 0.05 s | 0.07 s | 0.01 s |
+| A module nothing depends on changed | 0.81 s | 1.10 s | 0.23 s | 0.59 s |
+| The module everything depends on changed | 0.80 s | 1.00 s | 2.90 s | 0.60 s |
 
 | 50 modules, about 25,000 lines | Dazzle | C++ | Rust, a crate per module | Rust, one crate |
 |---|---:|---:|---:|---:|
-| From clean | 3.5 s | 2.6 s | 2.4 s | 1.5 s |
+| From clean | 3.3 s | 2.6 s | 2.4 s | 1.5 s |
 | Nothing changed | 0.01 s | 0.01 s | 0.03 s | 0.01 s |
-| A module nothing depends on changed | 0.53 s | 0.68 s | 0.16 s | 0.32 s |
-| The module everything depends on changed | 0.53 s | 0.63 s | 1.37 s | 0.33 s |
+| A module nothing depends on changed | 0.49 s | 0.69 s | 0.16 s | 0.33 s |
+| The module everything depends on changed | 0.49 s | 0.64 s | 1.37 s | 0.33 s |
 
-**From clean, Dazzle is the slowest of the four**: 5.7 s of its 8.2 s at 100 modules is the C++ compiler, and 2.3 s its own front end. After an edit it is ahead of C++ at every size, and its cost does not depend on which module changed: an edit inside a function body leaves the modules above it alone ([T-0197](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0197-edit-re-runs-ownership-instantiation-emission.md), [T-0198](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0198-body-only-edit-module-others-depend.md)), where a Rust project of many crates compiles every dependent again. Of the 0.90 s after an edit, 0.65 s is Dazzle's front end, which still reads the whole program on every build; deciding where values live is 0.32 s of it.
+**In debug, Dazzle is the slowest of the four from clean**: most of its 7.8 s at 100 modules is the C++ compiler. After an edit it is ahead of C++ at every size, and its cost does not depend on which module changed: an edit inside a function body leaves the modules above it alone ([T-0197](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0197-edit-re-runs-ownership-instantiation-emission.md), [T-0198](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0198-body-only-edit-module-others-depend.md)), where a Rust project of many crates compiles every dependent again. Of the 0.81 s after an edit, about 0.56 s is Dazzle's front end, which still reads the whole program on every build.
+
+**In release, Dazzle is still well behind Rust's default profile from clean.** One build of each, with clang:
+
+| 100 modules, release | From clean | One module changed |
+|---|---:|---:|
+| Dazzle | 18.0 s | 1.4 s |
+| Rust, one crate, cargo's default | 3.9 s | 3.9 s |
+| Rust, a crate per module, cargo's default | 5.6 s | 0.3 s |
+| Rust, one crate, with LTO | 64.6 s | 64.6 s |
+| Rust, a crate per module, with LTO | 41.8 s | 36.9 s |
+
+With clang, `dz build --release` links with ThinLTO, which keeps what it optimised, so a link after an edit redoes only what the edit reaches: 6.1 s when the module everything imports changed, and 3.2 s for the first edit after a clean build. It was full LTO until 2026-11-29, 37.8 and 27.2 s, and `--shipping` still is, for a program a few percent faster.
 
 Every size, with g++ too, is in [`SCALE.md`](https://github.com/dazzle-lang/Dazzle/blob/master/tests/bench_programs/SCALE.md), which also says what changed between runs.
 

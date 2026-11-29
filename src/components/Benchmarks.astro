@@ -70,7 +70,8 @@ const find = (run, p, c) => run.results.find((r) => r.program === p && r.cxx ===
 const rustOf = (run, p) => (run.rust ?? []).find((rr) => rr.program === p);
 const rustc = latest.machine.rustc?.match(/rustc (\d+\.\d+)/)?.[1];
 // A program written once in Rust needs no name for the version.
-const versionName = (v, versions) => (versions.length > 1 ? v : 'Rust');
+const rustLabel = rustc ? `Rust ${rustc}` : 'Rust';
+const versionName = (v, versions) => (versions.length > 1 ? v : rustLabel);
 
 // The history chart: one line per compiler, the geometric mean of its ratios per run, over
 // the programs every run measured. A program added later is left out of the line, so the
@@ -185,12 +186,6 @@ const buildFlags = debug ? '-O0 -g' : flags;
 								<div class="ratio">{ratio(r).toFixed(2)}×</div>
 							</div>
 						))}
-						{rustRows.length > 0 && (
-							<div class="metric">
-								Rust{rustc ? ` ${rustc}` : ''}
-								{rustRows.length > 1 ? ', three ways' : ''}
-							</div>
-						)}
 						{rustRows.map(([v, t]) => (
 							<div class="pair">
 								<div class="who">{versionName(v, rustRows)}</div>
@@ -232,12 +227,12 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				);
 			})}
 			<p class="legend">
-				<span class="key dz" /> Dazzle <span class="key cpp" /> C++. Shorter is better. Every figure on the right is its bar over C++'s: how many times as long, or as much memory; below 1.00× it beats C++.{' '}
+				<span class="key dz" /> Dazzle <span class="key cpp" /> C++ <span class="key rust" /> Rust. Shorter is better. Every figure on the right is its bar over C++'s: how many times as long, or as much memory; below 1.00× it beats C++.{' '}
 				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest resident set of any of them, averaged over the two compilers, with a row for each where they differ by more than 10%.
 			</p>
 			{(latest.rust ?? []).length > 0 && (
 				<p class="legend">
-					<span class="key rust" /> Rust: built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>) and the standard library alone. Its figure is Rust over C++, like Dazzle's: over clang's C++ half, which shares its backend, and for memory over the C++ halves' average. The battle is written <a href="#three-languages">three ways</a>.
+					Rust is built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>) and the standard library alone. Its figure is Rust over C++, like Dazzle's: over clang's C++ half, which shares its backend, and for memory over the C++ halves' average. The battle is written <a href="#three-languages">three ways</a>.
 				</p>
 			)}
 			<p class="legend">
@@ -254,55 +249,50 @@ const buildFlags = debug ? '-O0 -g' : flags;
 			{programs.map((p) => (
 				<section class="program">
 					<h4>{PROGRAMS[p] ?? p}</h4>
-					{compilers.map((c) => {
-						const r = find(latest, p, c);
-						if (!r) return null;
-						return KINDS.map((k) => {
-							const b = r[k.key];
-							const parts = buildParts(b);
-							return (
-								<div class="pair">
-									<div class="who">
-										{cxxLabel(latest, c)}
-										<br />
-										<small>{k.label}</small>
-									</div>
-									<div class="bars">
-										<div class="stack" style={`width: ${(100 * b.dazzle) / buildMax}%`} title={parts.map((x) => `${x.label}: ${s1(x.t)}`).join('\n')}>
-											{/* In milliseconds: flex-grow values summing to under 1 fill only that
-											fraction of the bar, which a build under a second would. */}
-											{parts.map((x) => (
-												<div class={`seg ${x.key}`} style={`flex-grow: ${x.t * 1000}`} />
-											))}
-											<span class="stack-label">Dazzle {s1(b.dazzle)}</span>
-										</div>
-										<div class="bar cpp" style={`width: ${(100 * b.cpp) / buildMax}%`}>
-											<span>C++ {s1(b.cpp)}</span>
-										</div>
-									</div>
-									<div class="ratio">{(b.dazzle / b.cpp).toFixed(1)}×</div>
-								</div>
-							);
-						});
-					})}
-					{KINDS.filter((k) => rustBuild(p, k.key) != null).map((k) => {
+					{KINDS.map((k) => {
 						const t = rustBuild(p, k.key);
 						// Over clang's C++, which shares Rust's backend, as for run time.
 						const llvm = find(latest, p, 'clang++') ?? find(latest, p, compilers[0]);
 						return (
-							<div class="pair">
-								<div class="who">
-									Rust
-									<br />
-									<small>{k.label}</small>
-								</div>
-								<div class="bars">
-									<div class="bar rust" style={`width: ${(100 * t) / buildMax}%`}>
-										<span>Rust {s1(t)}</span>
+							<>
+								<div class="metric">{k.label}</div>
+								{compilers.map((c) => {
+									const r = find(latest, p, c);
+									if (!r) return null;
+									const b = r[k.key];
+									const parts = buildParts(b);
+									return (
+										<div class="pair">
+											<div class="who">{cxxLabel(latest, c)}</div>
+											<div class="bars">
+												<div class="stack" style={`width: ${(100 * b.dazzle) / buildMax}%`} title={parts.map((x) => `${x.label}: ${s1(x.t)}`).join('\n')}>
+													{/* In milliseconds: flex-grow values summing to under 1 fill only that
+													fraction of the bar, which a build under a second would. */}
+													{parts.map((x) => (
+														<div class={`seg ${x.key}`} style={`flex-grow: ${x.t * 1000}`} />
+													))}
+													<span class="stack-label">Dazzle {s1(b.dazzle)}</span>
+												</div>
+												<div class="bar cpp" style={`width: ${(100 * b.cpp) / buildMax}%`}>
+													<span>C++ {s1(b.cpp)}</span>
+												</div>
+											</div>
+											<div class="ratio">{(b.dazzle / b.cpp).toFixed(1)}×</div>
+										</div>
+									);
+								})}
+								{t != null && (
+									<div class="pair">
+										<div class="who">{rustLabel}</div>
+										<div class="bars">
+											<div class="bar rust" style={`width: ${(100 * t) / buildMax}%`}>
+												<span>Rust {s1(t)}</span>
+											</div>
+										</div>
+										<div class="ratio" title="Rust's build over clang's C++">{(t / llvm[k.key].cpp).toFixed(1)}×</div>
 									</div>
-								</div>
-								<div class="ratio" title="Rust's build over clang's C++">{(t / llvm[k.key].cpp).toFixed(1)}×</div>
-							</div>
+								)}
+							</>
 						);
 					})}
 				</section>
@@ -592,12 +582,6 @@ const buildFlags = debug ? '-O0 -g' : flags;
 	.seg.other,
 	.key.other {
 		background: #6b7280;
-	}
-	.build .pair {
-		grid-template-columns: 6.5rem 1fr 3.5rem;
-	}
-	.who small {
-		font-size: var(--sl-text-xs);
 	}
 	.phases-details {
 		margin-top: 0.8rem;
