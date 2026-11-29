@@ -17,19 +17,19 @@ The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) inclu
 
 Ownership transfers with `sends`, so the compiler places memory across calls. Values move by default, and a copy is written `a.clone()`. Builds keep what they compiled: a debug build of a small program from clean is as fast as its C++, and an edit to a 100-module program rebuilds faster than `make` does the same program in C++. The standard library has `BinaryHeap`, `Deque` and `BitSet`, and traits may have generic methods.
 
-The SDL3 example's Dear ImGui panel is written as C++ writes it, `ImGui::Begin` and `ImGui::Text`, and its ImGui is fetched with git and pinned by a lockfile, as any dependency may now be. [The road to 0.2](/project/roadmap/) has every part, with its tasks and measurements.
+The SDL3 example's Dear ImGui panel is written as C++ writes it, `ImGui::Begin` and `ImGui::Text`, and its ImGui is fetched with git and pinned by a lockfile, as any dependency may now be. The [release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.2.0) have the rest.
 
 ## Later
 
-Threads are being built for 0.3, and much of them already works: a `parallel for` on every core, systems side by side in a `parallel` block, atomics, a mutex and threads of their own, all checked at compile time ([Threads](/tour/threads/)). 0.3 also makes Dazzle easy to [use with a coding agent](/start/agents/): the documentation inside `dz`, signatures and renames from the command line. On the way came [type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), C++'s `Ts...` checked where they are written. Also planned: a game of ten thousand lines to test the safety rules at scale, hot reload, microcontrollers and the web. [After 0.2](/project/roadmap/#after-02) says a line about each, the milestones are in [spec §19](/spec/19-roadmap/), and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+Threads are being built for 0.3, and much of them already works: a `parallel for` on every core, systems side by side in a `parallel` block, atomics, a mutex and threads of their own, all checked at compile time ([Threads](/tour/threads/)). 0.3 also makes Dazzle easy to [use with a coding agent](/start/agents/): the documentation inside `dz`, signatures and renames from the command line. On the way came [type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), C++'s `Ts...` checked where they are written. Also planned: a game of ten thousand lines to test the safety rules at scale, hot reload, microcontrollers and the web. [The roadmap](/project/roadmap/) has each part and where it stands, the milestones are in [spec §19](/spec/19-roadmap/), and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 **How fast it is today:** nine whole programs, each written idiomatically in Dazzle, C++ and Rust, take 0.75 to 1.13 times as long in Dazzle as in C++ built by the same compiler, behind on the battle with g++, by 13%, n-body, by 7–8%, and the ray tracer with clang, by 6%. Against Rust they take 0.74 to 1.28 times as long, the battle measured against its fastest Rust version. The [benchmarks](/project/benchmarks/) have every run, and what is left.
 
 ## Compatibility
 
 - **Platforms:** Windows, Linux and macOS. CI builds and tests on all three for every change.
-- **C++ compilers:** clang++ and g++. The generated code is C++17, compiled with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on both; clang++ 19 and 21 and g++ 13 and 14 are verified. MSVC's `cl.exe` is not supported.
-- **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references and named template instances. Variadic C functions and inheritance between imported C++ classes are not imported yet.
+- **C++ compilers:** clang++ and g++. The generated code is C++17, compiled with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on both; clang++ 19 and 21 and g++ 13 and 14 are verified. MSVC's `cl.exe` is supported on `master`, with `--cxx cl`, and comes to releases with 0.3; release 0.2.0 does not have it.
+- **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references and named template instances. Variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes, are not imported yet.
 - **The output is plain C++**, so anything that links with C++ links with Dazzle.
 
 ## Follow along

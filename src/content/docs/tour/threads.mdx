@@ -3,6 +3,9 @@ title: Threads
 description: How Dazzle runs code at the same time without data races. A parallel for loop on every core, a parallel block for systems side by side, Send and Share, #[main_thread], atomics, a mutex and threads of their own, checked at compile time.
 ---
 
+{/* The rows of docs/roadmap.md's Threads part still open, written by scripts/sync.mjs. */}
+import { Content as NotBuilt } from '../../../../generated/open/threads.md';
+
 Dazzle keeps its promise when code runs at the same time: **a program with no `unsafe` has no data race**, checked at compile time. Code that runs on one thread is not changed by any of it. A `&mut` beside a `&` is still allowed there, and the stricter rules apply only where code runs at the same time.
 
 The model is a game engine's job system, as Unity's ECS and EnTT have it: **a loop whose passes run on every core**, and **systems that do not interfere run side by side**. Making a single-threaded program parallel means writing those two things where you want them. Its types stay as they are.
@@ -121,7 +124,7 @@ fn main() {
 49.5 unit 99
 ```
 
-Each line is one call that returns nothing. Every argument is evaluated first, on the block's thread; then the first call runs there and each other call on a thread of its own. **A place one call writes is touched by no other call.** Two calls may read the same place, and two fields of one value are apart, so `physics` and `label` above share `w` without conflict. A call that reads what another writes is refused, naming both:
+Each line is one call that returns nothing. Every argument is evaluated first, on the block's thread; then the first call runs there and the others on a pool of workers. **A place one call writes is touched by no other call.** Two calls may read the same place, and two fields of one value are apart, so `physics` and `label` above share `w` without conflict. A call that reads what another writes is refused, naming both:
 
 ```text
 error[DZ0424]: `physics` writes `w.positions`, which `report` reads at the same time
@@ -144,9 +147,13 @@ Two traits say what may reach another thread. The compiler works both out from a
 - **`Send`**: a value may move to another thread, or be lent to it as `&mut`.
 - **`Share`**: a value may be read through `&` by several threads at once.
 
-Numbers, `bool`, plain structs and arrays of them are both, and so are `List`, `String`, `HashMap` and the other containers when their elements are. A raw pointer that is not `own` makes a type neither, since what it points at may be anyone's. So does an `Rc`, whose count threads do not update together yet, and a view. Only `std` implements either trait by hand, for the types that synchronise. An error names the field that stops a type: "its field `m_header` holds a raw pointer".
+Numbers, `bool`, plain structs and arrays of them are both, and so are `List`, `String`, `HashMap` and the other containers when their elements are. A raw pointer that is not `own` makes a type neither, since what it points at may be anyone's. So does a view. An `Rc` or a `Weak` has [rules of its own](#rc-in-parallel-code). Only `std` implements either trait by hand, for the types that synchronise. An error names the field that stops a type: "its field `m_header` holds a raw pointer".
 
 This is why the promise holds: `&T` is read-only all the way down, so nothing a `Share` value reaches through `&` is written outside `unsafe`.
+
+## `Rc` in parallel code
+
+`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. Counts are atomic in a program that runs anything at the same time, and plain in any other. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
 
 ## Statics and C: `#[main_thread]`
 
@@ -237,15 +244,7 @@ It is held to the body as `kills` is, and `dz fix` writes it. Only what may own 
 
 ## What is not built yet
 
-| | |
-|---|---|
-| An `Rc` or a `Weak` in parallel code. It is refused for now; its counts will be atomic in a program that runs anything at once, and plain in one that does not | [T-0266](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0266-rc-or-weak-in-parallel-block.md) |
-| Results from a `parallel` block: each call returns nothing, and writes its result through a `&mut` argument | [T-0267](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0267-parallel-block-hands-back-its-calls.md) |
-| A `parallel for` over an ECS query keyed by component type, `parallel for _, &mut p, &v in w.query<&mut Position, &Velocity>()` | [§22.8](/spec/22-threads/#228-queries-keyed-by-type) |
-| Jobs a program hands the pool of workers itself, with dependencies between them: the rest of the job system | [T-0011](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0011-threads-mutex-atomics-job-system.md) |
-| A way for a `parallel for` to collect, such as two units striking one target | [§22.3](/spec/22-threads/#223-running-at-the-same-time) |
-| A function given a `&mut` and a `&` to one value, which then writes through one and reads through the other at the same time. Dazzle allows both to reach one function on one thread, so this is a data race safe code can still write | [T-0268](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0268-two-parameters-that-may-be-one.md) |
-| The whole test suite run under ThreadSanitizer in CI | [T-0248](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0248-threadsanitizer-job-in-ci.md) |
+<NotBuilt />
 
 ## Why it works this way
 
@@ -253,7 +252,7 @@ It is held to the body as `kills` is, and `dz fix` writes it. Only what may own 
 
 **Why keywords and not library calls?** A `parallel for` reads as the loop it was, with one word added, and the compiler checks its body where it is written. That needs no closures and no macros.
 
-**The costs:** the stricter rule refuses some programs that would be fine, such as two calls that touch the same list in places that never meet. A function that touches a static is `#[main_thread]` even when nothing else runs. And an `Rc` cannot reach parallel code until its counts are atomic.
+**The costs:** the stricter rule refuses some programs that would be fine, such as two calls that touch the same list in places that never meet. A function that touches a static is `#[main_thread]` even when nothing else runs. And one call writing through an `Rc` of a type conflicts with every other call that reaches one, even of a different value.
 
 ## In the specification
 

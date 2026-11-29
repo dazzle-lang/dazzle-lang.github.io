@@ -6,11 +6,16 @@ The website of the [Dazzle programming language](https://github.com/dazzle-lang/
 ## Where the pages come from
 
 - **Hand-written:** `src/content/docs/` — the landing page, Start here, the Tour, the
-  comparisons and the status page.
+  comparisons, the status page and the benchmarks.
 - **Generated from the Dazzle repository** by `scripts/sync.mjs`: the specification
-  (`docs/spec/`) and the design decisions (`docs/decisions/`), plus the VS Code grammar
-  that highlights `dz` code blocks. These are ignored by git; edit them in the Dazzle
-  repository, and each page's "Edit page" link goes there.
+  (`docs/spec/`), the design decisions (`docs/decisions/`) and the roadmap
+  (`docs/roadmap.md`), plus the VS Code grammar that highlights `dz` code blocks. These
+  are ignored by git; edit them in the Dazzle repository, and each page's "Edit page"
+  link goes there.
+- **The roadmap's statuses** come from the task files its rows name, and a part's open
+  rows are also written to `generated/open/<part>.md`, which a hand-written page imports
+  as its "not built yet" table, as `tour/threads.mdx` does. Never write such a table by
+  hand.
 
 - **The playground:** `src/pages/playground.astro` and `src/playground/`. The compiler in
   it is the real `dz`, built for WASI by the sync and run in a web worker over an in-memory
