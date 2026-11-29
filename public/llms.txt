@@ -1,0 +1,19 @@
+# Dazzle
+
+> A systems language that compiles to standard C++17, with ownership and deterministic destruction, errors as values, definition-checked generics and C and C++ interop. It looks enough like C++ and Rust to mislead: read the primer before writing it.
+
+## Writing a program in Dazzle
+
+- [Guide for an agent asked to write a program](https://raw.githubusercontent.com/dazzle-lang/Dazzle/master/docs/agents/write-a-program.md): start here. Getting `dz`, making a project, the commands, and a raylib recipe.
+- [Primer](https://raw.githubusercontent.com/dazzle-lang/Dazzle/master/docs/primer.md): the language on one page, in whole programs, with a table of what differs from C++ and Rust. Also `dz doc primer`.
+- [Use Dazzle with a coding agent](https://dazzle-lang.github.io/start/agents/): what `dz` carries offline.
+
+## Reference
+
+- [Specification](https://dazzle-lang.github.io/spec/): the language contract. Also `dz doc §N.M`.
+- [Design decisions](https://dazzle-lang.github.io/decisions/)
+- [Examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples): also `dz examples`.
+
+## Working on the compiler instead
+
+- [Repository](https://github.com/dazzle-lang/Dazzle): its `CLAUDE.md` applies to work on the compiler, not to programs written in Dazzle.

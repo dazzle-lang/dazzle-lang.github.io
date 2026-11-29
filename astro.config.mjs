@@ -48,6 +48,7 @@ export default defineConfig({
 						'start/install',
 						'start/first-program',
 						{ label: 'Playground', link: '/playground/' },
+						'start/agents',
 					],
 				},
 				{

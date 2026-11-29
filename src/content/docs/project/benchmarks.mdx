@@ -1,22 +1,23 @@
 ---
 title: Benchmarks
-description: Seven whole programs written in both Dazzle and C++, one of them in Rust too, built with the same compiler and flags, checked to compute the same result, and timed end to end. Every run is kept, so the numbers show how the compiler and the standard library improve.
+description: Eight whole programs, each written in Dazzle, C++ and Rust, built with matching flags, checked to compute the same result, and timed end to end. Every run is kept, so the numbers show how the compiler and the standard library improve.
 ---
 
 import Benchmarks from '../../../components/Benchmarks.astro';
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-How fast is Dazzle compared with C++? Single constructs say little, because an indexed load compiles to the same instruction in both. These are whole programs instead. Each one is written idiomatically in both languages, built by the same compiler at the same optimisation level, and timed from start to finish.
+How fast is Dazzle compared with C++? Single constructs say little, because an indexed load compiles to the same instruction in both. These are whole programs instead. Each one is written idiomatically in Dazzle, C++ and Rust, the first two built by the same C++ compiler at the same optimisation level, and timed from start to finish.
 
 - **A\* search**: 200 searches across a 400×400 grid. It uses a generic binary heap, hash maps keyed by a struct, and allocation in every search.
-- **A battle on an ECS library**: 600 units in two teams for 100 steps, on a small entity-component-system library of its own, which a game uses by making a `World` and registering systems. Each step moves every unit, pushes apart those that overlap with a query inside a query over the same storages, lets each unit strike the nearest enemy, writing another unit's health, and replaces the dead. It is written in Rust too, [three ways](#three-languages).
+- **A battle on an ECS library**: 600 units in two teams for 100 steps, on a small entity-component-system library of its own, which a game uses by making a `World` and registering systems. Each step moves every unit, pushes apart those that overlap with a query inside a query over the same storages, lets each unit strike the nearest enemy, writing another unit's health, and replaces the dead. Its Rust half is written [three ways](#three-languages).
+- **A frame loop**: 10,000 units wander a world a camera pans across, and for 600 frames a renderer rebuilds its draw list, one command per unit in view, each with a formatted label and a trail of two to eight points. About 6 million allocations that live one frame, in a container that lives for the whole program.
 - **Generic code, six instances**: an ordered map, a quicksort and a binary search of the program's own, each run for six key types from `i64` to `Pair<String, u16>`. The C++ half is the same code as templates rather than `std::map` and `std::sort`, since the question is what instantiating a program's generic code costs: Dazzle makes each instance itself and hands C++ plain code, where C++ instantiates its templates.
 - **Tokenizer, parser and evaluator**: 100,000 generated statements, about 8 MB of text. Each statement is parsed into a tree of tagged unions and evaluated, and about one in eight fails on purpose, through `!->`.
 - **JSON reader and writer**: 100,000 generated records, a 17 MB document. It parses the text into a tree of tagged unions holding strings and lists, reporting errors through `!->`, turns the tree into a list of records, and writes them back out. Dazzle's writer is written once against reflection's type table; the C++ half writes its `to_json` by hand, since C++17 has no reflection.
 - **Ray tracer**: a 960×540 image at 16 rays a pixel, with spheres, a checkered floor, soft shadows and mirrors. It is `f32` arithmetic through a vector type's operators, small structs passed and returned by value, a tagged union switched on in the inner loop, and an optional returned from every intersection test.
 - **Word count**: 2,000,000 generated words. It counts every distinct word in a hash map, then sorts the counts.
 
-Both halves of each pair print a checksum over their whole result, and a run whose two halves disagree is refused. The ray tracer's checksum is over every byte of the image and the battle's over every surviving unit's position, so both of their halves are also built with `-ffp-contract=off`, which keeps either compiler from fusing a multiply and an add in one half and not the other. Each C++ half is written as a C++ reviewer would accept it: `std::vector`, `std::unordered_map`, `std::priority_queue`, `std::string` and `std::string_view`, `std::variant`, `std::unique_ptr` and `std::sort`. Each language uses its own standard library, as benchmarks between languages usually do, so a ratio includes each library's design choices; the note below says where one decides it. The [rules and sources](https://github.com/dazzle-lang/Dazzle/tree/master/tests/bench_programs) are in the repository.
+Every version prints a checksum over its whole result, and a run whose versions disagree is refused. The ray tracer's checksum is over every byte of the image and the battle's over every surviving unit's position, so both of their halves are also built with `-ffp-contract=off`, which keeps either compiler from fusing a multiply and an add in one half and not the other. Each C++ half is written as a C++ reviewer would accept it: `std::vector`, `std::unordered_map`, `std::priority_queue`, `std::string` and `std::string_view`, `std::variant`, `std::unique_ptr` and `std::sort`. Each language uses its own standard library, as benchmarks between languages usually do, so a ratio includes each library's design choices; the note below says where one decides it. Each Rust version is safe Rust with the standard library alone, used the obvious way, `HashMap` with its default hasher (SipHash) included, built with `cargo build --release` at `opt-level = 2` with whole-program LTO and `panic = "abort"`. Its output is the C++ half's byte for byte. The [rules and sources](https://github.com/dazzle-lang/Dazzle/tree/master/tests/bench_programs) are in the repository.
 
 ## The latest run
 
@@ -43,18 +44,23 @@ And in the run at [1b4eee3](https://github.com/dazzle-lang/Dazzle/commit/1b4eee3
 - **The JSON reader and writer:** a moved-from value is no longer destroyed where nothing could see it ([T-0231](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0231-moved-from-value-drop-called-though.md)), and the standard library's `#[inline]` functions are inlined at every call. From 0.99× and 1.06× to 0.92× and 1.01×.
 - **A\* search with g++** went from 0.83× to 0.89× with `[[noreturn]]`, though it runs fewer instructions: g++ laid its code out differently.
 
-And in the run at [c4ea9e0](https://github.com/dazzle-lang/Dazzle/commit/c4ea9e0), the latest, which 0.2 was released with:
+And in the run at [c4ea9e0](https://github.com/dazzle-lang/Dazzle/commit/c4ea9e0), which 0.2 was released with:
 
 - **The generic code** was added, to ask what Dazzle's own monomorphization costs against C++ templates ([T-0075](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0075-generic-instantiation-benchmark-pair-tracking-numbers.md)). At run time, nothing: 0.85× C++ with clang and 0.93× with g++. To build from clean it takes 1.3–1.4 times as long, since the C++ compiler is handed every instance written out. After a one-line change, Dazzle builds faster than C++.
 - Every other program is within 1% of the run before. From this run on, each run is compared with the last one recorded on the same machine and compilers, and a ratio that grows past a threshold is reported.
 
-In the latest run, A\* search runs at 0.79× C++ with clang and 0.88× with g++, the battle at 0.70× and 1.00×, the generic code at 0.85× and 0.93×, the word count at 0.87× and 0.87×, the parser and evaluator at 0.96× and 0.87×, the JSON reader and writer at 0.92× and 1.01×, and the ray tracer at 1.06× and 0.95×.
+And in the run at [58de80e](https://github.com/dazzle-lang/Dazzle/commit/58de80e), the latest:
+
+- **Rust** joined every program. Dazzle's time over Rust's, with clang and with g++: A\* search 1.02× and 1.05×, the frame loop 0.74× and 0.94×, the generic code 0.87× and 0.93×, the parser and evaluator 1.05× and 1.04×, the JSON reader and writer 1.00× and 1.03×, the ray tracer 0.95× and 1.17×, and the word count 0.89× and 0.97×. Rust's default hasher, SipHash, weighs on A\* search and the word count.
+- **The frame loop** joined the suite ([T-0120](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0120-owner-arenas-for-containers-cleared-all.md)).
+- **The ownership check is faster** for every program. It asked which structs derive from a type with `virtual` methods, and what a container's elements are, again for every reference it followed; both are now answered once. The battle's check had grown to 360 ms and is 46 ms.
+
+In the latest run, against C++, A\* search runs at 0.80× with clang and 0.85× with g++, the battle at 0.71× and 1.09×, the frame loop at 0.75× and 0.96×, the generic code at 0.85× and 0.92×, the word count at 0.87× and 0.87×, the parser and evaluator at 0.95× and 0.87×, the JSON reader and writer at 0.92× and 1.00×, and the ray tracer at 1.05× and 0.95×.
 
 What is left:
 
-- **The ray tracer with clang**, 5% slower than C++. No change to the shape of the generated code moved it, so it is most likely the layout of the types: in the C++ half, making its shapes a tagged union laid out as Dazzle's cost 16 ms ([T-0222](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0222-empty-optional-builds-its-whole-payload.md)).
-- **The parser and evaluator with clang**, 3% slower, not broken down since its moved-from values stopped being destroyed ([T-0231](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0231-moved-from-value-drop-called-though.md)).
-- **The battle with g++**, level with C++; what is left of it is the bounds checks, which the C++ half does not make.
+- **The ray tracer with clang**, 5% slower than C++. No change to the shape of the generated code moved it, so it is most likely the layout of the types: in the C++ half, making its shapes a tagged union laid out as Dazzle's cost 16 ms ([T-0222](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0222-empty-optional-builds-its-whole-payload.md)). With g++ it is 17% slower than Rust.
+- **The battle with g++**, 9% slower than C++ in this run where it had been level, and not broken down. What was left of it before was the bounds checks, which the C++ half does not make.
 
 Apart from the battle's, the language's safety does not explain these. With every bounds check and panic compiled out of the generated C++, and the flags that define integer overflow, aliasing and endless loops turned off, neither the JSON reader and writer nor the ray tracer ran faster with either compiler ([T-0234](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0234-what-kept-json-raytrace-behind-c.md)). Those costs stay by design all the same: indexing is bounds-checked in every build, integer arithmetic wraps, and division checks its divisor.
 </Aside>
@@ -71,7 +77,7 @@ Two of the game's systems are why it exists. One nests a query inside a query ov
 | `disjoint` | the storages a system needs are taken at once, and the loops walk rows by index, taking two velocities at once with `get_disjoint_mut` where one unit writes another's |
 | `cell` | velocity and health are stored as `Cell`s, so every query borrows the world shared and nests as in Dazzle; a write is a `get` and a `set` |
 
-Dazzle takes about half the time of the two versions that keep the nested queries' shape, and 1.12–1.15× the one written as index loops, which gives that shape up. The Rust half is built with `cargo build --release` at `opt-level = 2`, with whole-program LTO and `panic = "abort"`, as the C++ half is built without exceptions. Both Dazzle and Rust check every index; C++ checks none.
+In the latest run Dazzle takes 0.54–0.55× the time of the two versions that keep the nested queries' shape, and 1.17–1.20× that of the one written as index loops, which gives that shape up. The Rust half is built with `cargo build --release` at `opt-level = 2`, with whole-program LTO and `panic = "abort"`, as the C++ half is built without exceptions. Both Dazzle and Rust check every index; C++ checks none.
 
 ## Build time
 
@@ -87,13 +93,13 @@ Each half is built two ways, three times each, and the median is shown: **from c
 </Tabs>
 
 <Aside type="note" title="Where the build time goes">
-**A build from clean now costs what a one-line change does.** The runtime and the standard library are the same in every program, so they are compiled once per machine, with the standard library's declarations precompiled, and kept in a per-user cache, as a C++ compiler's standard library is built once ([T-0182](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0182-one-compiled-standard-library-shared-by.md)). The import of `stdlib.h` through libclang is kept there too, from 85 ms to 2 ms ([T-0101](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0101-every-build-imports-stdlib-h-with.md)). A release build from clean takes 0.34–1.11 s with clang and 0.45–1.30 s with g++: 0.9–1.5 times the C++ half with clang and 1.5–1.7 times with g++, where before these caches it was 2.2–2.9. The battle takes longest, at 1.11 s and 1.30 s, against 0.74 s and 0.78 s for its C++ half: it is two modules, a library and a game, so twice the generated files to compile.
+**A build from clean now costs what a one-line change does.** The runtime and the standard library are the same in every program, so they are compiled once per machine, with the standard library's declarations precompiled, and kept in a per-user cache, as a C++ compiler's standard library is built once ([T-0182](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0182-one-compiled-standard-library-shared-by.md)). The import of `stdlib.h` through libclang is kept there too, from 85 ms to 2 ms ([T-0101](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0101-every-build-imports-stdlib-h-with.md)). In the latest run a release build from clean takes 0.37–1.28 s with clang and 0.48–1.35 s with g++: 1.0–1.6 times the C++ half with clang and 1.5–1.8 times with g++, where before these caches it was 2.2–2.9. The generic code and the battle take longest, each two or more times the C++ a smaller program generates.
 
-**In debug**, after a one-line change, a build takes 0.16–0.33 s, against 0.25–0.59 s for the C++ half, which compiles its whole file again: faster than the C++ half for every program. From clean it takes 0.18–0.36 s, as fast as the C++ half or faster, except for the battle, two modules, at 0.60 s and 0.72 s against 0.51 s and 0.59 s. **In release** it takes 0.33–1.09 s, since link-time optimisation works on the whole program at the link, and g++ inlines more of it than it did, which makes its programs faster.
+**In debug**, after a one-line change, a build takes 0.17–0.35 s, against 0.21–0.59 s for the C++ half, which compiles its whole file again: faster than the C++ half for every program. From clean it takes 0.20–0.39 s for most programs, and 0.59–0.73 s for the generic code and the battle, against 0.38–0.59 s. **In release**, a build after a one-line change takes 0.35–1.12 s, since link-time optimisation works on the whole program at the link.
 
-Of a debug build from clean, Dazzle's own work, from parsing to emitting the C++, is 57 to 73 ms, from 90 to 100 before the ownership check stopped checking the standard library again in every build. The battle's is 166 ms, most of it the ownership check, 73 ms against the other programs' 10, which is not yet explained. The largest parts are emitting the C++, about 20 ms, and the type check, about 14 ms, which still checks the standard library along with the program ([T-0025](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0025-std-type-checked-in-every-analysis.md)). The rest is the C++ compiler and the link on the program's own generated code.
+Of a debug build from clean, Dazzle's own work, from parsing to emitting the C++, is 73 to 153 ms. The battle's is the most, 46 ms of it the ownership check against the other programs' 2 to 8. The rest is the C++ compiler and the link on the program's own generated code.
 
-Both targets for 0.2 are met on this machine: a debug rebuild after a one-line change in under 0.5 s, and a release build from clean within twice the C++ half's time ([T-0180](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0180-0-2-build-time-targets-measured.md)).
+Both targets set for 0.2, a debug rebuild after a one-line change in under 0.5 s and a release build from clean within twice the C++ half's time ([T-0180](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0180-0-2-build-time-targets-measured.md)), are met in this run.
 </Aside>
 
 ### At scale
@@ -129,4 +135,4 @@ cargo build --release -p dz
 python tools/bench_programs.py --json ../dazzle-lang.github.io/src/data/benchmarks/2026-11-30-abc1234.json
 ```
 
-It needs `cargo` on the path for the battle's Rust half, which the JSON holds under `rust`. Then add `date`, `time`, `commit` and a one-line `summary` at the top of the file. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary.
+It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`. Then add `date`, `time`, `commit` and a one-line `summary` at the top of the file. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary.

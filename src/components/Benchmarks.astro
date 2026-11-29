@@ -22,6 +22,7 @@ const PROGRAMS = {
 	astar: 'A* search',
 	ecs: 'A battle on an ECS library',
 	expr: 'Tokenizer, parser and evaluator',
+	frame: 'A frame loop refilling a draw list',
 	generics: 'Generic code, six instances',
 	json: 'JSON reader and writer',
 	raytrace: 'Ray tracer',
@@ -38,13 +39,20 @@ const versions = (run) => Object.keys(run.machine.compilers).map((c) => cxxLabel
 const ms = (s) => `${Math.round(s * 1000)} ms`;
 const mib = (k) => (k ? `${(k / 1024).toFixed(0)} MiB` : '—');
 const ratio = (r) => r.dazzle.median / r.cpp.median;
-// Peak memory hardly depends on the compiler, so a program shows one row for it when every
-// compiler's peaks round to the same MiB, and one per compiler when they do not.
+// Peak memory hardly depends on the compiler, so a program shows one row for it, the
+// average, when each half's peaks are within 10% of each other across the compilers, and
+// one row per compiler when either half's differ by more.
 const memoryRows = (rows) => {
-	const same = (side) => new Set(rows.map((r) => Math.round(r[side].peak_kib / 1024))).size === 1;
 	const all = rows.filter((r) => r.dazzle.peak_kib && r.cpp.peak_kib);
 	if (!all.length) return [];
-	return same('dazzle') && same('cpp') ? [{ label: 'Peak memory', r: all[0] }] : all.map((r) => ({ label: `Memory, ${cxxLabel(latest, r.cxx)}`, r }));
+	const close = (side) => {
+		const peaks = all.map((r) => r[side].peak_kib);
+		return Math.max(...peaks) <= 1.1 * Math.min(...peaks);
+	};
+	const mean = (side) => ({ peak_kib: all.reduce((a, r) => a + r[side].peak_kib, 0) / all.length });
+	return close('dazzle') && close('cpp')
+		? [{ who: all.length > 1 ? 'both' : cxxLabel(latest, all[0].cxx), dazzle: mean('dazzle'), cpp: mean('cpp') }]
+		: all.map((r) => ({ who: cxxLabel(latest, r.cxx), dazzle: r.dazzle, cpp: r.cpp }));
 };
 // What the latest run's optimised build passed, as `tools/bench_programs.py` records it;
 // runs from before it recorded flags were `-O2`.
@@ -55,10 +63,12 @@ const programs = [...new Set(latest.results.map((r) => r.program))];
 const compilers = [...new Set(latest.results.map((r) => r.cxx))];
 const columns = programs.flatMap((p) => compilers.map((c) => ({ program: p, cxx: c })));
 const find = (run, p, c) => run.results.find((r) => r.program === p && r.cxx === c);
-// A program's Rust half, where it has one (`ecs`, T-0172): each version of the program,
-// written another way, timed in the same run. Runs from before it recorded none.
+// A program's Rust half: one version, or, for `ecs` (T-0172), each way of writing it,
+// timed in the same run. Runs from before a program had one recorded none.
 const rustOf = (run, p) => (run.rust ?? []).find((rr) => rr.program === p);
 const rustc = latest.machine.rustc?.match(/rustc (\d+\.\d+)/)?.[1];
+// A program written once in Rust needs no name for the version.
+const versionName = (v, versions) => (versions.length > 1 ? v : 'Rust');
 
 // The history chart: one line per compiler, the geometric mean of its ratios per run, over
 // the programs every run measured. A program added later is left out of the line, so the
@@ -69,6 +79,7 @@ const IN_PROSE = {
 	astar: 'A* search',
 	ecs: 'the ECS battle',
 	expr: 'the parser and evaluator',
+	frame: 'the frame loop',
 	generics: 'the generic code',
 	json: 'the JSON reader and writer',
 	raytrace: 'the ray tracer',
@@ -140,7 +151,9 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				const fastest = Math.min(...rows.map((r) => r.dazzle.median));
 				const max = Math.max(...rows.flatMap((r) => [r.dazzle.median, r.cpp.median]), ...rustRows.map(([, t]) => t.median));
 				const memory = memoryRows(rows);
-				const memMax = Math.max(...memory.flatMap((m) => [m.r.dazzle.peak_kib, m.r.cpp.peak_kib]));
+				const rustMemory = rustRows.filter(([, t]) => t.peak_kib);
+				const memMax = Math.max(...memory.flatMap((m) => [m.dazzle.peak_kib, m.cpp.peak_kib]), ...rustMemory.map(([, t]) => t.peak_kib));
+				const leanest = Math.min(...memory.map((m) => m.dazzle.peak_kib));
 				return (
 					<section class="program">
 						<h4>{PROGRAMS[p] ?? p}</h4>
@@ -159,10 +172,15 @@ const buildFlags = debug ? '-O0 -g' : flags;
 								<div class="ratio">{ratio(r).toFixed(2)}×</div>
 							</div>
 						))}
-						{rustRows.length > 0 && <div class="metric">Rust{rustc ? ` ${rustc}` : ''}, three ways</div>}
+						{rustRows.length > 0 && (
+							<div class="metric">
+								Rust{rustc ? ` ${rustc}` : ''}
+								{rustRows.length > 1 ? ', three ways' : ''}
+							</div>
+						)}
 						{rustRows.map(([v, t]) => (
 							<div class="pair">
-								<div class="who">{v}</div>
+								<div class="who">{versionName(v, rustRows)}</div>
 								<div class="bars">
 									<div class="bar rust" style={`width: ${(100 * t.median) / max}%`}>
 										<span>Rust {ms(t.median)}</span>
@@ -174,16 +192,27 @@ const buildFlags = debug ? '-O0 -g' : flags;
 						{memory.length > 0 && <div class="metric">Peak memory</div>}
 						{memory.map((m) => (
 							<div class="pair mem">
-								<div class="who">{memory.length > 1 ? cxxLabel(latest, m.r.cxx) : 'both'}</div>
+								<div class="who">{m.who}</div>
 								<div class="bars">
-									<div class="bar dz" style={`width: ${(100 * m.r.dazzle.peak_kib) / memMax}%`}>
-										<span>Dazzle {mib(m.r.dazzle.peak_kib)}</span>
+									<div class="bar dz" style={`width: ${(100 * m.dazzle.peak_kib) / memMax}%`}>
+										<span>Dazzle {mib(m.dazzle.peak_kib)}</span>
 									</div>
-									<div class="bar cpp" style={`width: ${(100 * m.r.cpp.peak_kib) / memMax}%`}>
-										<span>C++ {mib(m.r.cpp.peak_kib)}</span>
+									<div class="bar cpp" style={`width: ${(100 * m.cpp.peak_kib) / memMax}%`}>
+										<span>C++ {mib(m.cpp.peak_kib)}</span>
 									</div>
 								</div>
-								<div class="ratio">{(m.r.dazzle.peak_kib / m.r.cpp.peak_kib).toFixed(2)}×</div>
+								<div class="ratio">{(m.dazzle.peak_kib / m.cpp.peak_kib).toFixed(2)}×</div>
+							</div>
+						))}
+						{rustMemory.map(([v, t]) => (
+							<div class="pair mem">
+								<div class="who">{versionName(v, rustRows)}</div>
+								<div class="bars">
+									<div class="bar rust" style={`width: ${(100 * t.peak_kib) / memMax}%`}>
+										<span>Rust {mib(t.peak_kib)}</span>
+									</div>
+								</div>
+								<div class="ratio" title="Dazzle's peak over this Rust version's">{(leanest / t.peak_kib).toFixed(2)}×</div>
 							</div>
 						))}
 					</section>
@@ -191,11 +220,11 @@ const buildFlags = debug ? '-O0 -g' : flags;
 			})}
 			<p class="legend">
 				<span class="key dz" /> Dazzle <span class="key cpp" /> C++. Shorter is better. The figure on the right is Dazzle's over C++'s: how many times as long, or as much memory; below 1.00× Dazzle is ahead.{' '}
-				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest resident set of any of them, the same with either compiler unless a row per compiler says otherwise.
+				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest resident set of any of them, averaged over the two compilers, with a row for each where they differ by more than 10%.
 			</p>
 			{(latest.rust ?? []).length > 0 && (
 				<p class="legend">
-					<span class="key rust" /> Rust, where a program has a Rust half: each version a binary of its crate, built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>). Its figure is Dazzle's faster build over that version. The versions are explained <a href="#three-languages">below</a>.
+					<span class="key rust" /> Rust: built with <code>cargo build --release</code> (<code>opt-level = 2</code>, whole-program LTO, <code>panic = "abort"</code>) and the standard library alone. Its figure is Dazzle's over Rust's, taking Dazzle's faster or leaner build. The battle is written <a href="#three-languages">three ways</a>.
 				</p>
 			)}
 			<p class="legend">

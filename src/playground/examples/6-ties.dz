@@ -10,7 +10,7 @@ struct Level {
     m_enemies: List<Enemy>
     tie @enemies = m_enemies@items          // a public name for this private memory
 
-    Level(name: &str) {
+    pub Level(name: &str) {
         self.name = String::from(name)
     }
 

@@ -81,6 +81,10 @@ dz run
 | `dz cpp [dir]` | write the generated C++ to `build/cpp/` |
 | `dz placements [dir]` | where each allocation goes, a region or the heap, and why (`--format=json` for JSON) |
 | `dz lsp` | the language server, on stdio |
+| `dz api [name]` | signatures and comments: `std`, dependencies, the project (0.3) |
+| `dz query <name>` | where a name is declared and its uses (`references`), from a shell (0.3) |
+| `dz rename <name> <new>` | rename it everywhere, checked first (0.3) |
+| `dz doc`, `dz examples` | the specification, a primer and working programs, built into `dz` (0.3) |
 
 `dir` defaults to the current directory. `run`, `build`, `cpp`, `test` and `bench` take a build mode: `--debug` (the default, `-O0 -g`), `--release` (`-O2` with link-time optimisation) or `--shipping` (`-O3`). `--track-memory` records every allocation and reports leaks and bad frees when the program exits.
 
