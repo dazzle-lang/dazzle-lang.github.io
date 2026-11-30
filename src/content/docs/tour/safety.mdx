@@ -56,7 +56,7 @@ A call ends every reference into what it kills, so keeping one across it is an e
 
 <Terminal snippet="invalidated" />
 
-The compiler checks each clause against its function's body, both ways: a body that kills more than its clause says is `DZ0415`, and a clause that names a kill the body never does is `DZ0416`. `dz fix` writes the clause a body needs. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
+The compiler checks each clause against its function's body: a body that kills more than its clause says is `DZ0415`, and `dz fix` writes the clause it needs. A clause is the most a function may kill, so it may say more than the body does: a `pub` function can promise `kills self` and keep room to change, and a caller keeps no reference across the call into anything the clause names. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
 
 Ties also name memory a struct keeps private. A `Level` that keeps its enemies in a private `List` can still say which of its methods move them:
 

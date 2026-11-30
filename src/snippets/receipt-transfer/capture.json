@@ -1,7 +1,7 @@
 {
 	"versions": {
 		"dz": "dz 0.2.0",
-		"dazzle_commit": "985c923",
+		"dazzle_commit": "1649d75",
 		"g++": "g++ (Debian 14.2.0-19) 14.2.0",
 		"clang++": "Debian clang version 19.1.7 (3+b1)"
 	},
@@ -23,6 +23,6 @@
 	"fixedSend": {
 		"command": "dz fix .",
 		"exit": 0,
-		"output": "src/main.dz:9:5: DZ0421 add `sends receipt to register`\napplied 1 fix; 0 diagnostics not fixed — run `dz check` again, since a fix can uncover the next mistake\n"
+		"output": "src/main.dz:9:5: DZ0421 add `sends receipt to register`\napplied 1 fix; 0 diagnostics not fixed\n"
 	}
 }

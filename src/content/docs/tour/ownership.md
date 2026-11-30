@@ -108,7 +108,7 @@ error[DZ0401]: `a` was moved and cannot be used again
 
 ## References, pointers and handles
 
-- `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field or a container, so no struct carries a lifetime parameter.
+- `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field, so no struct carries a lifetime parameter. A container given references, `List<&str>` for the words split from a line, is a view itself and lives where they do.
 - `^T` and `^mut T` are C pointers. Reading or writing through one happens inside `unsafe`, so every unchecked access is marked.
 - `own ^mut T` is a pointer this struct frees.
 - The standard library has `Rc`, `Weak` and `Box` for everything in between.

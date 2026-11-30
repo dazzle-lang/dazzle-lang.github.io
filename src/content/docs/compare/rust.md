@@ -294,7 +294,7 @@ Both languages refuse these, though none of them reads freed memory:
 
 ### What Rust accepts and Dazzle does not
 
-- **A container of references**: `Vec<&str>` is ordinary Rust. In Dazzle a reference lives only in a local, a parameter or a view struct, so `List<&str>` is `DZ0517`; keep the `String`s, or indices.
+- **A struct holding references**: `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust. Dazzle has no lifetime parameters: a `List<&str>` is fine in a local, a parameter or a result, where it is a view itself and dies with the text it views, but no ordinary field holds one (`DZ0517`); keep the `String`s, or indices.
 - **Two separate shared lists**: Rust's `Rc<RefCell<Vec<String>>>` checks each borrow while the program runs. Dazzle checks `Rc` at compile time and treats every `Rc<List<String>>` as one place, so a reference into one dies when another is pushed to.
 
 ## Choose Rust if
