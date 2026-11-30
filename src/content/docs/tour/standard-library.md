@@ -66,20 +66,12 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 - **Reading text**, on a `String` or a `&str` alike: `starts_with`, `find`, `contains`, `trim`, `split`, `split_whitespace`, `lines`, `split_once`, `replace`, `parse_i64`, `parse_f32` and more. Pieces are views of the text they came from, never copies.
 - **Bytes and characters** are both first-class, and every length and position says which it counts: `byte_len` and `len()`, `byte(i)` and `char(n)`, `cut_bytes(a, b)` and `cut_chars(a, b)`. Positions that `find` and `split` hand back are bytes; text is never cut inside a character. Characters are decoded as they are read, with `chars()`.
 - **Formatting**: `format!`, `println!` and `error(…)` check their format string against their arguments at compile time. A type is formatted by implementing `Format`.
-- **Building text**: `out += "name: "`, `out += format!("{}\n", hp)` and `out += '!'` append in place.
 - **C strings**: a `String` keeps a zero after its bytes, so it is passed where a header wants a `const char*` with no copy.
 
 ## Handles
 
 - **`Box<T>`** owns one value behind a pointer: for a recursive type, or a value whose type is a base and whose contents are a derived struct. Dropping it drops the whole value.
-- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Neither reaches parallel code yet: their counts are to become atomic in a program that runs anything at once ([Threads](/tour/threads/#what-is-not-built-yet)).
-
-## Threads
-
-- **`spawn(entry, args…)`** runs a function on a new thread with any number of arguments moved to it, and returns a **`Thread`**, whose `join()` waits for it.
-- **`Atomic<T>`**, for a `bool` or an integer: `load`, `store`, `swap`, `compare_exchange`, `add` and `sub`, sequentially consistent.
-- **`Mutex<T>`**: `lock()` returns a `MutexGuard<T>` that unlocks when it is dropped, and whose `get()` and `get_mut()` cannot outlive it.
-- **`Send`** and **`Share`**, worked out from a type's fields, say what may reach another thread. **`ParallelIterate`** is what a container's iterator implements for `parallel for` to split it. The [Threads](/tour/threads/) tour has the language side: `parallel for` and `parallel { … }`.
+- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Both are single-threaded.
 
 ## Math
 
@@ -96,11 +88,11 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 
 ## Reflection
 
-`typeof<T>()` gives a `Type`, which answers by function call about one static table describing every type: names, fields, offsets, enum values, union variants and field tags. Structs carry no extra bytes for it. See [Types and generics](/tour/types-and-generics/#reflection-with-no-per-object-cost).
+`typeinfo_of<T>()` reads one static table describing every type: names, fields, offsets, enum values, union variants and field tags. Structs carry no extra bytes for it. See [Types and generics](/tour/types-and-generics/#reflection-with-no-per-object-cost).
 
 ## The traits the language uses
 
-`Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits (`Add`, `Mul`, `Index`, …), the assigning ones (`AddAssign` for `+=`, …), `Iterate` for `for` loops, `Format` for `{}`, and `ImplicitAs` for the one conversion a type allows when it is passed as an argument. A program's own types implement them to join in. `Enum` is the one no program writes: every enum has it, with `from_value`, `from_name`, `variants()` and `name()`.
+`Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits (`Add`, `Mul`, `Index`, …), `Iterate` for `for` loops, `Format` for `{}`, and `ImplicitAs` for the one conversion a type allows when it is passed as an argument. A program's own types implement them to join in.
 
 ## In the specification
 

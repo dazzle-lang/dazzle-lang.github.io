@@ -4,7 +4,7 @@ struct Level {
     pub name:    String
     pub enemies: List<i32>
 
-    pub Level(name: &str) {                // the constructor
+    Level(name: &str) {                // the constructor
         self.name = String::from(name)
     }
 }

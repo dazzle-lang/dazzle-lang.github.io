@@ -1,5 +1,5 @@
 // Safe code has no undefined behaviour. Arithmetic C++ leaves undefined has one meaning,
-// a reference that may be nothing is handled with `or` before it is read, and a static is
+// a pointer that may be null is handled with `or` before it is read, and a static is
 // checked as a parameter is: a function that may move its memory says so with `kills`.
 struct Board {
     pub scores: List<i32> = List<i32>()
@@ -7,19 +7,17 @@ struct Board {
 
 static BOARD: Board = Board{}
 
-// A plain static is not safe to share between threads, so only the main one may run this.
-#[main_thread]
 fn record(v: i32) kills BOARD.scores@items {     // may move the list's array
     BOARD.scores.push(v)
 }
 
-fn find(xs: &List<i32>, v: i32) -> (&i32)? in xs {  // none when it is not there
+fn find(xs: &List<i32>, v: i32) -> ^i32 in xs {  // null when it is not there
     for i in 0..xs.len() {
         if xs[i] == v {
             return &xs[i]
         }
     }
-    return none
+    return null
 }
 
 fn main() {

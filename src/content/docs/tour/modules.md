@@ -91,33 +91,10 @@ pub struct SpriteBatch {
 
 `protected` opens a member to the structs that inherit from this one, wherever they are written.
 
-## A type's methods across files
-
-A struct says what it is in its body: its fields, ties and constructors. Its methods can be there too, or in `impl` blocks in any file of the same module, so the rules of a large type are split by subject rather than piled into one file:
-
-```dz
-// world.dz
-pub struct World {
-    m_turn: i32
-    m_log:  List<String>
-
-    tie @log = m_log@items
-}
-
-// combat.dz
-impl World {
-    pub fn attack(&mut self) kills self@log {
-        m_log.push(format!("turn {}: an attack", m_turn))
-    }
-}
-```
-
-A method in a block is the struct's own: it sees the private fields, calls `world.attack()` like any other, and reads its own file's imports. A generic struct's block repeats its parameters, `impl<T> Grid<T> { … }`. A type from another module gets new methods through a trait instead, so a type is still read in the module that declares it.
-
 **Why private by default:** the compiler, not a naming convention, is what stops one layer of a codebase reaching into another's internals. And there is no file-level privacy on purpose: it would make every helper think about two boundaries instead of one, and the module is already the boundary. Keep modules small instead.
 
 This is closer to C# projects or CMake targets than to Go or Rust, where the directory tree is the module tree.
 
 ## In the specification
 
-[§3 Projects, modules and imports](/spec/03-projects-modules-and-imports/) and [§4 Visibility](/spec/04-visibility/), including build flags and how a library is built. [§7.3](/spec/07-declarations/#73-structs) has a struct's methods in `impl` blocks.
+[§3 Projects, modules and imports](/spec/03-projects-modules-and-imports/) and [§4 Visibility](/spec/04-visibility/), including build flags and how a library is built.

@@ -1,7 +1,7 @@
 {
 	"versions": {
-		"dz": "dz 0.2.0",
-		"dazzle_commit": "985c923",
+		"dz": "dz 0.1.0",
+		"dazzle_commit": "ac6e719",
 		"g++": "g++ (Debian 14.2.0-19) 14.2.0",
 		"clang++": "Debian clang version 19.1.7 (3+b1)"
 	},

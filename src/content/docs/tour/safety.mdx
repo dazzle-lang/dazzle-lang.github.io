@@ -6,7 +6,7 @@ description: Follow a reference into a queue of orders and see how Dazzle catche
 import Terminal from '../../../components/Terminal.astro';
 import ProofExample from '../../../components/ProofExample.astro';
 
-Dazzle’s specification requires **defined behaviour for safe code on one thread**, and extends it to code that runs at the same time: no data races, checked at compile time ([Threads](/tour/threads/)). The rules cover access to memory, union payloads, arithmetic, and other operations. The [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md) tracks known gaps in the implementation.
+Dazzle’s specification requires **defined behaviour for safe code on one thread**. The rules cover access to memory, union payloads, arithmetic, and other operations. [Open compiler bugs](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md) tracks known gaps in the implementation.
 
 ## A reference to an order number
 
@@ -56,7 +56,7 @@ A call ends every reference into what it kills, so keeping one across it is an e
 
 <Terminal snippet="invalidated" />
 
-The compiler checks each clause against its function's body: a body that kills more than its clause says is `DZ0415`, and `dz fix` writes the clause it needs. A clause is the most a function may kill, so it may say more than the body does: a `pub` function can promise `kills self` and keep room to change, and a caller keeps no reference across the call into anything the clause names. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
+The compiler checks each clause against its function's body, both ways: a body that kills more than its clause says is `DZ0415`, and a clause that names a kill the body never does is `DZ0416`. `dz fix` writes the clause a body needs. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
 
 Ties also name memory a struct keeps private. A `Level` that keeps its enemies in a private `List` can still say which of its methods move them:
 
@@ -66,7 +66,7 @@ struct Level {
     tie @enemies = m_enemies@items        // a public name for private memory
 
     pub fn spawn(&mut self, e: Enemy) kills self@enemies { … }
-    pub fn first(&self) -> (&Enemy)? in self@enemies { … }   // where the result points
+    pub fn first(&self) -> ^Enemy in self@enemies { … }   // where the result points
 }
 ```
 
@@ -110,15 +110,13 @@ error[DZ0413]: used after the memory it points into was killed: `BOARD.scores@it
 
 A write that kills nothing, such as `FRAMES += 1`, needs no clause and no `unsafe`.
 
-## Nothing, raw pointers and `unsafe`
+## Raw pointers and `unsafe`
 
-A lookup that may find nothing returns a reference or nothing, `(&T)?`: an optional, like any other. What it holds cannot be reached until the nothing is handled, where C++'s `find` hands back a `nullptr` that crashes when it is read:
+`^T` is a C pointer: it may be null, and nothing ties it to what it points at. Reading or writing through one happens inside `unsafe`, and the compiler says so:
 
 <Terminal snippet="null" />
 
-The safe way is to take the reference out once, with an `or` clause that handles nothing where it can happen: `let p = find(&players, "eve") or return`. The result is tied to `players` (`in players`), so `p` is checked like any reference into them.
-
-`^T` is C's pointer: it may be null, and nothing ties it to what it points at. Reading or writing through one happens inside `unsafe`. A pointer the compiler can tie, one a safe call returned under `in`, turns into a reference with `or`; one it cannot, a cast or one C returned, converts only inside `unsafe`.
+The safe way is to turn the pointer into a reference once, with an `or` clause that handles null where it can happen: `let p = find(&players, "eve") or return`. That conversion is safe when the compiler knows what the pointer points into, here because `find` says its result is `in players`. A pointer it cannot tie, a cast or one C returned, converts only inside `unsafe`.
 
 `unsafe` is a block, or an `unsafe fn`'s body. It vouches for what it does, so a reader, or `grep`, finds every place the promise depends on a person rather than the compiler.
 
@@ -161,7 +159,7 @@ It ends where these rules do, and that is where to look for a bug:
 - **`unsafe`**, a block or an `unsafe fn`'s body, which vouches for what it does.
 - **The standard library's trusted code.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. Debug builds check those clauses at run time, and `[build] check_trusted = true` checks their elements too.
 - **The C and C++ a program calls**, and the `keeps` list its recipe vouches for.
-- **Threads, until they are finished.** A `parallel for`, a `parallel` block and `spawn` are checked so that what one thread writes no other touches ([Threads](/tour/threads/)). Some of it is still being built for 0.3, and one hole is known: a function given a `&mut` and a `&` to one value can write through one and read through the other at the same time ([what is not built yet](/tour/threads/#what-is-not-built-yet)).
+- **Threads.** Dazzle has none of its own yet, and how they will share memory is still open.
 - **Running out of stack**, which C++ does not define; on every platform Dazzle targets, it ends the program.
 
 The compiler's own test suite builds every test program under AddressSanitizer and UndefinedBehaviorSanitizer, so a hole in these rules shows up there.
@@ -172,7 +170,7 @@ On one thread, several references can point into the same value. The compiler fo
 
 **Why in the signature?** A `kills` clause is where a reader looks first, and it lets the compiler check each function on its own: a call is checked against its callee's signature, never its body, so checking stays fast and errors stay at the line that has them.
 
-**The cost:** a function that may move memory says so, and every caller up the chain names the same kill. `dz fix` and the editor write those clauses. Code that runs at the same time follows a stricter rule, but only there ([Threads](/tour/threads/)).
+**The cost:** a function that may move memory says so, and every caller up the chain names the same kill. `dz fix` and the editor write those clauses. And threads are not covered yet.
 
 [Continue to automatic memory placement](/tour/memory-placement/) to see how the compiler also checks where a value can safely live.
 

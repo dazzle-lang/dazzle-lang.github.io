@@ -10,7 +10,7 @@ struct Level {
     m_enemies: List<Enemy>
     tie @enemies = m_enemies@items          // a public name for this private memory
 
-    pub Level(name: &str) {
+    Level(name: &str) {
         self.name = String::from(name)
     }
 
@@ -22,7 +22,7 @@ struct Level {
         return m_enemies.len()
     }
 
-    pub fn first(&self) -> (&Enemy)? in self@enemies {       // points into the array
+    pub fn first(&self) -> ^Enemy in self@enemies {          // points into the array
         return m_enemies.first()
     }
 }
