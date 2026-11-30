@@ -35,13 +35,12 @@ Threads are being built for 0.3, and much of them already works: a `parallel for
 ## Follow along
 
 - [The repository](https://github.com/dazzle-lang/Dazzle): star it to follow releases.
-- [Design decisions](/decisions/): every question settled, and the ones still open.
 - [The changelog](/spec/21-changelog/): every change to the language.
 - [Contributing](https://github.com/dazzle-lang/Dazzle/blob/master/CONTRIBUTING.md): how to report a problem, propose a change, and build and test the compiler.
 
 ## How Dazzle is made
 
-Dazzle is built with AI. The language's design is its author's: its syntax and semantics, and every decision recorded in the [design decisions](/decisions/). The compiler, its tests and much of the documentation are written by Claude, Anthropic's AI model, working from that design and the [specification](/spec/).
+Dazzle is built with AI. The language's design is its author's: its syntax and semantics, and every decision the [specification](/spec/) is built on. The compiler, its tests and much of the documentation are written by Claude, Anthropic's AI model, working from that design and that specification.
 
 ## License
 

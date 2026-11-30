@@ -6,6 +6,7 @@
 import { Code } from '@astrojs/starlight/components';
 import Terminal from './Terminal.astro';
 import { shortCompiler, snippet } from './snippets.js';
+import { withBase } from '../base.js';
 
 interface Props {
 	name: string;
@@ -58,7 +59,7 @@ const id = `bug-${name}`;
 	</div>
 	<div class="why">
 		<slot />
-		<a class="spec" href={spec.href}>{spec.label} →</a>
+		<a class="spec" href={withBase(spec.href)}>{spec.label} →</a>
 	</div>
 </section>
 

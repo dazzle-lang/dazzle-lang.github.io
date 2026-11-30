@@ -1,10 +1,19 @@
 name: Deploy
 
+# The site is two builds of this repository, put one inside the other:
+#
+#   /        the `release` branch: the latest release's docs, frozen at that release, with the
+#            spec and the playground's compiler read from the tag its `dazzle.ref` names;
+#   /next/   `master`: the language as it is being built, from the Dazzle repository's master.
+#
+# The branches differ only in their pages and in `dazzle.ref` (scripts/channel.mjs), so this
+# file is the same on both and a push to either publishes both.
+
 on:
   push:
-    branches: [master]
-  # The spec and decision pages come from the Dazzle repository, so rebuild daily to pick
-  # up its changes. Run the workflow by hand to publish one sooner.
+    branches: [master, release]
+  # The spec's pages come from the Dazzle repository, so rebuild daily to pick up its
+  # changes. Run the workflow by hand to publish one sooner.
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
@@ -22,19 +31,30 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      # Every page is dated by the last commit to it, so each checkout needs its history:
+      # with the default of one commit, every page would be dated today.
+      - name: Check out the development docs
+        uses: actions/checkout@v7
+        with:
+          ref: master
+          path: next
+          fetch-depth: 0
 
+      - name: Check out the release's docs
+        uses: actions/checkout@v7
+        with:
+          ref: release
+          path: release
+          fetch-depth: 0
+
+      # Whole, with its tags: the release's pages are read out of the tag `dazzle.ref` names.
       - name: Check out the Dazzle repository
         uses: actions/checkout@v7
         with:
           repository: dazzle-lang/Dazzle
           path: dazzle
-          sparse-checkout: |
-            docs
-            editors/vscode/syntaxes
-            crates
-            examples
-            install
+          fetch-depth: 0
+          fetch-tags: true
 
       # The playground runs `dz` in the browser, built for WASI by `npm run sync`.
       - uses: dtolnay/rust-toolchain@stable
@@ -49,19 +69,34 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            next/package-lock.json
+            release/package-lock.json
 
-      - run: npm ci
-
-      - run: npm run build
+      - name: Build the release's docs
+        working-directory: release
+        run: npm ci && npm run build && npm run check
         env:
-          DAZZLE_REPO: dazzle
+          DAZZLE_REPO: ${{ github.workspace }}/dazzle
 
-      - name: Check internal links
-        run: npm run check
+      - name: Build the development docs
+        working-directory: next
+        run: npm ci && npm run build && npm run check
+        env:
+          DAZZLE_REPO: ${{ github.workspace }}/dazzle
+
+      # Each build checked its own links; the ones from one version to the other can only
+      # be checked once both are in place.
+      - name: Put the development docs under /next/
+        run: |
+          mkdir site
+          cp -r release/dist/. site/
+          cp -r next/dist site/next
+          node next/scripts/check-links.mjs --whole site
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: build

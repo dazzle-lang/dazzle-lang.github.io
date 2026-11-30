@@ -68,4 +68,4 @@ Not everything needs a macro. Generic code can branch on a type at compile time 
 
 ## In the specification
 
-[§12 Metaprogramming](/spec/12-metaprogramming/): fragment kinds, repetition, hygiene, attributes, format strings and compile-time conditionals. The notation was settled in [D-0009](/decisions/d-0009-macro-invocation-syntax/).
+[§12 Metaprogramming](/spec/12-metaprogramming/): fragment kinds, repetition, hygiene, attributes, format strings and compile-time conditionals.

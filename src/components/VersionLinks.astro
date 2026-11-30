@@ -1,0 +1,62 @@
+---
+// The header's way between the two versions of the docs, beside Starlight's own icons: the
+// one being read, and a link to this page in the other.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { docs, inOtherVersion, otherHome } from '../base.js';
+
+const next = docs.channel === 'next';
+const there = inOtherVersion(Astro.url.pathname);
+---
+
+<span class="versions">
+	<span class="here" title={next ? `Revision r${docs.revision}, not released yet` : `Released ${docs.released}`}>
+		{next ? 'next' : docs.release}
+	</span>
+	<a href={there} data-other-version data-other-home={otherHome}>
+		{next ? docs.release : 'next'}
+	</a>
+</span>
+<Default />
+
+<script>
+	// The two versions are built apart, so neither knows which pages the other has. A page
+	// only one of them has (a tour of something not released yet) leads to the other's
+	// home rather than to a page that is not there.
+	for (const link of document.querySelectorAll('a[data-other-version]')) {
+		link.addEventListener('click', async (event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+			event.preventDefault();
+			const a = event.currentTarget as HTMLAnchorElement;
+			let found = false;
+			try {
+				found = (await fetch(a.href, { method: 'HEAD' })).ok;
+			} catch {
+				found = false;
+			}
+			location.href = found ? a.href : (a.dataset.otherHome ?? '/');
+		});
+	}
+</script>
+
+<style>
+	.versions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: var(--sl-text-sm);
+		white-space: nowrap;
+	}
+	.here {
+		padding: 0.1rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		color: var(--sl-color-white);
+	}
+	.versions a {
+		color: var(--sl-color-text-accent);
+		text-decoration: none;
+	}
+	.versions a:hover {
+		text-decoration: underline;
+	}
+</style>

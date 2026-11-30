@@ -20,7 +20,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 
 | | Rust | Dazzle |
 |---|---|---|
-| Memory safety | Safe code has no undefined behaviour, threads included, kept by the borrow checker | Safe code has no undefined behaviour on one thread, kept by `kills` clauses, checked moves and defined arithmetic. Dazzle has no threads of its own yet |
+| Memory safety | Safe code has no undefined behaviour, threads included, kept by the borrow checker | Safe code has no undefined behaviour, kept by `kills` clauses, checked moves and defined arithmetic. Code that runs at the same time is checked for data races too, in the threads being built for 0.3 |
 | References | Lifetimes, which a struct can carry as parameters; a `&mut` is exclusive | Never in an ordinary field or container, so no struct has a lifetime parameter; each function's **`kills` clause** says which references a call ends. A `&mut` and a `&` may point at the same value |
 | Memory | The global allocator; custom allocators per collection are not stable yet | **Placed by the compiler**: a scope's region when it can prove that safe, otherwise the heap. Ordinary code names no allocator |
 | Raw pointers | `unsafe` to dereference | The same: `^T` is read or written inside `unsafe` |
@@ -41,7 +41,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 
 Both languages promise that safe code has no undefined behaviour. Rust's borrow checker keeps that promise, threads and data races included, by making a `&mut` exclusive. Dazzle keeps it on one thread by checking the bug C++ code actually has instead: a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, every function says in its signature which ties it may end, and a call ends every reference into what it kills. References stay out of ordinary fields, which removes the case lifetimes exist for, so no struct carries a lifetime parameter. Raw pointers are read and written only inside `unsafe`, where a reader or `grep` can find them.
 
-What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C++ libraries with no binding layer. What it does not cover yet is threads: Dazzle has none of its own, and how they will share memory is [still open](/decisions/d-0011-concurrency/). [Safety](/tour/safety/) lists every rule and where the promise ends.
+What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C++ libraries with no binding layer. Threads are being built for 0.3 and are in no release yet: there a program with no `unsafe` has no data race, by rules that apply only where code runs at the same time ([Threads](/tour/threads/)). [Safety](/tour/safety/) lists every rule and where the promise ends.
 
 ## What the borrow checker refuses
 
@@ -274,11 +274,12 @@ fn tick() {
 error[E0133]: use of mutable static is unsafe and requires unsafe function or block
 ```
 
-Rust's safe spelling is an atomic, or a `Cell` in a `thread_local!`. Dazzle has one thread, so a static is checked as a parameter is: writing one is safe, and a function that kills memory a static owns says so in its `kills` clause.
+Rust's safe spelling is an atomic, or a `Cell` in a `thread_local!`. In Dazzle a function that touches a plain static says `#[main_thread]`, so no other thread ever runs it, and writing the static is safe there; a static other threads reach is an `Atomic` or a `Mutex`, as in Rust. A function that kills memory a static owns says so in its `kills` clause.
 
 ```dz
 static FRAMES: u64 = 0
 
+#[main_thread]
 fn tick() {
     FRAMES += 1
 }

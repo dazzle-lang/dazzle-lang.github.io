@@ -1,14 +1,23 @@
-// Copies the language spec, the design decisions and the roadmap out of the Dazzle repository
-// and turns them into Starlight pages, so the site is never a second copy anyone has to keep
-// in sync.
+// Copies the language spec and the roadmap out of the Dazzle repository and turns them into
+// Starlight pages, so the site is never a second copy anyone has to keep in sync.
+//
+// The design decisions are not copied. Each is the record of a question as it was settled
+// on its day, and some were changed since, so a page of them reads as the language where it
+// is only its history. The spec says what the language is; what it cites, `D-NNNN`, is a
+// link to that file in the repository.
 //
 //   DAZZLE_REPO=../Dazzle node scripts/sync.mjs
 //
 // What it changes on the way:
 // - the `# N. Title` heading becomes the page's frontmatter title;
+// - each page is dated by the last commit to its source there, since the copy here is in
+//   no history of its own;
 // - links between spec files point at the site's pages, and links to anything else in the
 //   repository point at GitHub;
-// - every `§N.M` and `D-NNNN` in prose becomes a link to that section or decision;
+// - every `§N.M` in prose becomes a link to that section, and every `D-NNNN` one to the
+//   decision's file on GitHub;
+// - docs/releases/ becomes the "What's new" page, each release's notes under the one before,
+//   and on the development docs the changelog's rows since the last release head it;
 // - docs/roadmap.md's task cells become status badges, read from the task files, and each
 //   part's open rows are written for the page that lists what is not built yet;
 // - the VS Code extension's grammar is copied so `dz` code blocks are highlighted;
@@ -22,19 +31,59 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
+import { channel, ref } from './channel.mjs';
 
-const REPO = path.resolve(process.env.DAZZLE_REPO ?? '../Dazzle');
-const GITHUB = 'https://github.com/dazzle-lang/Dazzle';
-const BRANCH = 'master';
 const SITE = path.resolve(import.meta.dirname, '..');
+/** The Dazzle repository: its history dates the pages, and a release is read out of it. */
+const CHECKOUT = path.resolve(process.env.DAZZLE_REPO ?? '../Dazzle');
+/** The commit this site documents: the checkout as it stands, or the release `dazzle.ref` names. */
+const REV = ref === 'master' ? 'HEAD' : ref;
+/** The tree the pages are read from, and `dz` is built in. */
+const REPO = sourceTree();
+/** The tree `read` reads, and the commit that dates a page: these, or today's inside `today`. */
+let tree = REPO;
+let at = REV;
+const GITHUB = 'https://github.com/dazzle-lang/Dazzle';
+/** Where a link to a file in the repository points: a release's own files, for a release. */
+const BRANCH = ref;
+/** Where "Edit page" goes: a page is edited on `master`, whichever release shows it. */
+const EDIT = 'master';
 const DOCS = path.join(SITE, 'src/content/docs');
 const OUT_SPEC = path.join(DOCS, 'spec');
 const OUT_DECISIONS = path.join(DOCS, 'decisions');
 const OUT_GENERATED = path.join(SITE, 'generated');
 
 if (!fs.existsSync(path.join(REPO, 'docs/spec/README.md'))) {
-	console.error(`sync: no Dazzle checkout at ${REPO}; set DAZZLE_REPO to one.`);
+	console.error(`sync: no Dazzle checkout at ${CHECKOUT}; set DAZZLE_REPO to one.`);
 	process.exit(1);
+}
+
+/**
+ * `master` is read from the checkout as it stands, uncommitted changes and all, so a session
+ * that changes the language sees its pages before it commits. A release is read from its
+ * tag: the checkout itself where that is what it has out (the deploy's), or else the tag's
+ * files written out under `.cache/`, once, where `dz` is then built too.
+ */
+function sourceTree() {
+	if (ref === 'master') return CHECKOUT;
+	const at = (rev) =>
+		spawnSync('git', ['-C', CHECKOUT, 'rev-parse', '--verify', '--quiet', `${rev}^{commit}`], { encoding: 'utf8' }).stdout.trim();
+	const wanted = at(ref);
+	if (!wanted) {
+		console.error(`sync: ${CHECKOUT} has no \`${ref}\`, which dazzle.ref names; fetch its tags.`);
+		process.exit(1);
+	}
+	if (at('HEAD') === wanted) return CHECKOUT;
+	const out = path.join(SITE, '.cache', `dazzle-${ref}`);
+	if (!fs.existsSync(path.join(out, 'docs/spec/README.md'))) {
+		fs.mkdirSync(out, { recursive: true });
+		const tar = spawnSync('sh', ['-c', `git -C "${CHECKOUT}" archive ${wanted} | tar -x -C "${out}"`], { stdio: 'inherit' });
+		if (tar.status !== 0) {
+			console.error(`sync: could not write ${ref} out of ${CHECKOUT}`);
+			process.exit(1);
+		}
+	}
+	return out;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -78,7 +127,8 @@ const decisionPages = decisionFiles.map((file) => {
 	const raw = read(`docs/decisions/${file}`);
 	const { meta, body } = frontmatter(raw, file);
 	const slug = file.replace(/\.md$/, '').toLowerCase();
-	const page = { file, slug, url: `/decisions/${slug}/`, ...meta, body };
+	const url = `${GITHUB}/blob/${BRANCH}/docs/decisions/${file}`;
+	const page = { file, slug, url, ...meta, body };
 	decisions.set(meta.id, page);
 	return page;
 });
@@ -86,10 +136,12 @@ const decisionPages = decisionFiles.map((file) => {
 // ---------------------------------------------------------------------------------------
 // Write.
 
-for (const dir of [OUT_SPEC, OUT_DECISIONS, OUT_GENERATED]) {
+for (const dir of [OUT_SPEC, OUT_GENERATED]) {
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 }
+// The pages an earlier sync wrote here, before decisions left the site.
+fs.rmSync(OUT_DECISIONS, { recursive: true, force: true });
 
 {
 	const text = read('docs/spec/README.md');
@@ -99,7 +151,8 @@ for (const dir of [OUT_SPEC, OUT_DECISIONS, OUT_GENERATED]) {
 		description:
 			'The specification of the Dazzle programming language: its syntax, types, ownership rules, generics, errors, C++ interop and code generation.',
 		sidebar: { label: 'Overview', order: 0 },
-		editUrl: `${GITHUB}/edit/${BRANCH}/docs/spec/README.md`,
+		editUrl: `${GITHUB}/edit/${EDIT}/docs/spec/README.md`,
+		...updated('docs/spec/README.md'),
 	}, transform(body, 'docs/spec'));
 }
 
@@ -110,58 +163,25 @@ for (const page of specPages) {
 		title: page.title,
 		description: describe(body),
 		sidebar: { order: page.number + 1 },
-		editUrl: `${GITHUB}/edit/${BRANCH}/docs/spec/${page.file}`,
+		editUrl: `${GITHUB}/edit/${EDIT}/docs/spec/${page.file}`,
+		...updated(`docs/spec/${page.file}`),
 	}, transform(body, 'docs/spec'));
 }
 
-for (const page of decisionPages) {
-	const open = page.status === 'open';
-	const status = open
-		? `:::caution[Open question]\n**${page.id}** is not decided yet: it is one of the design questions the language's author has still to settle. See [all decisions](/decisions/).\n:::`
-		: `:::note[Decided]\n**${page.id}**, settled by the language's author: part of [spec §18](/spec/18-decisions-log/).${citation(page.id)}\n:::`;
-	write(path.join(OUT_DECISIONS, `${page.slug}.md`), {
-		title: page.title,
-		description: describe(page.body),
-		sidebar: {
-			label: `${page.id.slice(2)} ${page.title}`,
-			...(open ? { badge: { text: 'open', variant: 'caution' } } : {}),
-		},
-		editUrl: `${GITHUB}/edit/${BRANCH}/docs/decisions/${page.file}`,
-	}, `${status}\n\n${transform(page.body, 'docs/decisions')}`);
+// The roadmap and the release notes are about the project today, whichever release the
+// pages around them document: a release's site still says what is planned now and what
+// has come out since. What a tour page lists as not built yet is the release's own, where
+// the release has a roadmap to read it from.
+if (channel === 'release') {
+	if (fs.existsSync(path.join(REPO, 'docs/roadmap.md'))) writeRoadmap({ page: false });
+	today(() => {
+		writeRoadmap({ rows: false });
+		writeWhatsNew();
+	});
+} else {
+	writeRoadmap();
+	writeWhatsNew();
 }
-
-{
-	const list = (status) =>
-		decisionPages
-			.filter((d) => d.status === status)
-			.map((d) => `| [${d.id}](${d.url}) | ${d.title} |`)
-			.join('\n');
-	const body = `Every design question about Dazzle that its author has settled, and every one still open, with the reasons and the alternatives that were turned down. Together they are spec [§18](/spec/18-decisions-log/).
-
-Older text cites a decision as \`18.NN\`: \`§18.32\` and \`D-0032\` are the same decision.
-
-## Still open
-
-| | |
-|---|---|
-${list('open')}
-
-## Decided
-
-| | |
-|---|---|
-${list('decided')}
-`;
-	write(path.join(OUT_DECISIONS, 'index.md'), {
-		title: 'Design decisions',
-		description:
-			'Every design decision behind the Dazzle programming language, with the reasons and the rejected alternatives, and the questions still open.',
-		sidebar: { label: 'All decisions', order: 0 },
-		editUrl: false,
-	}, body);
-}
-
-writeRoadmap();
 
 fs.copyFileSync(
 	path.join(REPO, 'editors/vscode/syntaxes/dazzle.tmLanguage.json'),
@@ -187,9 +207,10 @@ for (const example of fs.readdirSync(path.join(REPO, 'examples'))) {
 
 // The installers, served from the site's root so the one-liners on the install page are
 // short: `curl -fsSL https://dazzle-lang.github.io/install.sh | sh`. They download the
-// latest GitHub release, so the site never carries a compiler of its own.
+// latest GitHub release, so the site never carries a compiler of its own. They are the
+// repository's as it is today, a release's pages included: a fix to one has to reach them.
 for (const file of ['install.sh', 'install.ps1']) {
-	fs.copyFileSync(path.join(REPO, 'install', file), path.join(SITE, 'public', file));
+	fs.copyFileSync(path.join(CHECKOUT, 'install', file), path.join(SITE, 'public', file));
 }
 
 // The playground runs the compiler itself in the browser: `dz` built for WASI, from the same
@@ -213,15 +234,26 @@ fs.copyFileSync(wasm, path.join(OUT_GENERATED, 'dz.wasm'));
 // changes, so a reader needs to know which `dz` their program met. The playground builds
 // from master, between releases, so the commit is what tells it apart. A `DAZZLE_WASM` built elsewhere
 // is taken to come from this checkout too.
-const git = (...args) => spawnSync('git', ['-C', REPO, ...args], { encoding: 'utf8' }).stdout?.trim() || null;
+const git = (...args) => spawnSync('git', ['-C', CHECKOUT, ...args], { encoding: 'utf8' }).stdout?.trim() || null;
 const version = fs.readFileSync(path.join(REPO, 'Cargo.toml'), 'utf8').match(/\[workspace\.package\][^[]*?\bversion\s*=\s*"([^"]+)"/)?.[1] ?? null;
 fs.writeFileSync(
 	path.join(OUT_GENERATED, 'dz-build.json'),
-	JSON.stringify({ version, commit: git('rev-parse', '--short', 'HEAD'), date: git('log', '-1', '--format=%cs') }, null, '\t') + '\n',
+	JSON.stringify({ version, commit: git('rev-parse', '--short', REV), date: git('log', '-1', '--format=%cs', REV) }, null, '\t') + '\n',
 );
 
+// Which Dazzle these pages are about, for the header's version and the notice on the
+// development docs: the spec's own first line says it, "0.2 (released …), revision 143".
+{
+	const line = read('docs/spec/README.md').match(/^\*\*Version:\*\*\s*(\S+)\s*\(released ([\d-]+)\),\s*revision (\d+)/m);
+	if (!line) throw new Error('sync: docs/spec/README.md does not start with "**Version:** N (released DATE), revision N"');
+	fs.writeFileSync(
+		path.join(OUT_GENERATED, 'docs.json'),
+		JSON.stringify({ channel, ref, release: line[1], released: line[2], revision: Number(line[3]) }, null, '\t') + '\n',
+	);
+}
+
 console.log(
-	`sync: ${specPages.length + 1} spec pages, ${decisionPages.length + 1} decision pages and ${screenshots} screenshots from ${REPO}, and the compiler for the playground`,
+	`sync: ${specPages.length + 1} spec pages and ${screenshots} screenshots from ${REPO}, and the compiler for the playground`,
 );
 
 // ---------------------------------------------------------------------------------------
@@ -232,12 +264,12 @@ console.log(
  * A row of a part's `| What | Tasks |` table is done when its cell says so or every task it
  * names is, so a status changes here when a task is closed, and nowhere else.
  */
-function writeRoadmap() {
+function writeRoadmap({ page: writePage = true, rows: writeRows = true } = {}) {
 	const tasks = new Map();
-	for (const file of fs.readdirSync(path.join(REPO, 'docs/tasks'))) {
+	for (const file of fs.readdirSync(path.join(tree, 'docs/tasks'))) {
 		if (!/^T-\d{4}-.*\.md$/.test(file)) continue;
 		const { meta } = frontmatter(read(`docs/tasks/${file}`), file);
-		tasks.set(meta.id, { status: meta.status, url: `${GITHUB}/blob/${BRANCH}/docs/tasks/${file}` });
+		tasks.set(meta.id, { status: meta.status, url: `${GITHUB}/blob/${branch()}/docs/tasks/${file}` });
 	}
 
 	const { meta, body } = frontmatter(read('docs/roadmap.md'), 'docs/roadmap.md');
@@ -288,10 +320,12 @@ function writeRoadmap() {
 		const notBuilt = open.length
 			? `| | |\n|---|---|\n${open.map((r) => `| ${r.what} | ${r.links} |`).join('\n')}`
 			: 'Everything planned here for this release is built.';
-		fs.writeFileSync(
-			path.join(openDir, `${new GithubSlugger().slug(name)}.md`),
-			`${transform(notBuilt, 'docs')}\n`,
-		);
+		if (writeRows) {
+			fs.writeFileSync(
+				path.join(openDir, `${new GithubSlugger().slug(name)}.md`),
+				`${transform(notBuilt, 'docs')}\n`,
+			);
+		}
 
 		const table = [
 			'| What | Status |',
@@ -304,23 +338,97 @@ function writeRoadmap() {
 		return `## ${[heading, ...lines.slice(1, start), ...table, ...lines.slice(end)].join('\n')}`;
 	});
 
+	if (!writePage) return;
 	const summary = `| | Part | Status |\n|---|---|---|\n${parts.join('\n')}`;
 	const page = transform([intro.trim(), summary, ...out].join('\n\n'), 'docs');
 	write(path.join(DOCS, 'project/roadmap.mdx'), {
 		title,
 		description: meta.description,
-		editUrl: `${GITHUB}/edit/${BRANCH}/docs/roadmap.md`,
+		editUrl: `${GITHUB}/edit/${EDIT}/docs/roadmap.md`,
+		// Its statuses are read from the task files, so a task closed is a change to it.
+		...updated('docs/roadmap.md', 'docs/tasks'),
 	}, `import { Badge } from '@astrojs/starlight/components';\n\n${page}`);
+}
+
+/**
+ * "What's new", from docs/releases/<tag>.md: what changed in each release, newest first,
+ * which is the history a reader wants, by version. The development docs head it with what
+ * has changed since the last release, one line a revision from §21, where the rest of each
+ * row is.
+ */
+function writeWhatsNew() {
+	const dir = path.join(tree, 'docs/releases');
+	const notes = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+		.filter((f) => /^v\d+\.\d+\.\d+\.md$/.test(f))
+		.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+		.map((f) => read(`docs/releases/${f}`).replaceAll('](https://dazzle-lang.github.io/', '](/').trim());
+
+	const parts = [];
+	if (channel === 'next') {
+		// The last release's revision is in the spec as that release's tag has it.
+		const tag = spawnSync('git', ['-C', CHECKOUT, 'describe', '--tags', '--abbrev=0', '--match', 'v*', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+		const then = tag && spawnSync('git', ['-C', CHECKOUT, 'show', `${tag}:docs/spec/README.md`], { encoding: 'utf8' }).stdout;
+		const released = then?.match(/^\*\*Version:\*\*\s*(\S+)\s*\(released [\d-]+\),\s*revision (\d+)/m);
+		if (released) {
+			const rows = [...read('docs/spec/21-changelog.md').matchAll(/^\| r(\d+) \| ([\d-]+) \| \*\*(.+?)\*\*/gm)]
+				.filter((m) => Number(m[1]) > Number(released[2]))
+				.map((m) => `- **r${m[1]}**, ${m[2]}: ${m[3]}`);
+			if (rows.length) {
+				parts.push(
+					`## Since ${released[1]}: not released yet\n\n` +
+						`What has changed in the language since ${released[1]}, newest first. None of it is in a release: it is what \`dz\` built from \`master\` has. Each line is a row of the [changelog](/spec/21-changelog/), which says the rest.\n\n` +
+						rows.join('\n'),
+				);
+			}
+		}
+	}
+	parts.push(...notes);
+	if (!parts.length) parts.push('No release has notes yet.');
+
+	write(path.join(DOCS, 'project/whats-new.md'), {
+		title: "What's new",
+		description: 'What changed in each release of the Dazzle programming language, newest first.',
+		editUrl: false,
+		...updated('docs/releases', 'docs/spec/21-changelog.md'),
+	}, transform(parts.join('\n\n'), 'docs/releases'));
+}
+
+/** Run `f` reading the repository as it is today, not the release the pages document. */
+function today(f) {
+	const [was, rev] = [tree, at];
+	[tree, at] = [CHECKOUT, 'HEAD'];
+	try {
+		f();
+	} finally {
+		[tree, at] = [was, rev];
+	}
+}
+
+/** The branch a link to a file read from `tree` points at. */
+function branch() {
+	return tree === REPO ? BRANCH : 'master';
 }
 
 function read(rel) {
 	// The repository may be checked out with CRLF line endings on Windows.
-	return fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\r\n?/g, '\n');
+	return fs.readFileSync(path.join(tree, rel), 'utf8').replace(/\r\n?/g, '\n');
+}
+
+/**
+ * `{ lastUpdated }` for a page made from `rels`: when any of them last changed in the Dazzle
+ * repository. Empty where its history cannot be read, a checkout with no `.git`, and the
+ * page then shows no date rather than a wrong one.
+ */
+function updated(...rels) {
+	const log = spawnSync('git', ['log', '-1', '--format=%cI', at, '--', ...rels], { cwd: CHECKOUT, encoding: 'utf8' });
+	const when = log.status === 0 ? new Date(log.stdout.trim()) : null;
+	return when && !Number.isNaN(when.getTime()) ? { lastUpdated: when } : {};
 }
 
 function write(file, meta, body) {
+	// A date is written bare, as YAML's own, which is what the page's schema takes.
 	const yaml = Object.entries(meta)
-		.map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+		.map(([k, v]) => `${k}: ${v instanceof Date ? v.toISOString() : JSON.stringify(v)}`)
 		.join('\n');
 	fs.writeFileSync(file, `---\n${yaml}\n---\n\n${body.trim()}\n`);
 }
@@ -378,12 +486,6 @@ function describe(body) {
 	text = text.replace(/:$/, '.');
 	if (text.length <= 155) return text;
 	return `${text.slice(0, 154).replace(/\s+\S*$/, '')}…`;
-}
-
-/** D-0001 to D-0080 kept the numbers they had in §18's old table, where D-0032 was 18.32. */
-function citation(id) {
-	const n = Number(id.slice(2));
-	return n <= 80 ? ` Older text cites it as \`18.${n}\`.` : '';
 }
 
 function withDecisionLists(body) {
@@ -528,9 +630,6 @@ function rewriteUrl(url, dir) {
 	const spec = resolved.match(/^docs\/spec\/(\d\d-[^/]+)\.md$/);
 	if (spec) return `/spec/${spec[1]}/${anchor}`;
 	if (resolved === 'docs/spec/README.md') return `/spec/${anchor}`;
-	const decision = resolved.match(/^docs\/decisions\/(D-\d{4}-[^/]+)\.md$/);
-	if (decision) return `/decisions/${decision[1].toLowerCase()}/${anchor}`;
-	if (resolved === 'docs/decisions/README.md') return `/decisions/${anchor}`;
 	const kind = fs.existsSync(path.join(REPO, resolved)) &&
 		fs.statSync(path.join(REPO, resolved)).isDirectory() ? 'tree' : 'blob';
 	return `${GITHUB}/${kind}/${BRANCH}/${resolved}${anchor}`;

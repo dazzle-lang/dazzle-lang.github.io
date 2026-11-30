@@ -49,11 +49,11 @@ In a separate example, a checkout function files a receipt in a register it was 
 
 `file_receipt` declares `sends receipt to register`. That clause tells callers that the register may keep what `receipt` owns. The compiler checks the clause against the function body and uses it when it checks allocation placement. [See the compiler explain and fix the missing clause](/tour/tooling/#fix-a-missing-transfer-clause).
 
-A value’s **home** (`@home`) is the region or heap that supplies its backing memory. A move keeps that memory in place. A function that returns an already-allocated input can declare `in receipt@home` to tell its caller where the result’s memory still lives. These contracts were added in [D-0097, revision r119](/decisions/d-0097-homes-ownership-that-travels-with-its/).
+A value’s **home** (`@home`) is the region or heap that supplies its backing memory. A move keeps that memory in place. A function that returns an already-allocated input can declare `in receipt@home` to tell its caller where the result’s memory still lives. [§6.7](/spec/06-value-semantics-ownership-copy/#67-ties-and-kills-clauses) has the rules.
 
 ## Inspecting allocations
 
-Run `dz placements` in a project or look at the editor’s inlay hints to see where each allocation goes and why. Use `dz placements --format=json` to read the report in a script. A runtime profiler measures how often those allocations occur and how much memory the program uses. [D-0097’s measured frame workload](/decisions/d-0097-homes-ownership-that-travels-with-its/#tried-2026-11-11)
+Run `dz placements` in a project or look at the editor’s inlay hints to see where each allocation goes and why. Use `dz placements --format=json` to read the report in a script. A runtime profiler measures how often those allocations occur and how much memory the program uses.
 
 ## In the specification
 

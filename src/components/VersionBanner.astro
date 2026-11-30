@@ -1,0 +1,31 @@
+---
+// A notice on every page of the development docs, above Starlight's own banner: someone
+// who installed a release is reading about a language their `dz` may not have yet.
+import Default from '@astrojs/starlight/components/Banner.astro';
+import { docs, inOtherVersion, otherHome } from '../base.js';
+
+const there = inOtherVersion(Astro.url.pathname);
+---
+
+{docs.channel === 'next' && (
+	<div class="version-banner" data-pagefind-ignore>
+		These pages describe Dazzle as it is being built, at revision r{docs.revision}, which is not released yet.
+		The latest release is {docs.release}: <a href={there} data-other-version data-other-home={otherHome}>read the {docs.release} docs</a>.
+	</div>
+)}
+<Default />
+
+<style>
+	.version-banner {
+		padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+		background-color: var(--sl-color-orange-low, var(--sl-color-bg-accent));
+		color: var(--sl-color-white);
+		line-height: var(--sl-line-height-headings);
+		text-align: center;
+		text-wrap: balance;
+		box-shadow: var(--sl-shadow-sm);
+	}
+	.version-banner a {
+		color: inherit;
+	}
+</style>

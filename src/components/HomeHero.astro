@@ -2,8 +2,9 @@
 import DefaultHero from '@astrojs/starlight/components/Hero.astro';
 import { Code } from '@astrojs/starlight/components';
 import { snippet } from './snippets.js';
+import { isHome as home } from '../base.js';
 
-const isHome = Astro.url.pathname === '/';
+const isHome = home(Astro.url.pathname);
 const example = isHome ? snippet('order-reference') : undefined;
 ---
 

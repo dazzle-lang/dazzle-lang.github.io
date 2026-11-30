@@ -37,7 +37,7 @@ A local `int` and a field without an initialiser hold whatever was in memory. Da
 C++ generates a copy constructor that copies the pointer, so `a` and `b` share one array, and both destructors free it. This is the rule of three, broken silently. Both builds show the shared memory (`a sees 7`), and the second `delete[]` is a double free. This `-O2` build let it pass unnoticed; built with `-O0`, the same program aborts. In Dazzle, `let b = a` moves the buffer, so one value owns the array. A copy is written `a.clone()`, and a type with a `drop` can be cloned only if it declares how, with an `impl Clone`, so this one is error DZ0403.
 </BugCase>
 
-<BugCase name="overflow" title="Signed overflow" cpp="Undefined behaviour" dazzle="Defined: it wraps" spec={{ label: 'D-0063, integer overflow', href: '/decisions/d-0063-integer-overflow/' }}>
+<BugCase name="overflow" title="Signed overflow" cpp="Undefined behaviour" dazzle="Defined: it wraps" spec={{ label: '§5.1, integer overflow', href: '/spec/05-types/#51-primitives' }}>
 Signed overflow is undefined in C++, so an optimiser may assume `x + 1 < x` is never true and delete the check. Both builds print `false` for the largest `int`. Dazzle integers wrap in every build, signed ones included, so the comparison means what it says.
 </BugCase>
 
@@ -63,7 +63,7 @@ After `std::move`, a standard container is "valid but unspecified": the C++ prog
 Assigning an `int` to a `uint8_t` keeps the low eight bits, so 300 becomes 44, and neither compiler warns even with `-Wall -Wextra`: that needs `-Wconversion`. Dazzle has no implicit numeric conversions, not even widening. A conversion is written `as u8`, where a reader can see it.
 </BugCase>
 
-<BugCase name="order" title="Arguments evaluated in an unspecified order" cpp="Unspecified" dazzle="Left to right" spec={{ label: 'D-0049, evaluation order', href: '/decisions/d-0049-evaluation-order-pointers-as-numbers/' }}>
+<BugCase name="order" title="Arguments evaluated in an unspecified order" cpp="Unspecified" dazzle="Left to right" spec={{ label: '§7.2, evaluation order', href: '/spec/07-declarations/#72-functions' }}>
 C++ does not say which argument is evaluated first, and the two compilers disagree: the same source prints in a different order depending on which one built it. Dazzle evaluates arguments left to right, the receiver first, as they are written.
 </BugCase>
 

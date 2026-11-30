@@ -2,6 +2,7 @@
 import { Code } from '@astrojs/starlight/components';
 import Terminal from './Terminal.astro';
 import { snippet } from './snippets.js';
+import { withBase } from '../base.js';
 
 interface Props {
 	name: string;
@@ -25,7 +26,7 @@ const [program, implementation] = dz.replace(/\r\n?/g, '\n').split('\n// Receipt
 		</details>
 	)}
 	{showOutput && <Terminal snippet={name} compact />}
-	<a href={`/playground/?example=${name}`}>Open full example in the playground →</a>
+	<a href={withBase(`/playground/?example=${name}`)}>Open full example in the playground →</a>
 </div>
 
 <style>

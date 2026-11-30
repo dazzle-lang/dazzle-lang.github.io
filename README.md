@@ -3,13 +3,19 @@
 The website of the [Dazzle programming language](https://github.com/dazzle-lang/Dazzle), at
 **https://dazzle-lang.github.io**. Built with [Starlight](https://starlight.astro.build).
 
+## Two versions of the docs
+
+The site is built from two branches and served as one (`.github/workflows/deploy.yml`):
+`release` at the root, the latest release's docs frozen at that release, and `master`
+under `/next/`, the language as it is being built. `dazzle.ref` names the Dazzle each
+branch documents, a release's tag or `master`. See `CLAUDE.md` for how a change reaches each.
+
 ## Where the pages come from
 
 - **Hand-written:** `src/content/docs/` — the landing page, Start here, the Tour, the
   comparisons, the status page and the benchmarks.
 - **Generated from the Dazzle repository** by `scripts/sync.mjs`: the specification
-  (`docs/spec/`), the design decisions (`docs/decisions/`) and the roadmap
-  (`docs/roadmap.md`), plus the VS Code grammar that highlights `dz` code blocks. These
+  (`docs/spec/`) and the roadmap (`docs/roadmap.md`), plus the VS Code grammar that highlights `dz` code blocks. These
   are ignored by git; edit them in the Dazzle repository, and each page's "Edit page"
   link goes there.
 - **The roadmap's statuses** come from the task files its rows name, and a part's open

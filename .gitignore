@@ -32,3 +32,7 @@ dazzle/
 
 # a local code index, not part of the site
 .tokensave/
+
+# a release's files, written out of the Dazzle repository by scripts/sync.mjs
+.cache/
+src/content/docs/project/whats-new.md

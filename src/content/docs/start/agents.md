@@ -23,7 +23,7 @@ Once `dz` is installed, none of this needs the network:
 | To | Run |
 |---|---|
 | read the language on one page | `dz doc primer` |
-| read a section of the [specification](/spec/), or a [decision](/decisions/) | `dz doc §6.7`, `dz doc D-0106` |
+| read a section of the [specification](/spec/), or a design decision it cites | `dz doc §6.7`, `dz doc D-0106` |
 | find where something is said | `dz doc search hash map` |
 | copy a working program | `dz examples`, `dz examples show breakout` |
 | understand an error | `dz explain DZ0510` |

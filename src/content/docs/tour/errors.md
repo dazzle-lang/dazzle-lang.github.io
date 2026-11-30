@@ -127,4 +127,4 @@ Allocation failure is a panic by default, so ordinary code does not carry `or re
 
 ## In the specification
 
-[§9 Errors and absence](/spec/09-errors-and-absence/) has the full rules, including [the `or` clause](/spec/09-errors-and-absence/#94-the-or-clause) and [panics](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics). The design choice is [D-0008](/decisions/d-0008-error-propagation-style/).
+[§9 Errors and absence](/spec/09-errors-and-absence/) has the full rules, including [the `or` clause](/spec/09-errors-and-absence/#94-the-or-clause) and [panics](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics).

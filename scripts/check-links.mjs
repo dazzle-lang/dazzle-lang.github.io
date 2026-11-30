@@ -6,8 +6,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { base as built, channel } from './channel.mjs';
 
-const DIST = path.resolve(import.meta.dirname, '../dist');
+// `--whole <dir>` checks the site as it is deployed, a release's pages with the development
+// docs under next/ inside them: every link is then to a page that is there, the ones from
+// one version to the other included.
+const whole = process.argv.indexOf('--whole');
+const DIST = path.resolve(whole < 0 ? path.join(import.meta.dirname, '../dist') : process.argv[whole + 1]);
+const base = whole < 0 ? built : '';
 const pages = new Map(); // "/spec/06-…/" -> Set of ids
 
 for (const file of walk(DIST)) {
@@ -21,9 +27,20 @@ for (const file of walk(DIST)) {
 const broken = [];
 for (const [url] of pages) {
 	const html = read(path.join(DIST, url, 'index.html'), true) ?? '';
-	for (const [, href] of html.matchAll(/<a\s[^>]*href="([^"]+)"/g)) {
+	for (const [tag, href] of html.matchAll(/<a\s[^>]*href="([^"]+)"[^>]*>/g)) {
 		if (!href.startsWith('/') || href.startsWith('//')) continue;
-		const [address, hash] = href.split('#');
+		// The development docs are served under a base, which is not in dist/'s paths. A
+		// link out of it is to the other version of the docs, built apart from this one.
+		// To this page in the other version, which may not have it: the link's own script
+		// goes to that version's home then (src/components/VersionLinks.astro).
+		if (/\bdata-other-version\b/.test(tag)) continue;
+		// One version's build has no page of the other's to check a link against.
+		if (whole < 0 && channel === 'release' && (href === '/next' || href.startsWith('/next/'))) continue;
+		if (base && href !== base && !href.startsWith(`${base}/`)) {
+			broken.push(`${url}: ${href} (outside ${base}/)`);
+			continue;
+		}
+		const [address, hash] = href.slice(base.length).split('#');
 		const [p] = address.split('?');
 		const target = p.endsWith('/') ? p : `${p}/`;
 		if (/\.[a-z0-9]+\/$/i.test(target) && fs.existsSync(path.join(DIST, p))) continue; // a file
