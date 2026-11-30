@@ -66,7 +66,7 @@ struct Level {
     tie @enemies = m_enemies@items        // a public name for private memory
 
     pub fn spawn(&mut self, e: Enemy) kills self@enemies { … }
-    pub fn first(&self) -> ^Enemy in self@enemies { … }   // where the result points
+    pub fn first(&self) -> (&Enemy)? in self@enemies { … }   // where the result points
 }
 ```
 
@@ -110,13 +110,15 @@ error[DZ0413]: used after the memory it points into was killed: `BOARD.scores@it
 
 A write that kills nothing, such as `FRAMES += 1`, needs no clause and no `unsafe`.
 
-## Raw pointers and `unsafe`
+## Nothing, raw pointers and `unsafe`
 
-`^T` is a C pointer: it may be null, and nothing ties it to what it points at. Reading or writing through one happens inside `unsafe`, and the compiler says so:
+A lookup that may find nothing returns a reference or nothing, `(&T)?`: an optional, like any other. What it holds cannot be reached until the nothing is handled, where C++'s `find` hands back a `nullptr` that crashes when it is read:
 
 <Terminal snippet="null" />
 
-The safe way is to turn the pointer into a reference once, with an `or` clause that handles null where it can happen: `let p = find(&players, "eve") or return`. That conversion is safe when the compiler knows what the pointer points into, here because `find` says its result is `in players`. A pointer it cannot tie, a cast or one C returned, converts only inside `unsafe`.
+The safe way is to take the reference out once, with an `or` clause that handles nothing where it can happen: `let p = find(&players, "eve") or return`. The result is tied to `players` (`in players`), so `p` is checked like any reference into them.
+
+`^T` is C's pointer: it may be null, and nothing ties it to what it points at. Reading or writing through one happens inside `unsafe`. A pointer the compiler can tie, one a safe call returned under `in`, turns into a reference with `or`; one it cannot, a cast or one C returned, converts only inside `unsafe`.
 
 `unsafe` is a block, or an `unsafe fn`'s body. It vouches for what it does, so a reader, or `grep`, finds every place the promise depends on a person rather than the compiler.
 
