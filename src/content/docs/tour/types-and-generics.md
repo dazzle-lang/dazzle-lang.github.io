@@ -204,6 +204,25 @@ fn main() {
 
 A union owns its active payload: it drops it when it dies, and drops the old one before another variant is assigned.
 
+An `enum` is a set of named numbers, turned into one with `as`. The way back is checked, since a number may name no variant, and comes with every enum, as do its variants and their names:
+
+```dz
+enum Kind {
+    Rat
+    Orc = 5
+    Troll
+}
+
+fn main() {
+    let k = Kind::from_value(6) or Kind::Rat      // Kind?: none when no variant has it
+    let o = Kind::from_name("Orc") or Kind::Rat
+    for &v in Kind::variants() {
+        println!("{} = {}", v.name(), v as i32)
+    }
+    println!("{} {}", k.name(), o as i32)
+}
+```
+
 ## Single inheritance, when you want a hierarchy
 
 `struct Panel : Widget` puts the base first in memory, so `&Panel` converts to `&Widget` for free. Dispatch is static unless you ask: `virtual fn` opts a method in and `override fn` replaces it, both checked in both directions. A by-value `Panel` where a `Widget` is wanted is an error, because it would slice off what `Panel` adds.

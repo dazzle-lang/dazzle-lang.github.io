@@ -70,7 +70,15 @@ These are in the compiler on `master` and come to releases with 0.3.
 
 ## One format
 
-`dz fmt` is the single canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts.
+`dz fmt` has one canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts. A `switch` arm whose body is one value stays on its line, `case 0 { Kind::Rat }`, so a table reads as a table; an arm that calls something or returns keeps its own lines. A project may say two things in `dazzle.toml`, and nothing else:
+
+```toml
+[fmt]
+max_width    = 100      # where lists, literals and arrays break
+compact_arms = true     # a one-value arm on its `case` line
+```
+
+The editor formats with the same project's settings, so saving and `dz fmt` agree.
 
 ## Tests and benchmarks in the language
 

@@ -99,6 +99,8 @@ fn main() {
 }
 ```
 
+An optional can be asked about without taking it apart: `hp == none` is whether it is empty, and `hp == 100` whether it holds 100, false when it is empty. That second form is for numbers, `bool`, `char`, enums and text; a struct's value is taken out first, with `or`.
+
 ## Panics are not errors
 
 Most things that go wrong in a game are not recoverable and should not be modelled as errors. `panic!("…")` aborts with a message, the source location and, in debug builds, a stack trace.

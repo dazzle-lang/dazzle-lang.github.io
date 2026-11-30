@@ -66,6 +66,7 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 - **Reading text**, on a `String` or a `&str` alike: `starts_with`, `find`, `contains`, `trim`, `split`, `split_whitespace`, `lines`, `split_once`, `replace`, `parse_i64`, `parse_f32` and more. Pieces are views of the text they came from, never copies.
 - **Bytes and characters** are both first-class, and every length and position says which it counts: `byte_len` and `len()`, `byte(i)` and `char(n)`, `cut_bytes(a, b)` and `cut_chars(a, b)`. Positions that `find` and `split` hand back are bytes; text is never cut inside a character. Characters are decoded as they are read, with `chars()`.
 - **Formatting**: `format!`, `println!` and `error(…)` check their format string against their arguments at compile time. A type is formatted by implementing `Format`.
+- **Building text**: `out += "name: "`, `out += format!("{}\n", hp)` and `out += '!'` append in place.
 - **C strings**: a `String` keeps a zero after its bytes, so it is passed where a header wants a `const char*` with no copy.
 
 ## Handles
@@ -99,7 +100,7 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 
 ## The traits the language uses
 
-`Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits (`Add`, `Mul`, `Index`, …), `Iterate` for `for` loops, `Format` for `{}`, and `ImplicitAs` for the one conversion a type allows when it is passed as an argument. A program's own types implement them to join in.
+`Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits (`Add`, `Mul`, `Index`, …), the assigning ones (`AddAssign` for `+=`, …), `Iterate` for `for` loops, `Format` for `{}`, and `ImplicitAs` for the one conversion a type allows when it is passed as an argument. A program's own types implement them to join in. `Enum` is the one no program writes: every enum has it, with `from_value`, `from_name`, `variants()` and `name()`.
 
 ## In the specification
 
