@@ -7,11 +7,13 @@ name: Deploy
 #   /next/   `master`: the language as it is being built, from the Dazzle repository's master.
 #
 # The branches differ only in their pages and in `dazzle.ref` (scripts/channel.mjs), so this
-# file is the same on both and a push to either publishes both.
+# file is the same on both. Only `master` may deploy to Pages (the environment's rule), so
+# the workflow runs from `master` and builds both: after a push to `release`, run it by
+# hand, `gh workflow run deploy.yml --ref master`, or the daily run publishes it.
 
 on:
   push:
-    branches: [master, release]
+    branches: [master]
   # The spec's pages come from the Dazzle repository, so rebuild daily to pick up its
   # changes. Run the workflow by hand to publish one sooner.
   schedule:

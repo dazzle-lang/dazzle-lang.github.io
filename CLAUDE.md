@@ -21,8 +21,12 @@ branch documents (`scripts/channel.mjs`):
   build puts them under the base; a component that builds a link uses `withBase` from
   `src/base.js`. `npm run build && npm run check` builds and checks the branch it is run
   on; `astro dev` serves either at the root.
+- **Publishing**: the deploy runs from `master` only (Pages lets no other branch deploy),
+  building both branches. A push to `master` publishes; after a push to `release` alone,
+  run `gh workflow run deploy.yml --ref master`, or wait for the daily run.
 - **At a release** (when the user asks for one, after the compiler's tag exists): on
-  `release`, `git merge master`, write the tag into `dazzle.ref`, build and check, push. The
+  `release`, `git merge master`, write the tag into `dazzle.ref`, build and check, push,
+  and run the deploy as above. The
   history of what changed is the "What's new" page, made from the Dazzle repository's
   `docs/releases/`; nothing on a page says what used to be true.
 
