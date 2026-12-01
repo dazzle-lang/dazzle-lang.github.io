@@ -56,12 +56,12 @@ It runs the `dz` on your `PATH`.
 You need a current stable **Rust** toolchain, a C++ compiler as above, and **libclang** from any recent LLVM: LLVM's installer on Windows, the `libclang-dev` package on Ubuntu and Debian, Xcode's command line tools or Homebrew's `llvm` on macOS.
 
 ```bash
-git clone --recursive https://github.com/dazzle-lang/Dazzle.git
+git clone https://github.com/dazzle-lang/Dazzle.git
 cd Dazzle
 cargo build --release
 ```
 
-`--recursive` fetches the C libraries the examples build from source, which are git submodules: raylib, SDL3, RGFW, sokol, stb, miniaudio and Box2D. In a checkout made without it, run `git submodule update --init`. Nothing outside `examples/` needs them.
+The C libraries the examples build from source (raylib, SDL3, RGFW, sokol, stb, miniaudio, Box2D and Dear ImGui) are not in the repository: each example's `dazzle.toml` names its library's git repository, and `dz` fetches it on the first build, at the commit the example's `dazzle.lock` pins.
 
 The compiler is then `target/release/dz` (`dz.exe` on Windows). Put it on your `PATH`. `dz` finds libclang beside its own executable, in a `lib/` folder next to it, through the `LIBCLANG_PATH` environment variable, or in an installed LLVM.
 
