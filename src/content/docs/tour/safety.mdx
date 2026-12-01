@@ -56,7 +56,7 @@ A call ends every reference into what it kills, so keeping one across it is an e
 
 <Terminal snippet="invalidated" />
 
-The compiler checks each clause against its function's body: a body that kills more than its clause says is `DZ0415`, and `dz fix` writes the clause it needs. A clause is the most a function may kill, so it may say more than the body does: a `pub` function can promise `kills self` and keep room to change, and a caller keeps no reference across the call into anything the clause names. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
+The compiler checks each clause against its function's body: a body that kills more than its clause says is `DZ0415`, and `dz fix` writes the clause it needs. A clause is the most a function may kill, so it may say more than the body does: a `pub` function can promise `kills self` and keep room to change, and a caller keeps no reference across the call into anything the clause names. `dz fix` uses that room itself. It writes the paths that die while there are fewer than four under one parameter, and from four it writes the parameter, `kills self`, so a signature does not list most of a type's fields or change when the type gains one. If a reference of yours then dies at a call whose body never touches its memory, the error names the narrower clause to write on that function, and the editor offers the edit. Beside a clause that says more than its body kills, the editor also shows what the body does kill. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
 
 Ties also name memory a struct keeps private. A `Level` that keeps its enemies in a private `List` can still say which of its methods move them:
 
@@ -172,7 +172,7 @@ On one thread, several references can point into the same value. The compiler fo
 
 **Why in the signature?** A `kills` clause is where a reader looks first, and it lets the compiler check each function on its own: a call is checked against its callee's signature, never its body, so checking stays fast and errors stay at the line that has them.
 
-**The cost:** a function that may move memory says so, and every caller up the chain names the same kill. `dz fix` and the editor write those clauses. Code that runs at the same time follows a stricter rule, but only there ([Threads](/tour/threads/)).
+**The cost:** a function that may move memory says so, and every caller up the chain names the same kill. `dz fix` and the editor write those clauses, and a long one is written as the whole parameter. Code that runs at the same time follows a stricter rule, but only there ([Threads](/tour/threads/)).
 
 [Continue to automatic memory placement](/tour/memory-placement/) to see how the compiler also checks where a value can safely live.
 

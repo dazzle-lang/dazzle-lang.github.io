@@ -128,7 +128,7 @@ counts.insert(other, 1)                            // may grow the table
 n += 1        // error[DZ0413]: `insert` kills `counts@items`, and `n` points into it
 ```
 
-The compiler checks each clause against its function's body, both ways, and `dz fix` writes the clause a body needs. Aliasing stays legal: a `&mut` and a `&` to one value are fine, as long as nothing in between can move the memory.
+The compiler checks that a body kills no more than its clause says, and `dz fix` writes the clause a body needs: the paths that die, or the whole parameter, `kills self`, once there would be four of them. Aliasing stays legal: a `&mut` and a `&` to one value are fine, as long as nothing in between can move the memory.
 
 So use after move, double free, and a reference used after a call moved or freed what it points into are all compile-time errors. With the rest of the rules, they add up to a promise: a program with no `unsafe` has no undefined behaviour on one thread. [Safety](/tour/safety/) explains the rules and the limits of that guarantee.
 

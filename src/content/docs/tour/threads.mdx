@@ -186,7 +186,7 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
    = help: the passes run on several threads at once, so none may touch a plain static or call C that needs the main thread; do it before or after the loop (spec §22.3, §22.5)
 ```
 
-The attribute is checked against the body both ways, as a `kills` clause is, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic or a `Mutex`), and nor does one that is `#[thread_local]`.
+The attribute is checked against the body both ways, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic or a `Mutex`), and nor does one that is `#[thread_local]`.
 
 ## Threads of their own, atomics and a mutex
 
@@ -248,7 +248,7 @@ systems.push(movement)        // loops with `parallel for`
 systems.push(naming)          // an ordinary system
 ```
 
-It is held to the body as `kills` is, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. Nothing is locked or checked at run time. A program pays for threads only in what it gives them.
+It is checked against the body both ways, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. Nothing is locked or checked at run time. A program pays for threads only in what it gives them.
 
 ## What is not built yet
 
