@@ -104,6 +104,8 @@ error[DZ0401]: `a` was moved and cannot be used again
    = help: a value that is not plain data moves when it is used by value, and a moved-from value is left at its defaults (spec §6.4); to keep this one, move a copy of it: write `.clone()` where it moved
 ```
 
+**Only what a function owns is moved out of.** A move resets its source, so reading a `String` by value out of a reference, `n.name` for an `n: &Named`, is an error, whose fix writes `.clone()`. Behind a `&mut`, `take(&mut n.name)` moves it out and leaves the field at its defaults, and `replace(&mut n.name, other)` puts `other` in its place, as Rust's `mem::take` and `mem::replace` do. An element read from a list, `let x = xs[i]`, is a copy where it is plain data, as over an array; `&xs[i]` refers to it.
+
 **Every value is initialised.** `let level: Level` is an empty level, never garbage memory, and `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
 
 ## References, pointers and handles
