@@ -191,7 +191,7 @@ fn update(&mut self, camera: &Camera) {
 }
 ```
 
-Every build places memory this way; `DZ_REGIONS=0` builds the same program with every value on the heap, to compare against. `dz run --track-memory` records every allocation and reports leaks with the line that allocated them, plus double frees and mismatched frees. It costs nothing when it is off.
+Every build places memory this way unless the manifest says `[build] regions = false`, which builds the same program with every value on the heap, to compare against. `dz run --track-memory` records every allocation and reports leaks with the line that allocated them, plus double frees and mismatched frees. It costs nothing when it is off.
 
 See [how a helper builds strings in the region of a list it receives](/tour/memory-placement/) and how a `sends` clause affects placement when ownership moves.
 

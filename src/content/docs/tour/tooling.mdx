@@ -94,7 +94,7 @@ fn clamp_keeps_values_in_range() {
 
 ## Where the memory went
 
-The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice as an inlay hint at each allocation, and `dz placements` lists every one with its reason, as text or with `--format=json`.
+The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice when you hover an allocation or the variable it initialises, and `dz placements` lists every one with its reason, as text or with `--format=json`. A project that wants every value on the heap says `[build] regions = false` in its manifest.
 
 ## Debugging the output
 
