@@ -51,6 +51,34 @@ In a separate example, a checkout function files a receipt in a register it was 
 
 A value’s **home** (`@home`) is the region or heap that supplies its backing memory. A move keeps that memory in place. A function that returns an already-allocated input can declare `in receipt@home` to tell its caller where the result’s memory still lives. [§6.7](/spec/06-value-semantics-ownership-copy/#67-ties-and-kills-clauses) has the rules.
 
+## Code that never touches the heap
+
+An audio callback or a physics step should not allocate on the heap at all. Mark it `#[no_heap]`, and the compiler holds it, and everything it calls, to placements off the heap:
+
+```dz
+#[no_heap]
+fn mix(out: &[]f32, history: &mut List<f32>) kills history@items {
+    let mut scratch = List<f32>()     // fine: in the region of `mix`
+    scratch.push(out[0])
+    history.push(out[0])              // refused: `history` is the caller's
+}
+```
+
+A list the function builds and keeps is in its region. A list it was lent grows wherever its caller put it, which may be the heap, so growing it is an error:
+
+```text
+error[DZ0437]: `mix` is `#[no_heap]`, and this allocates on the heap
+  ┌─ src/main.dz:9:5
+  │
+5 │ #[no_heap]
+  │ ---------- marked here
+  ·
+9 │     history.push(out[0])
+  │     ^^^^^^^^^^^^^^^^^^^^ `push` grows `history`, which its caller placed, maybe on the heap
+```
+
+A call to a function that allocates on the heap is refused too, pointing at the call and at the allocation inside it, and so is a call through a function value the compiler cannot follow to one known by name. What C and C++ code allocate inside themselves is not looked into. Placement may change between releases, so `#[no_heap]` code may need changing after an upgrade. [§14.6](/spec/14-memory-and-allocators/#146-placement-by-the-compiler) has the rules.
+
 ## Inspecting allocations
 
 Run `dz placements` in a project, or hover an allocation or the variable it initialises in the editor, to see where each allocation goes and why. Use `dz placements --format=json` to read the report in a script. A runtime profiler measures how often those allocations occur and how much memory the program uses.
