@@ -24,6 +24,7 @@ Dazzle is meant as a replacement for C++ wherever it is used, and it compiles *t
 | `new` and `delete`, or an allocator passed by hand | **Placed by the compiler**: a scope's region when it can prove that safe, otherwise the heap; ordinary code names no allocator |
 | Exceptions, or error codes nobody checks | **Errors as values**: `!->` on the signature, one `or` clause to handle it, and an unhandled failure is a compile error |
 | Templates checked at instantiation, with long error traces | **Generics checked at the definition**, against their bounds, then monomorphized by Dazzle |
+| Variadic templates, `Ts...` and `f(g(args)...)` | **[Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs)**, `<..T>` and `f(..g(args))`, checked at the definition like any generic |
 | Headers, include order, the preprocessor | **Modules**: a `dazzle.toml` per module, no headers, declaration order irrelevant |
 | `public` by convention, `struct` members public by default | **Private by default**, enforced by the compiler |
 | Implicit numeric conversions | **None**: `as` casts you can see |
@@ -72,13 +73,12 @@ Forget the `drop` and it is a compile error (`DZ0412`). The [ownership tour](/to
 
 ## Adopting it in a C++ codebase
 
-The output is plain C++17, built with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++, so anything that links with C++ links with Dazzle. `dz cpp` writes the C++ out, which lets a codebase adopt Dazzle one module at a time. Building a module straight to a static or shared library is declared in the manifest but not built yet.
+The output is plain C++17, built with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++ and at `/W4` on MSVC, so anything that links with C++ links with Dazzle. `dz cpp` writes the C++ out, which lets a codebase adopt Dazzle one module at a time. Building a module straight to a static or shared library is declared in the manifest but not built yet.
 
 ## When to stay with C++
 
 - You need a mature, stable language today: Dazzle is [young](/project/status/) and still changing.
-- You rely on MSVC's `cl.exe`, which Dazzle does not support yet.
-- You depend on C++ features Dazzle does not import yet: variadic C functions and inheritance between imported C++ classes.
+- You depend on C++ features Dazzle does not import yet: variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes.
 - You rely on exceptions crossing your code.
 
 ## Read next

@@ -1,7 +1,7 @@
 struct Buffer {
     m_data: own ^mut i32 = null
 
-    Buffer() {
+    pub Buffer() {
         m_data = unsafe { Allocators::Global.alloc(16, 4) as ^mut i32 }
     }
 }

@@ -85,7 +85,7 @@ An `Error` is **32 bytes and never allocates**. It carries a code, a message, an
 
 ## Optionals and pointers use the same clause
 
-`T?` is a value that may be absent, written `none`. A `^T` pointer may be null. Both are unwrapped with `or`, exactly like a failure, except that there is no `Error` to bind:
+`T?` is a value that may be absent, written `none`, and a lookup's `(&T)?` is a reference or nothing. A C pointer, `^T`, may be null. All of them are unwrapped with `or`, exactly like a failure, except that there is no `Error` to bind:
 
 ```dz
 fn heal(amount: i32?) -> i32 {
@@ -98,6 +98,8 @@ fn main() {
     println!("{} {}", hp or -1, heal(none))
 }
 ```
+
+An optional can be asked about without taking it apart: `hp == none` is whether it is empty, and `hp == 100` whether it holds 100, false when it is empty. That second form is for numbers, `bool`, `char`, enums and text; a struct's value is taken out first, with `or`.
 
 ## Panics are not errors
 

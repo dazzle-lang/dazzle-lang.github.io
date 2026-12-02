@@ -54,9 +54,29 @@ A script or coding agent can use `dz check --format=json .` to read the same dia
 
 The VS Code extension adds highlighting, run and debug buttons, and debugger visualisers for Dazzle's types. See [Install](/start/install/#the-vs-code-extension).
 
+## Asking the compiler from the command line
+
+What the language server knows can be asked from a shell, which is how a [coding agent](/start/agents/) works:
+
+```bash
+dz api search split           # signatures and comments: std, dependencies, the project
+dz query references Player::health   # every use, and the function each is in
+dz rename Player::health hp   # checked first: nothing is written that would add an error
+dz doc §6.7                   # the specification, built into dz
+dz test --format=json         # exit 1: did not build; 2: a test failed
+```
+
 ## One format
 
-`dz fmt` is the single canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts.
+`dz fmt` has one canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts. A `switch` arm whose body is one value stays on its line, `case 0 { Kind::Rat }`, so a table reads as a table; an arm that calls something or returns keeps its own lines. A project may say two things in `dazzle.toml`, and nothing else:
+
+```toml
+[fmt]
+max_width    = 100      # where lists, literals and arrays break
+compact_arms = true     # a one-value arm on its `case` line
+```
+
+The editor formats with the same project's settings, so saving and `dz fmt` agree.
 
 ## Tests and benchmarks in the language
 
@@ -72,7 +92,7 @@ fn clamp_keeps_values_in_range() {
 
 ## Where the memory went
 
-The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice as an inlay hint at each allocation, and `dz placements` lists every one with its reason, as text or with `--format=json`.
+The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice when you hover an allocation or the variable it initialises, and `dz placements` lists every one with its reason, as text or with `--format=json`. A project that wants every value on the heap says `[build] regions = false` in its manifest.
 
 ## Debugging the output
 
@@ -87,8 +107,8 @@ The generated C++ carries `#line` directives back to your `.dz` files, so gdb, L
 Tracked in the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md):
 
 - diagnostics that recognise **habits from Rust and C++** (`Result<T, E>`, `x?`, `nullptr`, `p->x`, `Foo::new()`) and give the Dazzle spelling;
-- `dz api <module>`, which prints a module's public surface, an imported C++ library's included, as Dazzle signatures;
-- editor queries from the command line, machine-readable test output, and `dz run --frames N`, so a game can be checked without anyone watching its window.
+- `dz run --frames N`, so a game can be checked without anyone watching its window;
+- code examples in documentation comments, compiled and run as tests.
 
 ## In the specification
 

@@ -11,7 +11,7 @@ branch documents (`scripts/channel.mjs`):
   session that changes the language edits pages here, and only here.
 - **`release`** documents the latest release, frozen at it, and is served at the **root**:
   it is what someone who has just installed `dz` has. Its spec, its "not built yet" lists
-  and its playground's compiler are read from the tag in its `dazzle.ref` (`v0.2.0`). Its
+  and its playground's compiler are read from the tag in its `dazzle.ref` (`v0.3.0`). Its
   `/project/` pages and its installers are today's all the same. Touch it only to fix a
   mistake in the release's own pages, or at a release.
 - **The branches share every file but their pages and `dazzle.ref`.** A change to the site's

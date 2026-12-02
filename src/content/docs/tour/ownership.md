@@ -104,11 +104,13 @@ error[DZ0401]: `a` was moved and cannot be used again
    = help: a value that is not plain data moves when it is used by value, and a moved-from value is left at its defaults (spec §6.4); to keep this one, move a copy of it: write `.clone()` where it moved
 ```
 
+**Only what a function owns is moved out of.** A move resets its source, so reading a `String` by value out of a reference, `n.name` for an `n: &Named`, is an error, whose fix writes `.clone()`. Behind a `&mut`, `take(&mut n.name)` moves it out and leaves the field at its defaults, and `replace(&mut n.name, other)` puts `other` in its place, as Rust's `mem::take` and `mem::replace` do. An element read from a list, `let x = xs[i]`, is a copy where it is plain data, as over an array; `&xs[i]` refers to it.
+
 **Every value is initialised.** `let level: Level` is an empty level, never garbage memory, and `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
 
 ## References, pointers and handles
 
-- `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field or a container, so no struct carries a lifetime parameter.
+- `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field, so no struct carries a lifetime parameter. A container given references, `List<&str>` for the words split from a line, is a view itself and lives where they do.
 - `^T` and `^mut T` are C pointers. Reading or writing through one happens inside `unsafe`, so every unchecked access is marked.
 - `own ^mut T` is a pointer this struct frees.
 - The standard library has `Rc`, `Weak` and `Box` for everything in between.
@@ -126,7 +128,7 @@ counts.insert(other, 1)                            // may grow the table
 n += 1        // error[DZ0413]: `insert` kills `counts@items`, and `n` points into it
 ```
 
-The compiler checks each clause against its function's body, both ways, and `dz fix` writes the clause a body needs. Aliasing stays legal: a `&mut` and a `&` to one value are fine, as long as nothing in between can move the memory.
+The compiler checks that a body kills no more than its clause says, and `dz fix` writes the clause a body needs: the paths that die, or the whole parameter, `kills self`, once there would be four of them. Aliasing stays legal: a `&mut` and a `&` to one value are fine, as long as nothing in between can move the memory.
 
 So use after move, double free, and a reference used after a call moved or freed what it points into are all compile-time errors. With the rest of the rules, they add up to a promise: a program with no `unsafe` has no undefined behaviour on one thread. [Safety](/tour/safety/) explains the rules and the limits of that guarantee.
 
@@ -189,7 +191,7 @@ fn update(&mut self, camera: &Camera) {
 }
 ```
 
-Every build places memory this way; `DZ_REGIONS=0` builds the same program with every value on the heap, to compare against. `dz run --track-memory` records every allocation and reports leaks with the line that allocated them, plus double frees and mismatched frees. It costs nothing when it is off.
+Every build places memory this way unless the manifest says `[build] regions = false`, which builds the same program with every value on the heap, to compare against. `dz run --track-memory` records every allocation and reports leaks with the line that allocated them, plus double frees and mismatched frees. It costs nothing when it is off.
 
 See [how a helper builds strings in the region of a list it receives](/tour/memory-placement/) and how a `sends` clause affects placement when ownership moves.
 

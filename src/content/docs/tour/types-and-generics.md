@@ -59,6 +59,78 @@ Dazzle compiles to C++, so handing generics to C++ templates would be the obviou
 
 **The cost** is a monomorphization pass in the compiler, and more generated C++ text.
 
+## Any number of types: packs
+
+A generic may take any number of types, as a C++ parameter pack does. `<..A>` declares the pack, `args: ..A` takes the rest of a call's arguments, each of its own type, and in the body `args` is their tuple. `..args` spreads it back into a call, and `..e`, where `e` names the tuple but is not a place, is `e` once for each element:
+
+```dz
+trait Measure {
+    fn size(&self) -> usize
+}
+
+impl Measure for String {
+    fn size(&self) -> usize {
+        return self.byte_len()
+    }
+}
+
+impl Measure for i32 {
+    fn size(&self) -> usize {
+        return 4
+    }
+}
+
+fn total(xs: ..usize) -> usize {
+    let mut t: usize = 0
+    for x in xs {
+        t += x
+    }
+    return t
+}
+
+// Any number of arguments, each of its own type: in the body, `args` is their tuple.
+fn call<..A>(f: fn(..A), args: ..A) {
+    f(..args)
+}
+
+// A pattern, once per element: each one's size, folded into `total`.
+fn total_size<..A: Measure>(args: ..A) -> usize {
+    return total(..args.size())
+}
+
+fn count<..A>(_args: ..A) -> usize {
+    return countof(A)
+}
+
+fn report(name: String, score: i32) {
+    println!("{} {}", name, score)
+}
+
+fn main() {
+    call(report, String("ada"), 3)
+    println!("{}", total_size(String("hello"), 7))
+    println!("{}", count(1, 2.5, true))
+}
+```
+
+```text
+ada 3
+9
+3
+```
+
+| C++ | Dazzle |
+|---|---|
+| `template <class... Ts>` | `<..T>`, `<..T: Measure>` |
+| `Ts... args` | `args: ..T` |
+| `std::tuple<Ts...>` | `(..T)` |
+| `f(args...)`, `std::apply(f, t)` | `f(..args)`, `f(..t)` |
+| `f(g(args)...)` | `f(..g(args))` |
+| `std::tuple<Opt<Ts>...>` | `(..T?)` |
+| `sizeof...(Ts)` | `countof(T)` |
+
+The difference from C++ is the one above: a pack's body is checked once, so `args.size()` is legal only because every type in `A` is a `Measure`, and a mistake is reported at its line, not inside an instantiation. A struct, a union, a trait and an implementation take packs too, written flat where they are used, `Query<Position, Velocity>`. `std`'s [`spawn`](/tour/threads/#threads-of-their-own-atomics-and-a-mutex) is one: `spawn(physics, inbox, outbox)` starts a thread with any number of arguments.
+
 ## Traits: static or dynamic dispatch
 
 A trait is an interface. A bound (`<T: Shape>`) dispatches statically; `&Shape` or `^Shape` is a fat pointer, the object plus its implementation's table, so the object itself carries no extra bytes.
@@ -132,6 +204,25 @@ fn main() {
 
 A union owns its active payload: it drops it when it dies, and drops the old one before another variant is assigned.
 
+An `enum` is a set of named numbers, turned into one with `as`. The way back is checked, since a number may name no variant, and comes with every enum, as do its variants and their names:
+
+```dz
+enum Kind {
+    Rat
+    Orc = 5
+    Troll
+}
+
+fn main() {
+    let k = Kind::from_value(6) or Kind::Rat      // Kind?: none when no variant has it
+    let o = Kind::from_name("Orc") or Kind::Rat
+    for &v in Kind::variants() {
+        println!("{} = {}", v.name(), v as i32)
+    }
+    println!("{} {}", k.name(), o as i32)
+}
+```
+
 ## Single inheritance, when you want a hierarchy
 
 `struct Panel : Widget` puts the base first in memory, so `&Panel` converts to `&Widget` for free. Dispatch is static unless you ask: `virtual fn` opts a method in and `override fn` replaces it, both checked in both directions. A by-value `Panel` where a `Widget` is wanted is an error, because it would slice off what `Panel` adds.
@@ -189,14 +280,40 @@ fn main() {
 
 ## Reflection with no per-object cost
 
-`typeinfo_of<T>()` reads one static table that describes every type: names, fields, offsets, enum values, union variants, and field tags. Structs carry zero extra bytes. The repository's [`reflect` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/reflect) is a JSON serializer of about 50 lines written against it, honouring tags like these:
+`typeof<T>()` gives a `Type`, and everything about it is asked by calling a function: its name, kind, fields, enum values, union variants and field tags. They are read from one static table the compiler writes, so structs carry zero extra bytes.
 
 ```dz
 struct Stats {
     pub strength: i32 = 0
     pub agility:  f32 = 0 `json:"agi"`
 }
+
+fn describe(t: Type) {
+    if t.generic_type() == typeof<List>() {
+        println!("a list of {}", t.generic_argument(0).name())
+        return
+    }
+    println!("{}", t.name())
+    for &f in t.fields() {
+        let key = f.tag_value("json") or f.name()
+        println!("  {}: {}", key, f.field_type().name())
+    }
+}
+
+fn main() {
+    describe(typeof<Stats>())
+    describe(typeof<List<Stats>>())
+}
 ```
+
+```text
+Stats
+  strength: i32
+  agi: f32
+a list of Stats
+```
+
+`typeof<List>()`, a generic named without arguments, is the generic itself, so one comparison asks whether a type is a list of anything. The repository's [`reflect` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/reflect) is a JSON serializer written against reflection, honouring tags like the one above.
 
 ## Fewer ways to do the same thing
 
