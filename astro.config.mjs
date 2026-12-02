@@ -6,7 +6,7 @@ import { base, channel, withBase } from './scripts/channel.mjs';
 
 const SITE = 'https://dazzle-lang.github.io';
 const DESCRIPTION =
-	'Dazzle is a systems language with checked reference validity and automatic memory placement. It uses C and C++ libraries directly and compiles to standard C++17.';
+	'Dazzle is a light, safe systems language with checked reference validity and automatic memory placement. It builds fast and uses C libraries directly.';
 
 // Copied from the Dazzle repository's VS Code extension by `scripts/sync.mjs`, so code
 // blocks tagged `dz` are highlighted by the same grammar the editor uses.
