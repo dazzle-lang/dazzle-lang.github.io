@@ -27,7 +27,7 @@ dz run
 
 A release holds `dz` and, on Linux and Windows, the libclang it reads C and C++ headers with, so nothing else from LLVM needs to be installed. Releases are built for Linux on x86-64 and ARM64 (glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35 and later), macOS on Apple silicon, and Windows on x86-64. On anything else, [build from source](#build-from-source).
 
-The installer reads three settings from the environment: `DAZZLE_HOME`, where to install; `DAZZLE_VERSION`, a release tag such as `v0.2.0` rather than the latest; and `DAZZLE_NO_MODIFY_PATH=1`, to leave your shell's startup files or your Windows `PATH` alone.
+The installer reads three settings from the environment: `DAZZLE_HOME`, where to install; `DAZZLE_VERSION`, a release tag such as `v0.3.0` rather than the latest; and `DAZZLE_NO_MODIFY_PATH=1`, to leave your shell's startup files or your Windows `PATH` alone.
 
 ## A C++ compiler
 
@@ -35,7 +35,7 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 
 - **Linux:** g++ or clang++ from your distribution: `sudo apt install g++`, `sudo dnf install gcc-c++` or `sudo pacman -S gcc`.
 - **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.
-- **Windows:** LLVM's clang++, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for its C++ libraries; or MinGW's g++. Release 0.2.0 does not support MSVC's `cl.exe`. On `master`, and in 0.3, `--cxx cl` uses it from a regular shell.
+- **Windows:** LLVM's clang++, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for its C++ libraries; or MinGW's g++; or Visual Studio's `cl.exe`, which `--cxx cl` uses from a regular shell.
 
 `dz` uses the first of `clang++`, `g++` and `c++` it finds. Choose another with `--cxx`, the `DZ_CXX` environment variable, or `cxx` under `[build]` in the manifest. clang++ 19 and 21 and g++ 13 and 14 are verified.
 

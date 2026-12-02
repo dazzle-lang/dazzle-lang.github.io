@@ -73,12 +73,11 @@ Forget the `drop` and it is a compile error (`DZ0412`). The [ownership tour](/to
 
 ## Adopting it in a C++ codebase
 
-The output is plain C++17, built with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++, so anything that links with C++ links with Dazzle. `dz cpp` writes the C++ out, which lets a codebase adopt Dazzle one module at a time. Building a module straight to a static or shared library is declared in the manifest but not built yet.
+The output is plain C++17, built with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++ and at `/W4` on MSVC, so anything that links with C++ links with Dazzle. `dz cpp` writes the C++ out, which lets a codebase adopt Dazzle one module at a time. Building a module straight to a static or shared library is declared in the manifest but not built yet.
 
 ## When to stay with C++
 
 - You need a mature, stable language today: Dazzle is [young](/project/status/) and still changing.
-- You rely on MSVC's `cl.exe` and on a released compiler: support is on `master` and comes with 0.3.
 - You depend on C++ features Dazzle does not import yet: variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes.
 - You rely on exceptions crossing your code.
 

@@ -10,8 +10,8 @@ Dazzle keeps its promise when code runs at the same time: **a program with no `u
 
 The model is a game engine's job system, as Unity's ECS and EnTT have it: **a loop whose passes run on every core**, and **systems that do not interfere run side by side**. Making a single-threaded program parallel means writing those two things where you want them. Its types stay as they are.
 
-:::note[Part of 0.3]
-Threads are being built for 0.3. Everything on this page runs in the compiler on `master` today. [What is not built yet](#what-is-not-built-yet) lists the rest.
+:::note[New in 0.3]
+Threads came with 0.3. [What is not built yet](#what-is-not-built-yet) lists what is planned for 0.4.
 :::
 
 ## A loop on every core: `parallel for`

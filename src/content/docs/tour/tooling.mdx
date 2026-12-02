@@ -66,8 +66,6 @@ dz doc §6.7                   # the specification, built into dz
 dz test --format=json         # exit 1: did not build; 2: a test failed
 ```
 
-These are in the compiler on `master` and come to releases with 0.3.
-
 ## One format
 
 `dz fmt` has one canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts. A `switch` arm whose body is one value stays on its line, `case 0 { Kind::Rat }`, so a table reads as a table; an arm that calls something or returns keeps its own lines. A project may say two things in `dazzle.toml`, and nothing else:

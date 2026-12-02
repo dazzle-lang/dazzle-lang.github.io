@@ -76,15 +76,15 @@ dz run
 | `dz explain <code>` | what a diagnostic means, with a wrong and a right program |
 | `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions (release mode by default) |
-| `dz fmt <file>` | format in place (`--stdout` to print instead, `--check` to only report) |
+| `dz fmt [file]` | format in place, the files given or the whole project (`--stdout` to print instead, `--check` to only report) |
 | `dz expand <file>` | the file with every macro invocation expanded |
 | `dz cpp [dir]` | write the generated C++ to `build/cpp/` |
 | `dz placements [dir]` | where each allocation goes, a region or the heap, and why (`--format=json` for JSON) |
 | `dz lsp` | the language server, on stdio |
-| `dz api [name]` | signatures and comments: `std`, dependencies, the project (0.3) |
-| `dz query <name>` | where a name is declared and its uses (`references`), from a shell (0.3) |
-| `dz rename <name> <new>` | rename it everywhere, checked first (0.3) |
-| `dz doc`, `dz examples` | the specification, a primer and working programs, built into `dz` (0.3) |
+| `dz api [name]` | signatures and comments: `std`, dependencies, the project |
+| `dz query <name>` | where a name is declared and its uses (`references`), from a shell |
+| `dz rename <name> <new>` | rename it everywhere, checked first |
+| `dz doc`, `dz examples` | the specification, a primer and working programs, built into `dz` |
 
 `dir` defaults to the current directory. `run`, `build`, `cpp`, `test` and `bench` take a build mode: `--debug` (the default, `-O0 -g`), `--release` (`-O2` with link-time optimisation) or `--shipping` (`-O3`). `--track-memory` records every allocation and reports leaks and bad frees when the program exits.
 
