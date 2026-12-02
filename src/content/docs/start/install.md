@@ -31,7 +31,7 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 
 ## A C++ compiler
 
-`dz` writes C++17 and compiles it with your C++ compiler, which is the one thing it needs from the machine:
+`dz` writes C++17 and compiles it with your C++ compiler, which is the one thing it needs from the machine. From 0.4 it writes C instead, and a C compiler is enough ([why](/start/why-dazzle/#why-compile-to-c)):
 
 - **Linux:** g++ or clang++ from your distribution: `sudo apt install g++`, `sudo dnf install gcc-c++` or `sudo pacman -S gcc`.
 - **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.

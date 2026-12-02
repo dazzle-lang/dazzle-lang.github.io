@@ -21,7 +21,7 @@ A game of about 5,000 lines, `examples/roguelike`, tried the safety rules at the
 
 ## Later
 
-0.4 compiles Dazzle to C as well as C++: a development build through a fast C compiler such as TCC, which builds an edit to a 4,000-line game in a quarter of a second, and a release build through clang. It also brings the rest of threads (closures, `Once`, channels and a `parallel` block's results), doc tests, incremental analysis in the editor, and the game grown to ten thousand lines. Later: hot reload, microcontrollers and the web. [The roadmap](/project/roadmap/) has each part and where it stands, the milestones are in [spec §19](/spec/19-roadmap/), and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+0.4 replaces the C++ backend with a C backend, whose output builds with any C compiler: clang, GCC, MSVC or TCC, which builds an edit to a 4,000-line game in a quarter of a second. A second backend, Cranelift, follows after 0.4, for faster builds and a JIT that hot reload builds on. Its foreign interface becomes C's: C headers are imported as now, and a C++ library is reached through its C API, since Dazzle code under C++'s rules at a C++ library would have no ties and no memory placement there. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c). 0.4 also brings the rest of threads (closures, `Once`, channels and a `parallel` block's results), doc tests, incremental analysis in the editor, and the game grown to ten thousand lines. Later: hot reload, microcontrollers and the web. [The roadmap](/project/roadmap/) has each part and where it stands, the milestones are in [spec §19](/spec/19-roadmap/), and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 **How fast it is today:** nine whole programs, each written idiomatically in Dazzle, C++ and Rust, take 0.65 to 1.09 times as long in Dazzle as in C++ built by the same compiler, behind only on n-body, by 8–9%. Against Rust they take 0.71 to 1.18 times as long, the battle measured against its fastest Rust version. The [benchmarks](/project/benchmarks/) have every run, and what is left.
 
@@ -30,7 +30,7 @@ A game of about 5,000 lines, `examples/roguelike`, tried the safety rules at the
 - **Platforms:** Windows, Linux and macOS. CI builds and tests on all three for every change.
 - **C++ compilers:** clang++, g++ and MSVC's `cl.exe` (`--cxx cl`). The generated code is C++17, compiled with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++ and at `/W4` on `cl.exe`; clang++ 19 and 21 and g++ 13 and 14 are verified.
 - **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references and named template instances. Variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes, are not imported yet.
-- **The output is plain C++**, so anything that links with C++ links with Dazzle.
+- **Until the C backend replaces it**, the output is plain C++ and C++ headers are imported as above; from 0.4 the output is C, built by clang, GCC, MSVC or TCC, and only C headers are imported.
 
 ## Follow along
 

@@ -139,11 +139,11 @@ Arithmetic that C++ leaves undefined has one meaning in Dazzle, the same in ever
 
 The integer methods ask for anything else explicitly: `a.checked_add(b)` gives an optional, `n.saturating_sub(1)` stops at zero.
 
-## C and C++ libraries
+## C libraries
 
 A function from an imported header that takes only values (numbers, enums, a C string, a callback, a struct with no pointer inside) is safe to call: it cannot be handed a pointer to Dazzle memory to keep. Most of raylib is like this.
 
-One that takes a pointer, and every C++ method, which C++ hands `this`, is `unsafe` to call until the library's recipe vouches for it. `keeps` lists the functions that keep a pointer past the call, which stay `unsafe`; everything else becomes safe:
+One that takes a pointer is `unsafe` to call until the library's recipe vouches for it. `keeps` lists the functions that keep a pointer past the call, which stay `unsafe`; everything else becomes safe:
 
 ```toml
 [cpp.libs.miniaudio]
@@ -160,7 +160,7 @@ It ends where these rules do, and that is where to look for a bug:
 
 - **`unsafe`**, a block or an `unsafe fn`'s body, which vouches for what it does.
 - **The standard library's trusted code.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. Debug builds check those clauses at run time, and `[build] check_trusted = true` checks their elements too.
-- **The C and C++ a program calls**, and the `keeps` list its recipe vouches for.
+- **The C a program calls**, and the `keeps` list its recipe vouches for.
 - **Threads, until they are finished.** A `parallel for`, a `parallel` block and `spawn` are checked so that what one thread writes no other touches ([Threads](/tour/threads/)). Some of it is still being built for 0.3, and one hole is known: a function given a `&mut` and a `&` to one value can write through one and read through the other at the same time ([what is not built yet](/tour/threads/#what-is-not-built-yet)).
 - **Running out of stack**, which C++ does not define; on every platform Dazzle targets, it ends the program.
 

@@ -48,16 +48,16 @@ if T::is_trivially_copyable {
 
 Both branches are still checked for every `T`, so a generic's errors stay at its definition.
 
-### Why not just emit C++ templates?
+### Why Dazzle makes generics concrete itself
 
-Dazzle compiles to C++, so handing generics to C++ templates would be the obvious move, and less work for the compiler. Dazzle lets C++ do every job C++ does **once per construct**: destructors, copy constructors, temporaries, struct layout. Templates are the opposite: C++ does that work **once per instantiation, slowly, and with poor diagnostics**. So this one job Dazzle keeps:
+Dazzle checks a generic once, where it is written, and then makes one concrete copy per set of type arguments itself, before any code is generated. Neither backend sees a generic:
 
-1. **Errors stay in your code.** If C++ re-checked a template at each instantiation, any gap between Dazzle's type system and C++'s would surface as a template error inside generated code.
-2. **Compile time.** Template instantiation is among the slowest things a C++ compiler does. Plain monomorphized structs cost it almost nothing.
-3. **C++17 has no trait bounds.** Concepts are C++20, and Dazzle targets C++17 for the widest compiler support, so bounds would simply be lost.
-4. **Dead branches stay dead.** A folded compile-time branch is not emitted at all, instead of relying on `if constexpr`, whose discarded branch must still be valid C++.
+1. **Errors stay in your code.** A mistake is reported in the generic function, once, never as a failure inside an instantiation the backend made.
+2. **Any backend will do.** C has no generics at all, and Cranelift works on concrete types, so both take plain structs and functions. A backend added later needs nothing of its own for generics.
+3. **Compile time.** Generic code is instantiated once per set of type arguments, in Dazzle's own fast pass, not re-checked by a C++ compiler at every use, which was among the slowest parts of building through C++.
+4. **Dead branches stay dead.** A folded compile-time branch is not emitted at all.
 
-**The cost** is a monomorphization pass in the compiler, and more generated C++ text.
+**The cost** is a monomorphization pass in the compiler, and more generated code than a single generic body would be.
 
 ## Any number of types: packs
 

@@ -1,7 +1,7 @@
 ---
 pagefind: false
 title: Dazzle vs Rust
-description: Dazzle compared with Rust. Both have traits, generics, checked moves and no exceptions, but Dazzle checks references with ties instead of lifetimes, accepts safe programs the borrow checker refuses, compiles to C++, and uses C++ libraries from source.
+description: Dazzle compared with Rust. Both have traits, generics, checked moves and no exceptions, but Dazzle checks references with ties instead of lifetimes, accepts safe programs the borrow checker refuses, builds through a C or Cranelift backend, and uses C libraries from source.
 ---
 
 Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, `impl Trait for Type`, `<T: Ord>` bounds, `::` paths. Several ideas are shared. The goal is different.
@@ -32,8 +32,9 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 | Inheritance | None | Single struct inheritance with `virtual`/`override`, opt-in |
 | Function overloading | None | None for now; default arguments cover most of it |
 | Any number of type parameters | None: a trait over tuples or function types is implemented once per arity, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as C++ has them |
-| Output | Machine code through LLVM | Standard C++17, compiled by clang++, g++ or a vendor's compiler |
-| C++ libraries | Bindings through bindgen, cxx or similar | Built from source and imported directly, classes and overloaded methods included |
+| Backends | LLVM, with Cranelift for debug builds in progress | C, built by any C compiler (clang, GCC, MSVC, TCC), and Cranelift, planned, with a JIT |
+| C libraries | Bindings through bindgen or similar | Built from source and imported from their headers directly, with no bindings |
+| C++ libraries | Through cxx or a C API | Through a C API |
 | Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are on the roadmap |
 | Maturity | Stable since 2015, large ecosystem | 0.2, released 2026 |
 
@@ -41,7 +42,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 
 Both languages promise that safe code has no undefined behaviour. Rust's borrow checker keeps that promise, threads and data races included, by making a `&mut` exclusive. Dazzle keeps it on one thread by checking the bug C++ code actually has instead: a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, every function says in its signature which ties it may end, and a call ends every reference into what it kills. References stay out of ordinary fields, which removes the case lifetimes exist for, so no struct carries a lifetime parameter. Raw pointers are read and written only inside `unsafe`, where a reader or `grep` can find them.
 
-What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C++ libraries with no binding layer. Threads are being built for 0.3 and are in no release yet: there a program with no `unsafe` has no data race, by rules that apply only where code runs at the same time ([Threads](/tour/threads/)). [Safety](/tour/safety/) lists every rule and where the promise ends.
+What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C libraries with no binding layer. Threads are being built for 0.3 and are in no release yet: there a program with no `unsafe` has no data race, by rules that apply only where code runs at the same time ([Threads](/tour/threads/)). [Safety](/tour/safety/) lists every rule and where the promise ends.
 
 ## What the borrow checker refuses
 
@@ -302,13 +303,13 @@ Both languages refuse these, though none of them reads freed memory:
 
 - you need memory safety across threads today;
 - you want a stable language and crates.io's ecosystem today;
-- you do not need to call C++ classes directly.
+- you need to call C++ classes directly, through cxx.
 
 ## Choose Dazzle if
 
 - you write C++ today and want deterministic destruction, encapsulation, errors as values and safe code with no undefined behaviour, without lifetime annotations or an exclusive `&mut`;
-- you depend on C++ libraries and want to use them from source with no bindings;
-- you want the output to be C++ that any C++ toolchain, including a vendor's, can compile.
+- you depend on C libraries and want to use them from source with no bindings;
+- you want debug builds that rebuild in a fraction of a second, with a fast C compiler such as TCC today and Cranelift later.
 
 ## Read next
 

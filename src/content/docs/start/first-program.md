@@ -62,7 +62,7 @@ cd hello
 dz run
 ```
 
-`dz` checks the program, writes C++17, compiles it with your C++ compiler, and runs it, which prints `Hello, world!`. `dz test` runs the test. To see the C++ it wrote, run `dz cpp` and look in `build/cpp/`.
+`dz` checks the program, writes C++17, compiles it with your C++ compiler, and runs it, which prints `Hello, world!`. `dz test` runs the test. To see the C++ it wrote, run `dz cpp` and look in `build/cpp/`. From 0.4, `dz` writes C instead, built by any C compiler.
 
 ## The `dz` command
 
