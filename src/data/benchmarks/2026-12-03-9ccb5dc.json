@@ -1,0 +1,2045 @@
+{
+  "version": "current",
+  "date": "2026-12-03",
+  "time": "09:58",
+  "commit": "9ccb5dc",
+  "flags": "-O2, link-time optimised, code aligned to 64 bytes",
+  "summary": "The language as it is being built: the C output, built by clang or gcc (D-0145).",
+  "machine": {
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "cores": 16,
+    "os": "Linux-6.12.118+deb13-amd64-x86_64-with-glibc2.41",
+    "commit": "9ccb5dc",
+    "load_before": 0.85,
+    "compilers": {
+      "clang++": "Debian clang version 19.1.7 (3+b1)",
+      "g++": "g++ (Debian 14.2.0-19) 14.2.0"
+    },
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "load_after": 1.29
+  },
+  "mode": "release",
+  "backend": "c",
+  "results": [
+    {
+      "program": "astar",
+      "cxx": "clang++",
+      "checksum": "353809710345082361",
+      "dazzle": {
+        "median": 0.3086355,
+        "min": 0.307912,
+        "runs": 10,
+        "peak_kib": 8360
+      },
+      "cpp": {
+        "median": 0.4084,
+        "min": 0.406925,
+        "runs": 10,
+        "peak_kib": 13032
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.4286701110013382,
+        "dazzle_frontend": 0.061900000000000004,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0075,
+          "#if and macros": 0.0019,
+          "resolve names": 0.002,
+          "type check": 0.0207,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0085,
+          "emit C": 0.0134,
+          "C libraries": 0.0001,
+          "C compiler": 0.1955,
+          "link": 0.1559
+        },
+        "cpp": 0.4492523440003424
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.307506941999236,
+        "dazzle_frontend": 0.060300000000000006,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0017,
+          "lex and parse": 0.007,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.020300000000000002,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0085,
+          "emit C": 0.0132,
+          "C libraries": 0.0001,
+          "C compiler": 0.0745,
+          "link": 0.1574
+        },
+        "cpp": 0.4485446109993063
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.18158368299918948,
+        "dazzle_frontend": 0.0626,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.008,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.020399999999999998,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0085,
+          "emit C": 0.014199999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0757,
+          "link": 0.0316
+        },
+        "cpp": 0.3113573680002446
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.151279429999704,
+        "dazzle_frontend": 0.061399999999999996,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020399999999999998,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.008400000000000001,
+          "emit C": 0.0141,
+          "C libraries": 0.0001,
+          "C compiler": 0.047299999999999995,
+          "link": 0.030100000000000002
+        },
+        "cpp": 0.3110661109985813
+      }
+    },
+    {
+      "program": "astar",
+      "cxx": "g++",
+      "checksum": "353809710345082361",
+      "dazzle": {
+        "median": 0.3395745,
+        "min": 0.337403,
+        "runs": 10,
+        "peak_kib": 7848
+      },
+      "cpp": {
+        "median": 0.39645450000000004,
+        "min": 0.395244,
+        "runs": 10,
+        "peak_kib": 12964
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.5870322599985229,
+        "dazzle_frontend": 0.0612,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0021000000000000003,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0207,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0086,
+          "emit C": 0.0134,
+          "C libraries": 0.0001,
+          "C compiler": 0.0737,
+          "link": 0.43839999999999996
+        },
+        "cpp": 0.38436105199980375
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.5646422079989861,
+        "dazzle_frontend": 0.0616,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0207,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0087,
+          "emit C": 0.0134,
+          "C libraries": 0.0001,
+          "C compiler": 0.0515,
+          "link": 0.4372
+        },
+        "cpp": 0.3829353569999512
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.18517531499855977,
+        "dazzle_frontend": 0.06319999999999999,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0215,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0087,
+          "emit C": 0.0143,
+          "C libraries": 0.0001,
+          "C compiler": 0.0907,
+          "link": 0.0185
+        },
+        "cpp": 0.3142879049992189
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.14687342300021555,
+        "dazzle_frontend": 0.0613,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.007,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.020300000000000002,
+          "placement": 0.005,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0085,
+          "emit C": 0.014199999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0515,
+          "link": 0.019600000000000003
+        },
+        "cpp": 0.3173769369986985
+      }
+    },
+    {
+      "program": "ecs",
+      "cxx": "clang++",
+      "checksum": "17608239429708576343",
+      "dazzle": {
+        "median": 0.12433050000000001,
+        "min": 0.122413,
+        "runs": 10,
+        "peak_kib": 1880
+      },
+      "cpp": {
+        "median": 0.182211,
+        "min": 0.180654,
+        "runs": 10,
+        "peak_kib": 3912
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.5536624770011258,
+        "dazzle_frontend": 0.1036,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0017,
+          "lex and parse": 0.0078,
+          "#if and macros": 0.0021000000000000003,
+          "resolve names": 0.0019,
+          "type check": 0.0233,
+          "placement": 0.0072,
+          "ownership": 0.0171,
+          "instantiate generics": 0.0146,
+          "emit C": 0.028399999999999998,
+          "C libraries": 0.0001,
+          "C compiler": 0.1996,
+          "link": 0.2318
+        },
+        "cpp": 0.7359652770010143
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.44470568300130253,
+        "dazzle_frontend": 0.0996,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0017,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0224,
+          "placement": 0.0067,
+          "ownership": 0.0159,
+          "instantiate generics": 0.0143,
+          "emit C": 0.0282,
+          "C libraries": 0.0001,
+          "C compiler": 0.1017,
+          "link": 0.2273
+        },
+        "cpp": 0.736894540999856
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.2677951719997509,
+        "dazzle_frontend": 0.1036,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.002,
+          "resolve names": 0.0017,
+          "type check": 0.0232,
+          "placement": 0.0075,
+          "ownership": 0.0161,
+          "instantiate generics": 0.014199999999999999,
+          "emit C": 0.030600000000000002,
+          "C libraries": 0.0001,
+          "C compiler": 0.1148,
+          "link": 0.0327
+        },
+        "cpp": 0.5079093809999904
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.21201946499968471,
+        "dazzle_frontend": 0.1061,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.008199999999999999,
+          "#if and macros": 0.0021000000000000003,
+          "resolve names": 0.0016,
+          "type check": 0.025,
+          "placement": 0.0068,
+          "ownership": 0.0161,
+          "instantiate generics": 0.0147,
+          "emit C": 0.0304,
+          "C libraries": 0.0001,
+          "C compiler": 0.0576,
+          "link": 0.0322
+        },
+        "cpp": 0.5068996019999759
+      }
+    },
+    {
+      "program": "ecs",
+      "cxx": "g++",
+      "checksum": "17608239429708576343",
+      "dazzle": {
+        "median": 0.107989,
+        "min": 0.106435,
+        "runs": 10,
+        "peak_kib": 1528
+      },
+      "cpp": {
+        "median": 0.1255705,
+        "min": 0.124264,
+        "runs": 10,
+        "peak_kib": 3928
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.8434670459992049,
+        "dazzle_frontend": 0.102,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0022,
+          "lex and parse": 0.0077,
+          "#if and macros": 0.002,
+          "resolve names": 0.0017,
+          "type check": 0.0242,
+          "placement": 0.0067,
+          "ownership": 0.0159,
+          "instantiate generics": 0.0143,
+          "emit C": 0.028399999999999998,
+          "C libraries": 0.0001,
+          "C compiler": 0.1021,
+          "link": 0.6231
+        },
+        "cpp": 0.774636570000439
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.8338831430010032,
+        "dazzle_frontend": 0.1008,
+        "phases": {
+          "manifests": 0.0008,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0238,
+          "placement": 0.0067,
+          "ownership": 0.0161,
+          "instantiate generics": 0.0143,
+          "emit C": 0.0281,
+          "C libraries": 0.0001,
+          "C compiler": 0.09709999999999999,
+          "link": 0.6186
+        },
+        "cpp": 0.7717676760003087
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.28217290099928505,
+        "dazzle_frontend": 0.10339999999999999,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0075,
+          "#if and macros": 0.002,
+          "resolve names": 0.0017,
+          "type check": 0.0229,
+          "placement": 0.0067,
+          "ownership": 0.0161,
+          "instantiate generics": 0.0147,
+          "emit C": 0.030699999999999998,
+          "C libraries": 0.0001,
+          "C compiler": 0.1433,
+          "link": 0.019600000000000003
+        },
+        "cpp": 0.5870623579994572
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.20810467499904917,
+        "dazzle_frontend": 0.1057,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.008,
+          "#if and macros": 0.0024,
+          "resolve names": 0.0019,
+          "type check": 0.024300000000000002,
+          "placement": 0.0067,
+          "ownership": 0.016,
+          "instantiate generics": 0.0146,
+          "emit C": 0.030600000000000002,
+          "C libraries": 0.0001,
+          "C compiler": 0.06659999999999999,
+          "link": 0.0195
+        },
+        "cpp": 0.5875453900007415
+      }
+    },
+    {
+      "program": "expr",
+      "cxx": "clang++",
+      "checksum": "10250790211639376999",
+      "dazzle": {
+        "median": 0.1014795,
+        "min": 0.0991,
+        "runs": 10,
+        "peak_kib": 88780
+      },
+      "cpp": {
+        "median": 0.12643100000000002,
+        "min": 0.124417,
+        "runs": 10,
+        "peak_kib": 125000
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.4670210780004709,
+        "dazzle_frontend": 0.06,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.002,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.0019,
+          "resolve names": 0.002,
+          "type check": 0.0207,
+          "placement": 0.0053,
+          "ownership": 0.0021000000000000003,
+          "instantiate generics": 0.0073,
+          "emit C": 0.0123,
+          "C libraries": 0.0001,
+          "C compiler": 0.1963,
+          "link": 0.197
+        },
+        "cpp": 0.6203384639993601
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.3553399039992655,
+        "dazzle_frontend": 0.0596,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0206,
+          "placement": 0.0053,
+          "ownership": 0.002,
+          "instantiate generics": 0.0076,
+          "emit C": 0.0123,
+          "C libraries": 0.0001,
+          "C compiler": 0.09409999999999999,
+          "link": 0.1894
+        },
+        "cpp": 0.621654070000659
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.18092370300109906,
+        "dazzle_frontend": 0.0614,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0076,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0022,
+          "type check": 0.021,
+          "placement": 0.0053,
+          "ownership": 0.002,
+          "instantiate generics": 0.0073,
+          "emit C": 0.013,
+          "C libraries": 0.0001,
+          "C compiler": 0.0747,
+          "link": 0.031
+        },
+        "cpp": 0.4645249519999197
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.15681014099936874,
+        "dazzle_frontend": 0.0603,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0024,
+          "resolve names": 0.0015,
+          "type check": 0.0207,
+          "placement": 0.0053,
+          "ownership": 0.002,
+          "instantiate generics": 0.0072,
+          "emit C": 0.0128,
+          "C libraries": 0.0001,
+          "C compiler": 0.052700000000000004,
+          "link": 0.030600000000000002
+        },
+        "cpp": 0.4631248940004298
+      }
+    },
+    {
+      "program": "expr",
+      "cxx": "g++",
+      "checksum": "10250790211639376999",
+      "dazzle": {
+        "median": 0.1050105,
+        "min": 0.104045,
+        "runs": 10,
+        "peak_kib": 88656
+      },
+      "cpp": {
+        "median": 0.132071,
+        "min": 0.130271,
+        "runs": 10,
+        "peak_kib": 125508
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.8441869399994175,
+        "dazzle_frontend": 0.061200000000000004,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0219,
+          "placement": 0.0053,
+          "ownership": 0.0021000000000000003,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0125,
+          "C libraries": 0.0001,
+          "C compiler": 0.07390000000000001,
+          "link": 0.6956
+        },
+        "cpp": 0.5314769359993079
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.8322269649997907,
+        "dazzle_frontend": 0.0596,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0208,
+          "placement": 0.0053,
+          "ownership": 0.002,
+          "instantiate generics": 0.0073,
+          "emit C": 0.012199999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0649,
+          "link": 0.6932
+        },
+        "cpp": 0.5320042280000052
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.1833716170003754,
+        "dazzle_frontend": 0.0615,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.0022,
+          "resolve names": 0.0016,
+          "type check": 0.0217,
+          "placement": 0.0053,
+          "ownership": 0.002,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0129,
+          "C libraries": 0.0001,
+          "C compiler": 0.0896,
+          "link": 0.0189
+        },
+        "cpp": 0.5215134800000669
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.15210939999997208,
+        "dazzle_frontend": 0.060899999999999996,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0075,
+          "#if and macros": 0.0024,
+          "resolve names": 0.0015,
+          "type check": 0.0209,
+          "placement": 0.0053,
+          "ownership": 0.0021000000000000003,
+          "instantiate generics": 0.0073,
+          "emit C": 0.0128,
+          "C libraries": 0.0001,
+          "C compiler": 0.0588,
+          "link": 0.0184
+        },
+        "cpp": 0.5190983909997158
+      }
+    },
+    {
+      "program": "frame",
+      "cxx": "clang++",
+      "checksum": "699681724039665181",
+      "dazzle": {
+        "median": 0.19049349999999998,
+        "min": 0.189421,
+        "runs": 10,
+        "peak_kib": 3028
+      },
+      "cpp": {
+        "median": 0.27668800000000005,
+        "min": 0.273441,
+        "runs": 10,
+        "peak_kib": 4764
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.3969425559989759,
+        "dazzle_frontend": 0.0594,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0081,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.021,
+          "placement": 0.0052,
+          "ownership": 0.0026,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0105,
+          "C libraries": 0.0001,
+          "C compiler": 0.1968,
+          "link": 0.1262
+        },
+        "cpp": 0.3452901109994855
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.260217241000646,
+        "dazzle_frontend": 0.0572,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0066,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020300000000000002,
+          "placement": 0.0052,
+          "ownership": 0.0027,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0104,
+          "C libraries": 0.0001,
+          "C compiler": 0.0637,
+          "link": 0.1273
+        },
+        "cpp": 0.3440025969994167
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.18038767199868744,
+        "dazzle_frontend": 0.0583,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.002,
+          "lex and parse": 0.0067,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020399999999999998,
+          "placement": 0.0052,
+          "ownership": 0.0027,
+          "instantiate generics": 0.0077,
+          "emit C": 0.011,
+          "C libraries": 0.0001,
+          "C compiler": 0.076,
+          "link": 0.0315
+        },
+        "cpp": 0.22131260400055908
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1455332069999713,
+        "dazzle_frontend": 0.0586,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0068,
+          "#if and macros": 0.0025,
+          "resolve names": 0.0015,
+          "type check": 0.0205,
+          "placement": 0.0053,
+          "ownership": 0.0026,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0108,
+          "C libraries": 0.0001,
+          "C compiler": 0.0425,
+          "link": 0.0312
+        },
+        "cpp": 0.21890768199955346
+      }
+    },
+    {
+      "program": "frame",
+      "cxx": "g++",
+      "checksum": "699681724039665181",
+      "dazzle": {
+        "median": 0.209201,
+        "min": 0.207162,
+        "runs": 10,
+        "peak_kib": 2676
+      },
+      "cpp": {
+        "median": 0.2738505,
+        "min": 0.272195,
+        "runs": 10,
+        "peak_kib": 4768
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.523128918999646,
+        "dazzle_frontend": 0.0583,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0021000000000000003,
+          "lex and parse": 0.0067,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0211,
+          "placement": 0.0052,
+          "ownership": 0.0026,
+          "instantiate generics": 0.0076,
+          "emit C": 0.0106,
+          "C libraries": 0.0001,
+          "C compiler": 0.075,
+          "link": 0.3757
+        },
+        "cpp": 0.32778541799962113
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.49570753299849457,
+        "dazzle_frontend": 0.0589,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0214,
+          "placement": 0.0052,
+          "ownership": 0.0026,
+          "instantiate generics": 0.0076,
+          "emit C": 0.0104,
+          "C libraries": 0.0001,
+          "C compiler": 0.0482,
+          "link": 0.3758
+        },
+        "cpp": 0.3284077040007105
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.17965154599914968,
+        "dazzle_frontend": 0.0591,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.006900000000000001,
+          "#if and macros": 0.002,
+          "resolve names": 0.0015,
+          "type check": 0.0206,
+          "placement": 0.0052,
+          "ownership": 0.0026,
+          "instantiate generics": 0.008199999999999999,
+          "emit C": 0.0109,
+          "C libraries": 0.0001,
+          "C compiler": 0.0896,
+          "link": 0.018600000000000002
+        },
+        "cpp": 0.2131815220000135
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1334840149993397,
+        "dazzle_frontend": 0.058499999999999996,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0068,
+          "#if and macros": 0.002,
+          "resolve names": 0.0015,
+          "type check": 0.0208,
+          "placement": 0.0052,
+          "ownership": 0.0026,
+          "instantiate generics": 0.0076,
+          "emit C": 0.0109,
+          "C libraries": 0.0001,
+          "C compiler": 0.0435,
+          "link": 0.0185
+        },
+        "cpp": 0.20984683800088533
+      }
+    },
+    {
+      "program": "generics",
+      "cxx": "clang++",
+      "checksum": "11963258362604864844",
+      "dazzle": {
+        "median": 0.48696550000000005,
+        "min": 0.483744,
+        "runs": 10,
+        "peak_kib": 22412
+      },
+      "cpp": {
+        "median": 0.542664,
+        "min": 0.537463,
+        "runs": 10,
+        "peak_kib": 25264
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.7944609040005162,
+        "dazzle_frontend": 0.0964,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0022,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.002,
+          "resolve names": 0.002,
+          "type check": 0.022600000000000002,
+          "placement": 0.0048,
+          "ownership": 0.0056,
+          "instantiate generics": 0.0172,
+          "emit C": 0.0337,
+          "C libraries": 0.0001,
+          "C compiler": 0.2409,
+          "link": 0.43939999999999996
+        },
+        "cpp": 0.8899376190001931
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.5890031689996249,
+        "dazzle_frontend": 0.09709999999999999,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.023100000000000002,
+          "placement": 0.0057,
+          "ownership": 0.0056,
+          "instantiate generics": 0.0173,
+          "emit C": 0.033299999999999996,
+          "C libraries": 0.0001,
+          "C compiler": 0.0399,
+          "link": 0.4363
+        },
+        "cpp": 0.8874385079998319
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.2492120420010906,
+        "dazzle_frontend": 0.098,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0232,
+          "placement": 0.0048,
+          "ownership": 0.0056,
+          "instantiate generics": 0.0173,
+          "emit C": 0.0352,
+          "C libraries": 0.0001,
+          "C compiler": 0.1025,
+          "link": 0.0315
+        },
+        "cpp": 0.38161616300021706
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.18108400200071628,
+        "dazzle_frontend": 0.0968,
+        "phases": {
+          "manifests": 0.0009,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.022699999999999998,
+          "placement": 0.0048,
+          "ownership": 0.0057,
+          "instantiate generics": 0.017,
+          "emit C": 0.035,
+          "C libraries": 0.0001,
+          "C compiler": 0.037,
+          "link": 0.0314
+        },
+        "cpp": 0.3824254049995943
+      }
+    },
+    {
+      "program": "generics",
+      "cxx": "g++",
+      "checksum": "11963258362604864844",
+      "dazzle": {
+        "median": 0.5061800000000001,
+        "min": 0.503682,
+        "runs": 10,
+        "peak_kib": 21316
+      },
+      "cpp": {
+        "median": 0.538545,
+        "min": 0.528262,
+        "runs": 10,
+        "peak_kib": 25348
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.9144566659997508,
+        "dazzle_frontend": 0.09640000000000001,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0073,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0228,
+          "placement": 0.0048,
+          "ownership": 0.0057,
+          "instantiate generics": 0.0175,
+          "emit C": 0.033600000000000005,
+          "C libraries": 0.0001,
+          "C compiler": 0.1479,
+          "link": 0.6534
+        },
+        "cpp": 0.9121262560001924
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.794106348999776,
+        "dazzle_frontend": 0.0954,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0017,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0221,
+          "placement": 0.0048,
+          "ownership": 0.0057,
+          "instantiate generics": 0.0174,
+          "emit C": 0.0335,
+          "C libraries": 0.0001,
+          "C compiler": 0.0285,
+          "link": 0.6538999999999999
+        },
+        "cpp": 0.9132379459988442
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.2677974739999627,
+        "dazzle_frontend": 0.0981,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.023100000000000002,
+          "placement": 0.0048,
+          "ownership": 0.0057,
+          "instantiate generics": 0.0173,
+          "emit C": 0.0352,
+          "C libraries": 0.0001,
+          "C compiler": 0.1353,
+          "link": 0.019100000000000002
+        },
+        "cpp": 0.4662560470005701
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1656048130007548,
+        "dazzle_frontend": 0.0977,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0076,
+          "#if and macros": 0.0023,
+          "resolve names": 0.0018,
+          "type check": 0.022,
+          "placement": 0.0048,
+          "ownership": 0.0056,
+          "instantiate generics": 0.0174,
+          "emit C": 0.0351,
+          "C libraries": 0.0001,
+          "C compiler": 0.033600000000000005,
+          "link": 0.0197
+        },
+        "cpp": 0.46988953499931085
+      }
+    },
+    {
+      "program": "json",
+      "cxx": "clang++",
+      "checksum": "3766095076794420772",
+      "dazzle": {
+        "median": 0.19507950000000002,
+        "min": 0.194004,
+        "runs": 10,
+        "peak_kib": 167516
+      },
+      "cpp": {
+        "median": 0.221944,
+        "min": 0.220798,
+        "runs": 10,
+        "peak_kib": 184148
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.6712914559993806,
+        "dazzle_frontend": 0.073,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.009,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0214,
+          "placement": 0.0064,
+          "ownership": 0.0050999999999999995,
+          "instantiate generics": 0.0086,
+          "emit C": 0.0179,
+          "C libraries": 0.0001,
+          "C compiler": 0.1985,
+          "link": 0.3862
+        },
+        "cpp": 0.7187337730010768
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.6573022800002946,
+        "dazzle_frontend": 0.0733,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0078,
+          "#if and macros": 0.0023,
+          "resolve names": 0.0017,
+          "type check": 0.0222,
+          "placement": 0.0064,
+          "ownership": 0.0052,
+          "instantiate generics": 0.0086,
+          "emit C": 0.018,
+          "C libraries": 0.0001,
+          "C compiler": 0.1905,
+          "link": 0.3802
+        },
+        "cpp": 0.7159981119984877
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.19460951600012777,
+        "dazzle_frontend": 0.0741,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0078,
+          "#if and macros": 0.0021000000000000003,
+          "resolve names": 0.0025,
+          "type check": 0.0214,
+          "placement": 0.0064,
+          "ownership": 0.0052,
+          "instantiate generics": 0.0088,
+          "emit C": 0.0188,
+          "C libraries": 0.0001,
+          "C compiler": 0.07590000000000001,
+          "link": 0.030600000000000002
+        },
+        "cpp": 0.4005286339997838
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.19017080699995859,
+        "dazzle_frontend": 0.0737,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0076,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.022699999999999998,
+          "placement": 0.0064,
+          "ownership": 0.0052,
+          "instantiate generics": 0.0085,
+          "emit C": 0.018600000000000002,
+          "C libraries": 0.0001,
+          "C compiler": 0.0715,
+          "link": 0.031100000000000003
+        },
+        "cpp": 0.40231717099959496
+      }
+    },
+    {
+      "program": "json",
+      "cxx": "g++",
+      "checksum": "3766095076794420772",
+      "dazzle": {
+        "median": 0.197928,
+        "min": 0.196789,
+        "runs": 10,
+        "peak_kib": 167212
+      },
+      "cpp": {
+        "median": 0.2083375,
+        "min": 0.206175,
+        "runs": 10,
+        "peak_kib": 185188
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.8304759829989052,
+        "dazzle_frontend": 0.0723,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0074,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0215,
+          "placement": 0.0064,
+          "ownership": 0.0050999999999999995,
+          "instantiate generics": 0.0091,
+          "emit C": 0.0181,
+          "C libraries": 0.0001,
+          "C compiler": 0.12090000000000001,
+          "link": 0.6229
+        },
+        "cpp": 0.6956032979996962
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.8268291059994226,
+        "dazzle_frontend": 0.073,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0077,
+          "#if and macros": 0.002,
+          "resolve names": 0.0025,
+          "type check": 0.0214,
+          "placement": 0.0064,
+          "ownership": 0.0050999999999999995,
+          "instantiate generics": 0.0087,
+          "emit C": 0.018,
+          "C libraries": 0.0001,
+          "C compiler": 0.1159,
+          "link": 0.6242000000000001
+        },
+        "cpp": 0.6976051980000193
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.19764580399896658,
+        "dazzle_frontend": 0.0728,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0077,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0214,
+          "placement": 0.0063,
+          "ownership": 0.0052,
+          "instantiate generics": 0.0087,
+          "emit C": 0.0188,
+          "C libraries": 0.0001,
+          "C compiler": 0.0923,
+          "link": 0.0185
+        },
+        "cpp": 0.4684598400017421
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.194672816000093,
+        "dazzle_frontend": 0.0733,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0076,
+          "#if and macros": 0.0021000000000000003,
+          "resolve names": 0.0016,
+          "type check": 0.0218,
+          "placement": 0.0064,
+          "ownership": 0.0052,
+          "instantiate generics": 0.0088,
+          "emit C": 0.018699999999999998,
+          "C libraries": 0.0001,
+          "C compiler": 0.0888,
+          "link": 0.0193
+        },
+        "cpp": 0.4655078499999945
+      }
+    },
+    {
+      "program": "nbody",
+      "cxx": "clang++",
+      "checksum": "1913132127227811948",
+      "dazzle": {
+        "median": 0.257846,
+        "min": 0.25458,
+        "runs": 10,
+        "peak_kib": 2428
+      },
+      "cpp": {
+        "median": 0.267312,
+        "min": 0.265654,
+        "runs": 10,
+        "peak_kib": 3664
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.3782694370001991,
+        "dazzle_frontend": 0.0559,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0021000000000000003,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020399999999999998,
+          "placement": 0.0060999999999999995,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0070999999999999995,
+          "emit C": 0.0085,
+          "C libraries": 0.0001,
+          "C compiler": 0.195,
+          "link": 0.11259999999999999
+        },
+        "cpp": 0.34794710999995004
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.2107835660008277,
+        "dazzle_frontend": 0.0565,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0068,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.021,
+          "placement": 0.0060999999999999995,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0085,
+          "C libraries": 0.0001,
+          "C compiler": 0.048,
+          "link": 0.09459999999999999
+        },
+        "cpp": 0.34955876000094577
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.17601146999913908,
+        "dazzle_frontend": 0.0562,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0068,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020399999999999998,
+          "placement": 0.0060999999999999995,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0073,
+          "emit C": 0.0089,
+          "C libraries": 0.0001,
+          "C compiler": 0.07490000000000001,
+          "link": 0.0319
+        },
+        "cpp": 0.2808747590006533
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.13997956099956355,
+        "dazzle_frontend": 0.0564,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0065,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0211,
+          "placement": 0.006,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0072,
+          "emit C": 0.0088,
+          "C libraries": 0.0001,
+          "C compiler": 0.039200000000000006,
+          "link": 0.0305
+        },
+        "cpp": 0.2818779889985308
+      }
+    },
+    {
+      "program": "nbody",
+      "cxx": "g++",
+      "checksum": "1913132127227811948",
+      "dazzle": {
+        "median": 0.2999185,
+        "min": 0.294095,
+        "runs": 10,
+        "peak_kib": 2076
+      },
+      "cpp": {
+        "median": 0.31118500000000004,
+        "min": 0.307932,
+        "runs": 10,
+        "peak_kib": 3768
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.46783158399921376,
+        "dazzle_frontend": 0.0565,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0067,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0208,
+          "placement": 0.0066,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0072,
+          "emit C": 0.0085,
+          "C libraries": 0.0001,
+          "C compiler": 0.07379999999999999,
+          "link": 0.32430000000000003
+        },
+        "cpp": 0.29545971999868925
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.43041435399936745,
+        "dazzle_frontend": 0.057800000000000004,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.002,
+          "type check": 0.0216,
+          "placement": 0.0060999999999999995,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0085,
+          "C libraries": 0.0001,
+          "C compiler": 0.0346,
+          "link": 0.32580000000000003
+        },
+        "cpp": 0.2925339889989118
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.17821347900098772,
+        "dazzle_frontend": 0.057,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0066,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0214,
+          "placement": 0.006,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0089,
+          "C libraries": 0.0001,
+          "C compiler": 0.0901,
+          "link": 0.0182
+        },
+        "cpp": 0.2549542169999768
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1248990940002841,
+        "dazzle_frontend": 0.0562,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0064,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0209,
+          "placement": 0.0060999999999999995,
+          "ownership": 0.0022,
+          "instantiate generics": 0.0073,
+          "emit C": 0.0089,
+          "C libraries": 0.0001,
+          "C compiler": 0.0376,
+          "link": 0.018600000000000002
+        },
+        "cpp": 0.2545782430006511
+      }
+    },
+    {
+      "program": "raytrace",
+      "cxx": "clang++",
+      "checksum": "644683285112667229",
+      "dazzle": {
+        "median": 0.45074749999999997,
+        "min": 0.449237,
+        "runs": 10,
+        "peak_kib": 3300
+      },
+      "cpp": {
+        "median": 0.455707,
+        "min": 0.453838,
+        "runs": 10,
+        "peak_kib": 5152
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.384307575001003,
+        "dazzle_frontend": 0.0561,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0076,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0208,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0072,
+          "emit C": 0.009800000000000001,
+          "C libraries": 0.0001,
+          "C compiler": 0.19519999999999998,
+          "link": 0.1205
+        },
+        "cpp": 0.33950787499998114
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.25341047599977173,
+        "dazzle_frontend": 0.0572,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0072,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0021000000000000003,
+          "type check": 0.0215,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0099,
+          "C libraries": 0.0001,
+          "C compiler": 0.063,
+          "link": 0.1194
+        },
+        "cpp": 0.3374301780004316
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.17605836099937733,
+        "dazzle_frontend": 0.0576,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0023,
+          "lex and parse": 0.0075,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0221,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0072,
+          "emit C": 0.0101,
+          "C libraries": 0.0001,
+          "C compiler": 0.07379999999999999,
+          "link": 0.0308
+        },
+        "cpp": 0.2788180370007467
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.14741160000085074,
+        "dazzle_frontend": 0.0553,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0067,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0016,
+          "type check": 0.0207,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0072,
+          "emit C": 0.0101,
+          "C libraries": 0.0001,
+          "C compiler": 0.047700000000000006,
+          "link": 0.0303
+        },
+        "cpp": 0.2781436349996511
+      }
+    },
+    {
+      "program": "raytrace",
+      "cxx": "g++",
+      "checksum": "644683285112667229",
+      "dazzle": {
+        "median": 0.6095615,
+        "min": 0.607128,
+        "runs": 10,
+        "peak_kib": 3452
+      },
+      "cpp": {
+        "median": 0.6296984999999999,
+        "min": 0.628197,
+        "runs": 10,
+        "peak_kib": 5152
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.4986830999987433,
+        "dazzle_frontend": 0.056100000000000004,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.021,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0099,
+          "C libraries": 0.0001,
+          "C compiler": 0.074,
+          "link": 0.356
+        },
+        "cpp": 0.30098275399905106
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.46602453700143087,
+        "dazzle_frontend": 0.0573,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0078,
+          "#if and macros": 0.002,
+          "resolve names": 0.0019,
+          "type check": 0.0213,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0074,
+          "emit C": 0.009699999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.040600000000000004,
+          "link": 0.3553
+        },
+        "cpp": 0.2990472209985455
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.17933021299904794,
+        "dazzle_frontend": 0.0571,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.006900000000000001,
+          "#if and macros": 0.002,
+          "resolve names": 0.0025,
+          "type check": 0.0208,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0103,
+          "C libraries": 0.0001,
+          "C compiler": 0.0895,
+          "link": 0.019
+        },
+        "cpp": 0.24542275900057575
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1377235890013253,
+        "dazzle_frontend": 0.057,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.007,
+          "#if and macros": 0.002,
+          "resolve names": 0.0016,
+          "type check": 0.0214,
+          "placement": 0.0043,
+          "ownership": 0.0018,
+          "instantiate generics": 0.0077,
+          "emit C": 0.0101,
+          "C libraries": 0.0001,
+          "C compiler": 0.0474,
+          "link": 0.0195
+        },
+        "cpp": 0.24700374200074293
+      }
+    },
+    {
+      "program": "words",
+      "cxx": "clang++",
+      "checksum": "18012059585114795422",
+      "dazzle": {
+        "median": 0.1272835,
+        "min": 0.126061,
+        "runs": 10,
+        "peak_kib": 32016
+      },
+      "cpp": {
+        "median": 0.1557335,
+        "min": 0.153887,
+        "runs": 10,
+        "peak_kib": 33048
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.4282247360006295,
+        "dazzle_frontend": 0.0586,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0067,
+          "#if and macros": 0.0019,
+          "resolve names": 0.002,
+          "type check": 0.0208,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0075,
+          "emit C": 0.011800000000000001,
+          "C libraries": 0.0001,
+          "C compiler": 0.19540000000000002,
+          "link": 0.1585
+        },
+        "cpp": 0.41899849599940353
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.2969624429988471,
+        "dazzle_frontend": 0.0578,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0018,
+          "resolve names": 0.0015,
+          "type check": 0.0205,
+          "placement": 0.005,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0116,
+          "C libraries": 0.0001,
+          "C compiler": 0.0676,
+          "link": 0.1579
+        },
+        "cpp": 0.42010937300074147
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.1778964539989829,
+        "dazzle_frontend": 0.0588,
+        "phases": {
+          "manifests": 0.001,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.002,
+          "resolve names": 0.0015,
+          "type check": 0.0209,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0073,
+          "emit C": 0.012199999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0745,
+          "link": 0.0316
+        },
+        "cpp": 0.28199427899926377
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.14673146099994483,
+        "dazzle_frontend": 0.058699999999999995,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0017,
+          "lex and parse": 0.0068,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0209,
+          "placement": 0.0052,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0073,
+          "emit C": 0.012199999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0442,
+          "link": 0.0312
+        },
+        "cpp": 0.2821169250000821
+      }
+    },
+    {
+      "program": "words",
+      "cxx": "g++",
+      "checksum": "18012059585114795422",
+      "dazzle": {
+        "median": 0.1294435,
+        "min": 0.128265,
+        "runs": 10,
+        "peak_kib": 31524
+      },
+      "cpp": {
+        "median": 0.1648965,
+        "min": 0.163269,
+        "runs": 10,
+        "peak_kib": 32932
+      },
+      "build": {
+        "builds": 3,
+        "dazzle": 0.6459167320008419,
+        "dazzle_frontend": 0.057999999999999996,
+        "phases": {
+          "manifests": 0.0007,
+          "C and C++ headers": 0.0015,
+          "lex and parse": 0.0070999999999999995,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0019,
+          "type check": 0.0205,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0074,
+          "emit C": 0.011699999999999999,
+          "C libraries": 0.0001,
+          "C compiler": 0.0742,
+          "link": 0.5017
+        },
+        "cpp": 0.41653189299904625
+      },
+      "rebuild": {
+        "builds": 3,
+        "dazzle": 0.6278451489997678,
+        "dazzle_frontend": 0.0581,
+        "phases": {
+          "manifests": 0.0011,
+          "C and C++ headers": 0.0016,
+          "lex and parse": 0.006900000000000001,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0208,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0075,
+          "emit C": 0.0116,
+          "C libraries": 0.0001,
+          "C compiler": 0.0513,
+          "link": 0.5063
+        },
+        "cpp": 0.41663915000026464
+      },
+      "debug_build": {
+        "builds": 3,
+        "dazzle": 0.18081227899892838,
+        "dazzle_frontend": 0.0584,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.002,
+          "lex and parse": 0.007,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.020300000000000002,
+          "placement": 0.0050999999999999995,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0074,
+          "emit C": 0.0123,
+          "C libraries": 0.0001,
+          "C compiler": 0.0906,
+          "link": 0.018600000000000002
+        },
+        "cpp": 0.2755641219991958
+      },
+      "debug_rebuild": {
+        "builds": 3,
+        "dazzle": 0.1375996059996396,
+        "dazzle_frontend": 0.0593,
+        "phases": {
+          "manifests": 0.0012,
+          "C and C++ headers": 0.0018,
+          "lex and parse": 0.0066,
+          "#if and macros": 0.0019,
+          "resolve names": 0.0015,
+          "type check": 0.0211,
+          "placement": 0.0052,
+          "ownership": 0.0017,
+          "instantiate generics": 0.0078,
+          "emit C": 0.0123,
+          "C libraries": 0.0001,
+          "C compiler": 0.0455,
+          "link": 0.019600000000000003
+        },
+        "cpp": 0.27590702300039993
+      }
+    }
+  ],
+  "rust": [
+    {
+      "program": "astar",
+      "checksum": "353809710345082361",
+      "versions": {
+        "idiomatic": {
+          "median": 0.32338449999999996,
+          "min": 0.321794,
+          "runs": 10,
+          "peak_kib": 9256,
+          "build": 1.487111972999628,
+          "rebuild": 1.4632013339996774,
+          "debug_build": 0.16356115500093438,
+          "debug_rebuild": 0.0833781250003085
+        }
+      },
+      "build": 1.487111972999628,
+      "rebuild": 1.4632013339996774,
+      "debug_build": 0.16356115500093438,
+      "debug_rebuild": 0.0833781250003085
+    },
+    {
+      "program": "ecs",
+      "checksum": "17608239429708576343",
+      "versions": {
+        "collect": {
+          "median": 0.24046050000000002,
+          "min": 0.238457,
+          "runs": 10,
+          "peak_kib": 2128,
+          "build": 1.6734007659997587,
+          "rebuild": 1.560979063000559,
+          "debug_build": 0.24228287499863654,
+          "debug_rebuild": 0.0778656439997576
+        },
+        "disjoint": {
+          "median": 0.1116195,
+          "min": 0.110644,
+          "runs": 10,
+          "peak_kib": 2072,
+          "build": 1.6573693469999853,
+          "rebuild": 1.5454152319998684,
+          "debug_build": 0.23851792099958402,
+          "debug_rebuild": 0.07893888299986429
+        },
+        "cell": {
+          "median": 0.23892249999999998,
+          "min": 0.237239,
+          "runs": 10,
+          "peak_kib": 1980,
+          "build": 1.656438612999409,
+          "rebuild": 1.551493142000254,
+          "debug_build": 0.23752873000012187,
+          "debug_rebuild": 0.08092746800139139
+        }
+      },
+      "build": 1.6573693469999853,
+      "rebuild": 1.551493142000254,
+      "debug_build": 0.23851792099958402,
+      "debug_rebuild": 0.07893888299986429
+    },
+    {
+      "program": "expr",
+      "checksum": "10250790211639376999",
+      "versions": {
+        "idiomatic": {
+          "median": 0.1209905,
+          "min": 0.119374,
+          "runs": 10,
+          "peak_kib": 86024,
+          "build": 1.5041978940007539,
+          "rebuild": 1.4806029779992969,
+          "debug_build": 0.1691197469990584,
+          "debug_rebuild": 0.08340056899942283
+        }
+      },
+      "build": 1.5041978940007539,
+      "rebuild": 1.4806029779992969,
+      "debug_build": 0.1691197469990584,
+      "debug_rebuild": 0.08340056899942283
+    },
+    {
+      "program": "frame",
+      "checksum": "699681724039665181",
+      "versions": {
+        "idiomatic": {
+          "median": 0.2802135,
+          "min": 0.277923,
+          "runs": 10,
+          "peak_kib": 3304,
+          "build": 1.3904239500006952,
+          "rebuild": 1.3587670830002025,
+          "debug_build": 0.12977867299923673,
+          "debug_rebuild": 0.07365550299982715
+        }
+      },
+      "build": 1.3904239500006952,
+      "rebuild": 1.3587670830002025,
+      "debug_build": 0.12977867299923673,
+      "debug_rebuild": 0.07365550299982715
+    },
+    {
+      "program": "generics",
+      "checksum": "11963258362604864844",
+      "versions": {
+        "idiomatic": {
+          "median": 0.5322245000000001,
+          "min": 0.526348,
+          "runs": 10,
+          "peak_kib": 22780,
+          "build": 1.6816267499998503,
+          "rebuild": 1.656097088000024,
+          "debug_build": 0.1680761089992302,
+          "debug_rebuild": 0.08112317000086477
+        }
+      },
+      "build": 1.6816267499998503,
+      "rebuild": 1.656097088000024,
+      "debug_build": 0.1680761089992302,
+      "debug_rebuild": 0.08112317000086477
+    },
+    {
+      "program": "json",
+      "checksum": "3766095076794420772",
+      "versions": {
+        "idiomatic": {
+          "median": 0.205895,
+          "min": 0.203633,
+          "runs": 10,
+          "peak_kib": 199284,
+          "build": 1.6458929399996123,
+          "rebuild": 1.6180538250009704,
+          "debug_build": 0.15205071399941517,
+          "debug_rebuild": 0.08142988799954765
+        }
+      },
+      "build": 1.6458929399996123,
+      "rebuild": 1.6180538250009704,
+      "debug_build": 0.15205071399941517,
+      "debug_rebuild": 0.08142988799954765
+    },
+    {
+      "program": "nbody",
+      "checksum": "1913132127227811948",
+      "versions": {
+        "idiomatic": {
+          "median": 0.30648200000000003,
+          "min": 0.293103,
+          "runs": 10,
+          "peak_kib": 2520,
+          "build": 1.5846726569998282,
+          "rebuild": 1.5519858389998262,
+          "debug_build": 0.14945608800007903,
+          "debug_rebuild": 0.07791631400141341
+        }
+      },
+      "build": 1.5846726569998282,
+      "rebuild": 1.5519858389998262,
+      "debug_build": 0.14945608800007903,
+      "debug_rebuild": 0.07791631400141341
+    },
+    {
+      "program": "raytrace",
+      "checksum": "644683285112667229",
+      "versions": {
+        "idiomatic": {
+          "median": 0.506235,
+          "min": 0.488742,
+          "runs": 10,
+          "peak_kib": 3912,
+          "build": 1.368886268001006,
+          "rebuild": 1.3390308439993532,
+          "debug_build": 0.1267057280001609,
+          "debug_rebuild": 0.07607388200085552
+        }
+      },
+      "build": 1.368886268001006,
+      "rebuild": 1.3390308439993532,
+      "debug_build": 0.1267057280001609,
+      "debug_rebuild": 0.07607388200085552
+    },
+    {
+      "program": "words",
+      "checksum": "18012059585114795422",
+      "versions": {
+        "idiomatic": {
+          "median": 0.14811,
+          "min": 0.147342,
+          "runs": 10,
+          "peak_kib": 37520,
+          "build": 1.517156937999971,
+          "rebuild": 1.4826058899998316,
+          "debug_build": 0.16575033299886854,
+          "debug_rebuild": 0.08288554600039788
+        }
+      },
+      "build": 1.517156937999971,
+      "rebuild": 1.4826058899998316,
+      "debug_build": 0.16575033299886854,
+      "debug_rebuild": 0.08288554600039788
+    }
+  ]
+}
