@@ -29,9 +29,8 @@ The language as it is being built, compiled to C. How each version did is [below
 In the latest run Dazzle's peak memory is under C++'s on every program, and under Rust's on every program but one, the parser.
 
 <Aside type="note" title="What is left">
-- **The parser's memory:** 87 MiB against Rust's 83.
-- **The battle:** 7% slower than the Rust version written as index loops with clang, and 3% faster with g++. What is left with clang is the bounds checks on the two values a query hands out for each entity, made before the system's own test skips half of them, where the Rust version indexes after it, and what Rust tells LLVM about its references that C cannot say.
-- **N-body:** 6% slower than C++ with clang and 11% with g++, though it runs as many instructions as the C++ half: where they differ is how the code and the threads are laid out. With clang it is 8% faster than Rust, with g++ 12% slower.
+- **The parser's memory:** 86 MiB against Rust's 84.
+- **The battle:** 16% slower than the Rust version written as index loops with clang, and 3% faster with g++. With clang its time moves by up to 9% with where its two hot loops land in the binary, which no edit to them decides: this run is on the slow side, and with every function and loop aligned to 64 bytes it sits halfway. What is left beyond that is the bounds checks on the two values a query hands out for each entity, made before the system's own test skips half of them, where the Rust version indexes after it, and what Rust tells LLVM about its references that C cannot say.
 - **The ray tracer:** level with C++. With g++ it is 21% slower than Rust, as g++'s C++ half is too.
 - **A one-line change in release with g++** takes as long as a build from clean, since GCC's link-time optimisation compiles the whole program again at the link ([below](#build-time)). With clang it compiles only the edited module's own code and links with ThinLTO.
 - **Debug builds** take longer than Rust's after a change.
@@ -52,7 +51,7 @@ Two of the game's systems are why it exists. One nests a query inside a query ov
 | `disjoint` | the storages a system needs are taken at once, and the loops walk rows by index, taking two velocities at once with `get_disjoint_mut` where one unit writes another's |
 | `cell` | velocity and health are stored as `Cell`s, so every query borrows the world shared and nests as in Dazzle; a write is a `get` and a `set` |
 
-In the latest run Dazzle takes 0.45–0.50× the time of the two versions that keep the nested queries' shape. Against the one written as index loops, which gives that shape up, it takes 1.07× with clang and 0.97× with g++.
+In the latest run Dazzle takes 0.44–0.54× the time of the two versions that keep the nested queries' shape. Against the one written as index loops, which gives that shape up, it takes 1.16× with clang and 0.97× with g++.
 
 ## Build time
 
@@ -68,13 +67,13 @@ Each half is built two ways, three times each, and the median is shown: **from c
 </Tabs>
 
 <Aside type="note" title="Where the build time goes">
-**In release, against Rust optimised the same way** (whole-program LTO), Dazzle builds every program here faster: 0.37–0.91 s from clean against 1.36–1.68 s, and 0.21–0.84 s after a one-line change against 1.35–1.66 s. That is not cargo's default release profile, which has no LTO and builds much faster. It was not measured for these programs; [at 100 modules](#at-scale) it builds several times faster than Dazzle.
+**In release, against Rust optimised the same way** (whole-program LTO), Dazzle builds every program here faster: 0.38–0.91 s from clean against 1.36–1.68 s, and 0.21–0.83 s after a one-line change against 1.34–1.66 s. That is not cargo's default release profile, which has no LTO and builds much faster. It was not measured for these programs; [at 100 modules](#at-scale) it builds several times faster than Dazzle.
 
-**In debug, Rust builds faster than Dazzle on most programs.** From clean, Dazzle takes 0.17–0.28 s and Rust 0.13–0.24 s. After a one-line change, Dazzle takes 0.13–0.21 s and Rust 0.07–0.08 s, since `rustc` compiles only what changed in a file, where Dazzle compiles the C files the change reaches again and links.
+**In debug, Rust builds faster than Dazzle on most programs.** From clean, Dazzle takes 0.18–0.28 s and Rust 0.13–0.24 s. After a one-line change, Dazzle takes 0.12–0.21 s and Rust 0.07–0.08 s, since `rustc` compiles only what changed in a file, where Dazzle compiles the C files the change reaches again and links.
 
-**Against C++:** a release build from clean is 0.75–1.12 times the C++ half with clang and 1.00–1.67 times with g++. After a one-line change in release, with clang, it is 0.60–0.92 times the C++ half for every program: a module's generic instances are compiled once, in a file of their own, so an edit compiles only the module's own code again. In debug, Dazzle builds faster than the C++ half for every program, from clean and after a one-line change, since the C++ half compiles its whole file, `std` headers included, each time.
+**Against C++:** a release build from clean is 0.74–1.15 times the C++ half with clang and 0.99–1.67 times with g++. After a one-line change in release, with clang, it is 0.58–0.92 times the C++ half for every program: a module's generic instances are compiled once, in a file of their own, so an edit compiles only the module's own code again. In debug, Dazzle builds faster than the C++ half for every program, from clean and after a one-line change, since the C++ half compiles its whole file, `std` headers included, each time.
 
-Of a debug build from clean, Dazzle's own work, from parsing to emitting the C, is 57 to 103 ms, the most for the battle. The rest is the C compiler and the link. The runtime and the standard library are C files of the program's own, compiled with it and kept between builds.
+Of a debug build from clean, Dazzle's own work, from parsing to emitting the C, is 56 to 103 ms, the most for the battle. The rest is the C compiler and the link. The runtime and the standard library are C files of the program's own, compiled with it and kept between builds.
 </Aside>
 
 ### At scale
@@ -161,10 +160,11 @@ Every gap the first runs showed had a known cause in the standard library or the
 ### Current
 
 - **Dazzle compiles to C** ([D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md)), and its C output is built by clang or gcc. Making it as fast as the C++ output was its own work ([T-0341](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0341-c-backend-builds-every-program-c.md)): a function returns a struct by writing it into its caller's place, an optional's value is read where the call left it, and a failing function's result is built where its caller wants it.
-- **The C output is level with 0.3's C++ output or ahead of it** on every program, give or take a few hundredths. The parser and evaluator takes 0.80× C++'s time with clang and 0.79× with g++, from 0.90× and 0.82× at 0.3; the word count 0.83× and 0.78×, from 0.88× and 0.81×; the frame loop with g++ 0.76×, from 0.89×; the JSON reader and writer 0.88× and 0.96×, from 0.92× and 1.01×.
-- **The battle and the JSON reader and writer caught up** after they first built at 1.23× C++ with g++ for the battle and 1.05× and 1.12× for the JSON reader and writer. An `==` over every field of a small struct is one 64-bit comparison, which g++ reads in one load, and a short decimal is printed and parsed by exact arithmetic, without the general algorithm's big integers. The battle's library tests which storage a query walks once for each entity it hands out, not at every row it looks at: against the Rust version written as index loops, 1.15× to 1.07× with clang.
-- **Debug builds are faster:** 0.17–0.28 s from clean, from 0.21–0.76 s, since a C compiler has no templates and no `std` headers to read.
-- **A one-line change in release with clang** takes 0.21–0.66 s, as 0.3's C++ output took 0.22–0.58 s. A module's generic instances are compiled once, in a file of their own, and each file declares only the functions it names, so an edit compiles only the edited module's own code again. With g++ it takes 0.42–0.84 s, about as long as from clean, since GCC's link-time optimisation compiles the whole program at the link.
+- **The C output is level with 0.3's C++ output or ahead of it** on every program, give or take a few hundredths. The parser and evaluator takes 0.80× C++'s time with clang and 0.79× with g++, from 0.90× and 0.82× at 0.3; the word count 0.83× and 0.79×, from 0.88× and 0.81×; the frame loop with g++ 0.76×, from 0.89×; the JSON reader and writer 0.88× and 0.96×, from 0.92× and 1.01×.
+- **The battle and the JSON reader and writer caught up** after they first built at 1.23× C++ with g++ for the battle and 1.05× and 1.12× for the JSON reader and writer. An `==` over every field of a small struct is one 64-bit comparison, which g++ reads in one load, and a short decimal is printed and parsed by exact arithmetic, without the general algorithm's big integers. The battle's library tests which storage a query walks once for each entity it hands out, not at every row it looks at, which took 7% off its time with clang.
+- **N-body gravity** takes 0.97× C++'s time with clang and 0.98× with g++, from 1.06× and 1.11×, and 0.85× and 0.99× Rust's. It runs as many instructions as the C++ half; what it lost was the pool. glibc's `memset` and `memcpy` leave AVX-512's upper registers in use on a machine that has them, and on the AMD processor these runs are made on, a core whose registers are left in use ran slower, both of its hardware threads with it. The pool's main thread never sleeps, so its core stayed that way. Each job on the pool now starts with those registers zeroed.
+- **Debug builds are faster:** 0.18–0.28 s from clean, from 0.21–0.76 s, since a C compiler has no templates and no `std` headers to read.
+- **A one-line change in release with clang** takes 0.21–0.66 s, as 0.3's C++ output took 0.22–0.58 s. A module's generic instances are compiled once, in a file of their own, and each file declares only the functions it names, so an edit compiles only the edited module's own code again. With g++ it takes 0.43–0.83 s, about as long as from clean, since GCC's link-time optimisation compiles the whole program at the link.
 
 </details>
 
