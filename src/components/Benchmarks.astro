@@ -1,12 +1,13 @@
 ---
-// The whole-program benchmarks: every recorded run in src/data/benchmarks/, one JSON file
-// each, as `tools/bench_programs.py --json` in the Dazzle repository writes them, plus the
-// date, the commit and a one-line summary. `view="latest"` draws the newest run;
-// `view="history"` lists every run, so a change in the compiler or the standard library
-// shows up as a change in the ratios. `view="build"` draws the newest run's build times in
-// one `mode`: the run's own, release, or debug.
+// The whole-program benchmarks: one run per version of Dazzle in src/data/benchmarks/, one
+// JSON file each, as `tools/bench_programs.py --json` in the Dazzle repository writes them,
+// plus the version, the date, the commit and a one-line summary. The newest is the language
+// as it is being built, `version: "current"`. `view="latest"` draws the newest run;
+// `view="versions"` sets the versions side by side, so what a release changed shows up as a
+// change in the ratios. `view="build"` draws the newest run's build times in one `mode`:
+// the run's own, release, or debug.
 interface Props {
-	view: 'latest' | 'build' | 'history';
+	view: 'latest' | 'build' | 'versions';
 	mode?: 'release' | 'debug';
 }
 
@@ -16,8 +17,13 @@ const files = import.meta.glob('../data/benchmarks/*.json', { import: 'default',
 const order = (r) => `${r.date} ${r.time ?? ''} ${r.commit}`;
 const runs = Object.values(files).sort((a, b) => (order(a) < order(b) ? -1 : 1));
 if (!runs.length) throw new Error('no benchmark runs in src/data/benchmarks/');
+for (const r of runs) if (!r.version) throw new Error(`the run at ${r.commit} names no version`);
 const latest = runs.at(-1);
 const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
+const versionTitle = (run) => (run.version === 'current' ? 'Current' : run.version);
+// Which code `dz build` wrote for the Dazzle half: C++ until 0.3, C after it (D-0145).
+const isC = (run) => run.backend === 'c';
+const output = (run) => (isC(run) ? 'C output' : 'C++ output');
 const PROGRAMS = {
 	astar: 'A* search',
 	ecs: 'A battle on an ECS library',
@@ -31,11 +37,14 @@ const PROGRAMS = {
 };
 const cxxLabel = (run, cxx) => {
 	const major = run.machine.compilers[cxx]?.match(/(\d+)\.\d+/)?.[1] ?? '';
-	return `${cxx === 'clang++' ? 'clang' : 'g++'} ${major}`;
+	return `${cxxName(cxx)} ${major}`;
 };
-// The history spans runs on different compiler versions, so its columns name the compiler
-// alone and each run says which versions it used.
-const cxxName = (cxx) => (cxx === 'clang++' ? 'clang' : 'g++');
+// The versions table spans runs on different compiler versions, so its columns name the
+// compiler alone and each run says which versions it used. A family's name, since the C
+// output is built by clang or gcc and the C++ half by clang++ or g++.
+function cxxName(cxx) {
+	return cxx === 'clang++' ? 'clang' : 'GCC';
+}
 const versions = (run) => Object.keys(run.machine.compilers).map((c) => cxxLabel(run, c)).join(', ');
 const ms = (s) => `${Math.round(s * 1000)} ms`;
 // One decimal under 10 MiB, so the figures beside two bars agree with what the bars say.
@@ -73,9 +82,9 @@ const rustc = latest.machine.rustc?.match(/rustc (\d+\.\d+)/)?.[1];
 const rustLabel = rustc ? `Rust ${rustc}` : 'Rust';
 const versionName = (v, versions) => (versions.length > 1 ? v : rustLabel);
 
-// The history chart: one line per compiler, the geometric mean of its ratios per run, over
-// the programs every run measured. A program added later is left out of the line, so the
-// line moves only when the compiler does, not when the suite grows; the tables have it.
+// The versions chart: one line per compiler, the geometric mean of its ratios per version,
+// over the programs every version measured. A program added later is left out of the line,
+// so the line moves only when the compiler does, not when the suite grows; the tables have it.
 const everyRun = programs.filter((p) => runs.every((run) => run.results.some((r) => r.program === p)));
 // The programs as a sentence names them.
 const IN_PROSE = {
@@ -112,14 +121,17 @@ const y = (v) => PAD.t + (1 - v / top) * (H - PAD.t - PAD.b);
 const ticks = Array.from({ length: Math.round(top / 0.5) + 1 }, (_, k) => k * 0.5);
 
 // Build time, from `dz build --timings`: Dazzle's own phases, importing C and C++ headers,
-// the C++ compiler and the link, and whatever none of them accounts for. Since T-0102 the
-// link is a phase of its own; before it, it was part of `C++ compiler`.
-const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'emit C++'];
+// the C or C++ compiler and the link, and whatever none of them accounts for. Since T-0102
+// the link is a phase of its own; before it, it was part of `C++ compiler`.
+const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'emit C++', 'emit C'];
+const COMPILER = ['C++ compiler', 'C compiler', 'C and C++ libraries', 'C libraries', 'link'];
+// The language the latest run's Dazzle half was compiled from, as its legends name it.
+const target = isC(latest) ? 'C' : 'C++';
 const buildParts = (b) => {
 	const p = b.phases ?? {};
 	const own = OWN.reduce((a, n) => a + (p[n] ?? 0), 0);
 	const headers = (p['C and C++ headers'] ?? 0) + (p['CMake builds'] ?? 0);
-	const compiler = (p['C++ compiler'] ?? 0) + (p['C and C++ libraries'] ?? 0) + (p['link'] ?? 0);
+	const compiler = COMPILER.reduce((a, n) => a + (p[n] ?? 0), 0);
 	const other = Math.max(0, b.dazzle - own - headers - compiler);
 	return [
 		{ key: 'own', label: "Dazzle's own phases", t: own },
@@ -127,7 +139,7 @@ const buildParts = (b) => {
 		// `other` is a sliver, so it goes before the compiler: the bar's rounded right end
 		// is then the compiler's, not a few pixels of grey.
 		{ key: 'other', label: 'other', t: other },
-		{ key: 'compiler', label: 'C++ compiler and link', t: compiler },
+		{ key: 'compiler', label: `${target} compiler and link`, t: compiler },
 	];
 };
 // Each result records its builds in the run's mode (`build`, `rebuild`) and in debug
@@ -236,7 +248,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				</p>
 			)}
 			<p class="legend">
-				{latest.machine.cpu}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}. Build times are{' '}
+				{latest.machine.cpu}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}, {isC(latest) ? 'its C output built by clang or gcc, the C++ half by clang++ or g++' : 'its C++ output built by the same compiler as the C++ half'}. Build times are{' '}
 				<a href="#build-time">below</a>.
 			</p>
 		</div>
@@ -298,10 +310,10 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				</section>
 			))}
 			<p class="legend">
-				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> C++ compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s.
+				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> {target} compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s.
 			</p>
 			<p class="legend">
-				<code>{buildFlags}</code>. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated C++ again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
+				<code>{buildFlags}</code>. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated {target} again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
 			</p>
 			{KINDS.map((k) => (
 				<details class="phases-details">
@@ -347,9 +359,9 @@ const buildFlags = debug ? '-O0 -g' : flags;
 }
 
 {
-	Astro.props.view === 'history' && (
+	Astro.props.view === 'versions' && (
 		<div class="history not-content">
-			<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Dazzle's time over C++'s, per run and compiler">
+			<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Dazzle's time over C++'s, per version and compiler">
 				{ticks.map((t) => (
 					<g>
 						<line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} class:list={['grid', { parity: t === 1 }]} />
@@ -362,14 +374,14 @@ const buildFlags = debug ? '-O0 -g' : flags;
 						<polyline points={s.points.filter((p) => p.value != null).map((p) => `${x(p.i)},${y(p.value)}`).join(' ')} />
 						{s.points.filter((p) => p.value != null).map((p) => (
 							<circle cx={x(p.i)} cy={y(p.value)} r="5">
-								<title>{`${cxxLabel(runs[p.i], s.cxx)}: ${p.value.toFixed(2)}× on ${runs[p.i].date}`}</title>
+								<title>{`${versionTitle(runs[p.i])}, ${cxxLabel(runs[p.i], s.cxx)}: ${p.value.toFixed(2)}×`}</title>
 							</circle>
 						))}
 					</g>
 				))}
 				{runs.map((run, i) => (
 					<text x={x(i)} y={H - 10} class="tick" text-anchor={runs.length === 1 ? 'middle' : i === 0 ? 'start' : i === runs.length - 1 ? 'end' : 'middle'}>
-						{run.commit}
+						{versionTitle(run)}
 					</text>
 				))}
 			</svg>
@@ -377,14 +389,14 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				{series.map((s, k) => (
 					<span><span class={`key s${k}`} /> {cxxName(s.cxx)} </span>
 				))}
-				— the geometric mean of the ratios of the programs every run measured ({programList(everyRun)}), for each run. Lower is better; 1.0× is C++'s speed.
+				— the geometric mean of the ratios of the programs every version measured ({programList(everyRun)}), for each version. Lower is better; 1.0× is C++'s speed.
 				{everyRun.length < programs.length && ` ${capitalised(programList(programs.filter((p) => !everyRun.includes(p))))} came later, and are in the tables below.`}
 			</p>
 			<div class="table-wrap">
 				<table>
 					<thead>
 						<tr>
-							<th>Run</th>
+							<th>Version</th>
 							{columns.map((c) => (
 								<th class="num">
 									{c.program}
@@ -398,9 +410,9 @@ const buildFlags = debug ? '-O0 -g' : flags;
 						{runs.toReversed().map((run) => (
 							<tr>
 								<td class="run">
-									<a href={COMMIT + run.commit}>{run.commit}</a> <small>{run.date}, {versions(run)}</small>
+									<strong>{versionTitle(run)}</strong> <small>{output(run)}, at <a href={COMMIT + run.commit}>{run.commit}</a>, {run.date}, {versions(run)}</small>
 									<details class="run-notes">
-										<summary>What changed</summary>
+										<summary>Notes</summary>
 										<small>{run.summary}</small>
 									</details>
 								</td>
@@ -415,12 +427,12 @@ const buildFlags = debug ? '-O0 -g' : flags;
 			</div>
 			<p class="legend">Run time: Dazzle's over C++'s.</p>
 			<details class="phases-details">
-			<summary>Build time, every run</summary>
+			<summary>Build time, every version</summary>
 			<div class="table-wrap">
 				<table>
 					<thead>
 						<tr>
-							<th>Run</th>
+							<th>Version</th>
 							{columns.map((c) => (
 								<th class="num">
 									{c.program}
@@ -434,7 +446,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 						{runs.toReversed().map((run) => (
 							<tr>
 								<td>
-									<a href={COMMIT + run.commit}>{run.commit}</a> <small>{run.date}, {versions(run)}</small>
+									<strong>{versionTitle(run)}</strong> <small>{output(run)}, at <a href={COMMIT + run.commit}>{run.commit}</a>, {versions(run)}</small>
 								</td>
 								{columns.map((c) => {
 									const r = find(run, c.program, c.cxx);
@@ -469,7 +481,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 					</tbody>
 				</table>
 			</div>
-			<p class="legend">Build time from clean: Dazzle's over C++'s, with both times below it, and the part of Dazzle's spent in its own phases, from reading the manifests to emitting the C++. Where a run measured it, also a rebuild after a one-line change: Dazzle's time, then C++'s.</p>
+			<p class="legend">Build time from clean: Dazzle's over C++'s, with both times below it, and the part of Dazzle's spent in its own phases, from reading the manifests to emitting the C or C++. Where a version's run measured it, also a rebuild after a one-line change: Dazzle's time, then C++'s.</p>
 			</details>
 		</div>
 	)
