@@ -28,9 +28,9 @@ A game of about 5,000 lines, `examples/roguelike`, tried the safety rules at the
 ## Compatibility
 
 - **Platforms:** Windows, Linux and macOS. CI builds and tests on all three for every change.
-- **C++ compilers:** clang++, g++ and MSVC's `cl.exe` (`--cxx cl`). The generated code is C++17, compiled with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++ and at `/W4` on `cl.exe`; clang++ 19 and 21 and g++ 13 and 14 are verified.
+- **C compilers:** clang, GCC, MSVC's `cl.exe` (`--cc cl`) and TCC, which a release carries on Linux and Windows and a debug build uses when no compiler is named. The generated code is C, with no warning on any of them.
 - **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references and named template instances. Variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes, are not imported yet.
-- **Until the C backend replaces it**, the output is plain C++ and C++ headers are imported as above; from 0.4 the output is C, built by clang, GCC, MSVC or TCC, and only C headers are imported.
+- **Until 0.4 removes it**, `--backend cpp` builds through C++17 with clang++, g++ or `cl.exe`, which a program calling an imported C++ class needs; then only C headers are imported, and a C++ library is reached through its C API.
 
 ## Follow along
 

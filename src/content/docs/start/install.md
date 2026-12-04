@@ -1,6 +1,6 @@
 ---
 title: Install Dazzle
-description: Install dz, the Dazzle compiler, with one command on Linux, macOS and Windows, or build it from source; the C++ compiler it needs; and the VS Code extension.
+description: Install dz, the Dazzle compiler, with one command on Linux, macOS and Windows, or build it from source; the C compiler it needs; and the VS Code extension.
 ---
 
 ## Install
@@ -29,15 +29,17 @@ A release holds `dz` and, on Linux and Windows, the libclang it reads C and C++ 
 
 The installer reads three settings from the environment: `DAZZLE_HOME`, where to install; `DAZZLE_VERSION`, a release tag such as `v0.3.0` rather than the latest; and `DAZZLE_NO_MODIFY_PATH=1`, to leave your shell's startup files or your Windows `PATH` alone.
 
-## A C++ compiler
+## A C compiler
 
-`dz` writes C++17 and compiles it with your C++ compiler, which is the one thing it needs from the machine. From 0.4 it writes C instead, and a C compiler is enough ([why](/start/why-dazzle/#why-compile-to-c)):
+`dz` writes C and compiles it with a C compiler ([why C](/start/why-dazzle/#why-compile-to-c)). On Linux and Windows a release carries one, TCC, which `dz` uses for a debug build when no compiler is named. An optimised build (`--release`, `--shipping`) wants an optimising compiler, and on macOS every build needs one of your own:
 
-- **Linux:** g++ or clang++ from your distribution: `sudo apt install g++`, `sudo dnf install gcc-c++` or `sudo pacman -S gcc`.
+- **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`.
 - **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.
-- **Windows:** LLVM's clang++, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for its C++ libraries; or MinGW's g++; or Visual Studio's `cl.exe`, which `--cxx cl` uses from a regular shell.
+- **Windows:** LLVM's clang, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for the C library; or Visual Studio's `cl.exe`, which `--cc cl` uses from a regular shell.
 
-`dz` uses the first of `clang++`, `g++` and `c++` it finds. Choose another with `--cxx`, the `DZ_CXX` environment variable, or `cxx` under `[build]` in the manifest. clang++ 19 and 21 and g++ 13 and 14 are verified.
+`dz` uses the compiler `--cc` or the `DZ_CC` environment variable names, else for a debug build the TCC it ships with, else the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows.
+
+`--backend cpp` builds through C++ instead, until that backend is removed: it needs a C++ compiler, the first of `clang++`, `g++` and `c++`, or the one `--cxx`, `DZ_CXX` or `cxx` under `[build]` names.
 
 Some C libraries are built by their own CMake project, such as SDL3 in the `sdl3` example. Those need **CMake** too.
 
@@ -53,7 +55,7 @@ It runs the `dz` on your `PATH`.
 
 ## Build from source
 
-You need a current stable **Rust** toolchain, a C++ compiler as above, and **libclang** from any recent LLVM: LLVM's installer on Windows, the `libclang-dev` package on Ubuntu and Debian, Xcode's command line tools or Homebrew's `llvm` on macOS.
+You need a current stable **Rust** toolchain, a C compiler as above (a build from source carries no TCC), and **libclang** from any recent LLVM: LLVM's installer on Windows, the `libclang-dev` package on Ubuntu and Debian, Xcode's command line tools or Homebrew's `llvm` on macOS.
 
 ```bash
 git clone https://github.com/dazzle-lang/Dazzle.git
