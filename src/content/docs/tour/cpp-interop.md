@@ -80,7 +80,16 @@ import  = ["SDL3/SDL.h"]
 
 ## C++ libraries
 
-A C++ header is imported as a C one is, and its classes, methods, constructors, overloads and default arguments are used as C++ writes them. A class's `static` functions and constants are named through it, as a Dazzle type's associated ones are, and so are the types it declares inside it: `Buffer::alive()`, `Buffer::MAX`, `Buffer::Mode::Write`. Its operators are Dazzle's operator traits ([§11.2](/spec/11-operators/#112-operator-overloading)), so `a + b`, `a == b` and `grid[i]` on C++ classes call `operator+`, `operator==` and `operator[]`. A class has its public bases' methods and fields, and a `&Square` is passed where a `&Shape` is wanted, the pointer moved as C++ moves it, so a second base of several is reached correctly. The [SDL3 example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3)'s Dear ImGui panel names ImGui's namespace in the manifest, `imgui = { cpp = "imgui", namespaces = ["ImGui"] }`, and then writes:
+A C++ header is imported as a C one is, and its classes, methods, constructors, overloads and default arguments are used as C++ writes them. A class's `static` functions and constants are named through it, as a Dazzle type's associated ones are, and so are the types it declares inside it: `Buffer::alive()`, `Buffer::MAX`, `Buffer::Mode::Write`. Its operators are Dazzle's operator traits ([§11.2](/spec/11-operators/#112-operator-overloading)), so `a + b`, `a == b` and `grid[i]` on C++ classes call `operator+`, `operator==` and `operator[]`. A class has its public bases' methods and fields, a template's instance among them, and a `&Square` is passed where a `&Shape` is wanted, the pointer moved as C++ moves it, so a second base of several is reached correctly. Where a method has a `const` overload and one that is not, the receiver chooses, as in C++: a `let mut` or `&mut` calls the one that writes. The [Jolt example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/jolt) drops a ball on a floor with Jolt Physics, built by its own CMake, and prints where it comes to rest:
+
+```dz
+let ball = system.GetBodyInterface().CreateAndAddBody(&ball_at, JPH::EActivation::Activate)
+system.GetBodyInterface().SetLinearVelocity(&ball, JPH::Vec3(0.0, -5.0, 0.0))
+let at = system.GetBodyInterface().GetCenterOfMassPosition(&ball)
+println!("y {:.2}", at.GetY())
+```
+
+The [SDL3 example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3)'s Dear ImGui panel names ImGui's namespace in the manifest, `imgui = { cpp = "imgui", namespaces = ["ImGui"] }`, and then writes:
 
 ```dz
 ImGui::Begin("Scene")

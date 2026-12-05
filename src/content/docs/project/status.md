@@ -11,7 +11,7 @@ Dazzle specifies defined behaviour for safe code on one thread. The compiler pla
 
 ## What you can build today
 
-The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, rigid-body physics on Box2D and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
+The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, rigid-body physics on Box2D and on Jolt, a C++ library, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
 
 ## What 0.3 brought
 
@@ -29,7 +29,7 @@ A game of about 5,000 lines, `examples/roguelike`, tried the safety rules at the
 
 - **Platforms:** Windows, Linux and macOS. CI builds and tests on all three for every change.
 - **C compilers:** clang, GCC, MSVC's `cl.exe` (`--cc cl`) and TCC, which a release carries on Linux and Windows and a debug build uses when no compiler is named. The generated code is C, with no warning on any of them.
-- **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references, operators, constants, global variables, inheritance between imported classes, and named instances of class, function and member function templates. Variadic C functions other than `printf`'s kind are not imported yet, and a Dazzle struct cannot inherit from a C++ class.
+- **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references, operators, constants, global variables, inheritance between imported classes, templates' instances as bases among them, `const` overloads chosen by the receiver, and named instances of class, function and member function templates. Variadic C functions other than `printf`'s kind are not imported yet, and a Dazzle struct cannot inherit from a C++ class.
 - **C++ compilers:** only for C++. A C++ library's sources, and the C wrappers `dz` writes over its header, are built by the C compiler's own C++ driver (clang++ for clang, g++ for gcc, `cl.exe` for itself), or the one `--cxx` names.
 
 ## Follow along
