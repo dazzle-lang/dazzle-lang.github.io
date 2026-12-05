@@ -98,6 +98,7 @@ Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern 
 - **A class is a value.** Its C side is a struct of the same size and layout, so it sits in a field or a `List` and its public fields are read without a call. A class C++ cannot move by copying its bytes is kept on the heap instead, which a program does not see.
 - **A class with a destructor is move-only**, and Dazzle runs the destructor when it drops it, so a C++ resource is freed once, like any Dazzle one.
 - **Templates** are named by the instances a project wants, `"shapes::Pair<int>" = "IntPair"` under `[cpp.instantiate]`, and each is an ordinary type.
+- **C++'s standard library stays in C++.** A function or method that takes or returns a `std::string`, a `std::vector` or another standard library type is left out of the import. A `std::string` owns memory only its destructor frees, which neither Dazzle's placement nor its ties could follow, and turning one into a `String` would copy on every call. A library that uses them is reached through a few lines of C++ of your own, listed in the recipe's `sources`, which take and return plain values and do the conversion where you can see it ([§15.6](/spec/15-c-interoperability/#156-how-a-c-header-is-reached)).
 
 What crosses a wrapper is what crosses any C call, so the [rules for which calls are safe](#which-calls-are-safe) are the same, and `keeps` vouches for a C++ library as it does for a C one.
 
