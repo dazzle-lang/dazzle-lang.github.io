@@ -120,6 +120,7 @@ Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern 
   ```
 
 - **A C++ exception is a panic.** One that reaches Dazzle from a library ends the program as any bug does, naming the C++ function, what it threw and the Dazzle line that called it: ``panic: C++ exception from `thrower::Gauge::read`: over the limit``. It costs nothing where nothing throws.
+- **A C++ class with virtual functions or a constructor of its own is made by a constructor**, `imgui::ImVec2(16, 16)`, never a literal, which would leave out its vtable or skip what the constructor does. One with virtual functions and no constructor written has the default one C++ gives it, `shapes::Poly()`.
 - **A Dazzle struct does not inherit a C++ class.** A library that calls back through virtual functions, as Jolt's `ContactListener` does, is given a class written in a little C++ of your own that forwards each to a Dazzle function and the state you hand it. When a struct names a C++ class as its base, the error writes that class for you to start from, and the [Jolt example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/jolt) counts contacts this way.
 
 What crosses a wrapper is what crosses any C call, so the [rules for which calls are safe](#which-calls-are-safe) are the same, and `keeps` vouches for a C++ library as it does for a C one.
