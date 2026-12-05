@@ -13,7 +13,7 @@ Carbon, cpp2 and Dazzle start from the same complaint: C++ is chosen for control
 | What it is | A new syntax for C++, with C++'s semantics | A new language with its own toolchain | A new language with a C and a Cranelift backend |
 | Toolchain | Translates to C++ | Its own, built on LLVM | Any C compiler (clang, GCC, MSVC, TCC), or Cranelift inside `dz` (planned) |
 | Semantics | C++'s | Its own | Its own |
-| Mixing with C++ | In the same file | Bidirectional, deep interop | Through C: a C++ library's C API, and `#[export(c)]` the other way |
+| Mixing with C++ | In the same file | Bidirectional, deep interop | Through C: a C++ header imported and called through generated C wrappers, and `#[export(c)]` the other way |
 | Status | Experimental | Experimental | 0.3, released 2026: safe code has no undefined behaviour, runs about as fast as C++, has a language server |
 
 ## cpp2 (cppfront)
@@ -33,7 +33,7 @@ That is also its limit. Keeping C++'s semantics keeps what comes with them: exce
 
 Carbon is an experimental successor language started at Google, aimed at very large C++ codebases. Its centrepiece is deep, **bidirectional interoperability with C++**, down to templates and inheritance, so a codebase can migrate file by file. It brings its own toolchain built on LLVM, and plans a memory-safe subset.
 
-Dazzle once aimed at the same thing by another route, compiling to C++ and importing C++ headers. It gave that up: Dazzle code living under C++'s rules at every call into a C++ library has no ties and no memory placement there, so the safety stops exactly where the interesting code is, and compiling through C++ made every rebuild slow. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c).
+Dazzle once aimed at the same thing by another route, compiling to C++ and importing C++ headers. It gave that up: Dazzle code living under C++'s rules at every call into a C++ library has no ties and no memory placement there, so the safety stops exactly where the interesting code is, and compiling through C++ made every rebuild slow. It still imports C++ headers, but calls them through C wrappers it writes. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c).
 
 ### Where Dazzle's route pays off
 
@@ -46,7 +46,7 @@ Dazzle once aimed at the same thing by another route, compiling to C++ and impor
 
 ### Where Carbon's route pays off
 
-- **Direct C++ interop.** Carbon aims to call C++ templates generically and to inherit from C++ classes. Dazzle reaches C++ only through a C API.
+- **Direct C++ interop.** Carbon aims to call C++ templates generically and to inherit from C++ classes. Dazzle reaches C++ only through C wrappers over its functions and classes: no inheriting from a C++ class, and templates only as named instances.
 - **Migrating C++ code.** Carbon is designed around moving a very large C++ codebase file by file, with a large team behind it.
 
 ## Which to choose
@@ -57,4 +57,4 @@ Dazzle once aimed at the same thing by another route, compiling to C++ and impor
 
 ## Read next
 
-[Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c) · [Dazzle vs C++](/compare/cpp/) · [C interop](/tour/cpp-interop/)
+[Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c) · [Dazzle vs C++](/compare/cpp/) · [C and C++ interop](/tour/cpp-interop/)

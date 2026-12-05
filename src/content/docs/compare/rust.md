@@ -34,7 +34,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 | Any number of type parameters | None: a trait over tuples or function types is implemented once per arity, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as C++ has them |
 | Backends | LLVM, with Cranelift for debug builds in progress | C, built by any C compiler (clang, GCC, MSVC, TCC), and Cranelift, planned, with a JIT |
 | C libraries | Bindings through bindgen or similar | Built from source and imported from their headers directly, with no bindings |
-| C++ libraries | Through cxx or a C API | Through a C API |
+| C++ libraries | Through cxx or a C API | Their headers imported, called through C wrappers `dz` writes |
 | Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are on the roadmap |
 | Maturity | Stable since 2015, large ecosystem | 0.2, released 2026 |
 

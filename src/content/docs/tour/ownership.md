@@ -1,6 +1,6 @@
 ---
 title: Ownership and RAII
-description: Dazzle's ownership model. Plain data copies and everything else moves, RAII with three special members (constructor, drop, clone), own pointers, moves that reset the source, references checked by ties, and memory placed by the compiler. How it lowers to C++.
+description: Dazzle's ownership model. Plain data copies and everything else moves, RAII with three special members (constructor, drop, clone), own pointers, moves that reset the source, references checked by ties, and memory placed by the compiler. How it lowers to C.
 ---
 
 A Dazzle struct has at most three special members, and that is the whole list:
@@ -16,7 +16,7 @@ struct Level {
     pub name:    String
     pub enemies: List<i32>
 
-    Level(name: &str) {                // the constructor
+    pub Level(name: &str) {            // the constructor
         self.name = String(name)
     }
 }
@@ -142,41 +142,50 @@ So use after move, double free, and a reference used after a call moved or freed
 
 **Why does the compiler place memory?** Passing an allocator to every container makes code that cares about memory say so, but every other line pays for it, and choosing wrong, a scratch arena for something that outlives the frame, is a dangling pointer. The compiler can see what outlives what, through the same ties, so it chooses: the fastest place it can prove safe, the heap otherwise.
 
-## What it becomes in C++
+## What it becomes in C
 
-The three members map onto C++ special members, and the rest of the rule of five is synthesised, so C++ itself enforces destruction order, temporaries, and the deleted copy of a move-only type. Abridged from `dz cpp`'s output for `Level`:
+C has no destructors and no move constructors, so the compiler writes each drop, copy and reset itself, at the place it runs. Abridged from `dz c`'s output for `Level`:
 
-```cpp
-struct Level {
-    ::dz::std_::String name{};
-    ::dz::std_::List__i32 enemies{};
-
-    Level(::dz::rt::str name);                // the constructor
-    Level() = default;                        // every field at its default
-    ~Level();                                 // drop
-    Level(const Level& other);                // clone
-    Level& operator=(const Level& other);     // synthesised: drop, reset, copy
-    Level(Level&& other);                     // synthesised: steal, reset the source
-    Level& operator=(Level&& other);          // synthesised: drop, steal, reset the source
+```c
+struct level_Level {
+    std_String name;
+    std_List_1_i32 enemies;
 };
 
-Level::Level(Level&& other) {
-    name = static_cast<decltype(name)&&>(other.name);
-    enemies = static_cast<decltype(enemies)&&>(other.enemies);
-    other.reset_to_defaults__();              // the moved-from Level is empty, not unspecified
+static inline void dz_drop__level_Level(level_Level* v) {
+    level_Level__drop(v);                          // your drop first,
+    dz_drop__std_List_1_i32(&v->enemies);          // then the fields, last declared first
+    dz_drop__std_String(&v->name);
+    memset(v, 0, sizeof *v);
+}
+
+static inline void dz_reset__level_Level(level_Level* v) {
+    v->name = dz_default__std_String();            // a moved-from Level is empty, not unspecified
+    v->enemies = dz_default__std_List_1_i32();
+}
+
+void level__main_(void) {
+    /* ... */
+    level_Level b = dz_pcopy__level_Level(&a, /* where it goes */);   // a.clone()
+    level_Level t_2 = a;                           // let c = a: the bytes move,
+    dz_reset__level_Level(&a);                     // and a is reset
+    level_Level c = t_2;
+    /* ... */
+    dz_drop__level_Level(&c);                      // c, b, then a
+    dz_drop__level_Level(&b);
+    dz_drop__level_Level(&a);
 }
 ```
 
-| Dazzle | C++ |
+| Dazzle | C |
 |---|---|
-| `Level(name)` | `Level(::dz::rt::str name)` |
-| `impl Drop`'s `drop` | `~Level()` |
-| `impl Clone`'s `clone`, run by `a.clone()` | `Level(const Level&)`, run on a defaults-initialised `*this` |
-| move | `Level(Level&&)`: memberwise steal, then reset the source to its defaults |
-| copy and move assignment | destroy, reset, then copy or steal, with a self-assignment guard |
-| a move-only type | its copy constructor and copy assignment `= delete`d |
+| `Level(name)` | `level_Level__new0(name, …)`, which starts from the defaults |
+| `impl Drop`'s `drop` | `level_Level__drop`, called by `dz_drop__level_Level` before the fields' drops |
+| `impl Clone`'s `clone`, run by `a.clone()` | `level_Level__copy`, run on a defaults-initialised copy |
+| move | a copy of the bytes, then the source reset to its defaults |
+| the end of a scope | a call to each local's drop, in reverse order, on every way out of the block |
 
-The last row is a second line of defence: even if Dazzle's own move checking had a hole, the C++ compiler would refuse the copy.
+A move-only type has no copy function at all, so there is nothing a mistaken copy could call.
 
 ## Where memory comes from
 

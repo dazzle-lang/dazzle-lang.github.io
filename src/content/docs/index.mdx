@@ -77,7 +77,7 @@ Dazzle has two backends. The C backend's output builds with any C compiler, clan
 
 ## Use C libraries as they are
 
-Point the project manifest at a library’s headers and sources or its CMake build, and call its functions, structs, enums and constants directly from Dazzle, with no bindings to write. A C++ library is reached through its C API. Debuggers and profilers map the generated code back to your `.dz` files. [C interop](/tour/cpp-interop/)
+Point the project manifest at a library’s headers and sources or its CMake build, and call its functions, structs, enums and constants directly from Dazzle, with no bindings to write. A C++ library is used from its header too, through C wrappers `dz` writes and compiles once. Debuggers and profilers map the generated code back to your `.dz` files. [C and C++ interop](/tour/cpp-interop/)
 
 ## Built with Dazzle
 

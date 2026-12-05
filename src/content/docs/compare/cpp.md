@@ -10,7 +10,7 @@ Dazzle is meant for the places C++ is used: games and engines, tools, real-time 
 
 - **The machine model.** Values, pointers, stack and heap, structs laid out as C lays them out. No garbage collector and no runtime beyond a small shim.
 - **RAII.** Destructors run deterministically at the end of scope, in reverse order.
-- **Your C libraries.** Dazzle calls C directly from its headers, and builds the library from source. A C++ library is reached through its C API. See [C interop](/tour/cpp-interop/).
+- **Your C libraries.** Dazzle calls C directly from its headers, and builds the library from source. A C++ library is used from its header too, through C wrappers `dz` writes. See [C and C++ interop](/tour/cpp-interop/).
 - **Your debugger.** gdb, Visual Studio and profilers show your `.dz` source through `#line` directives.
 
 ## What changes
@@ -74,12 +74,12 @@ Forget the `drop` and it is a compile error (`DZ0412`). The [ownership tour](/to
 
 ## Next to a C++ codebase
 
-Dazzle meets C++ code through C: a Dazzle function marked `#[export(c)]` has a plain C name, and a C++ library is called through its C API. That is a narrower boundary than calling C++ classes directly, and a deliberate one: what crosses it is functions and plain data, which a recipe describes and the compiler checks. Building a module straight to a static or shared library is declared in the manifest but not built yet.
+Dazzle meets C++ code through C: a C++ library's header is imported, and its classes and functions are called through C wrappers `dz` writes, and a Dazzle function marked `#[export(c)]` (not built yet) will have a plain C name. That is a narrower boundary than calling C++ directly, and a deliberate one: what crosses it is functions and plain data, which a recipe describes and the compiler checks. Building a module straight to a static or shared library is declared in the manifest but not built yet.
 
 ## When to stay with C++
 
 - You need a mature, stable language today: Dazzle is [young](/project/status/) and still changing.
-- You need to call C++ classes and templates directly, with no C API between.
+- You need C++ templates used generically, or Dazzle types inheriting from C++ classes: Dazzle takes named template instances and calls C++ classes through C.
 - You rely on exceptions crossing your code.
 
 ## Read next

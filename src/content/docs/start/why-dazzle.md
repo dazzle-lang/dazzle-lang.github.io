@@ -17,13 +17,13 @@ That held until Dazzle was used on a real project: a large program you iterate o
 
 There was a deeper problem too. Using C++ libraries directly means Dazzle code living under C++’s rules, and on that boundary Dazzle loses what makes it worth using: ties and automatic memory placement. It would give up its safety, and its biggest strength with it.
 
-So the choice was between a language that is light and safe, and a heavier one that works inside C++ projects directly. Dazzle is the first. Most libraries already have C APIs, and Dazzle keeps its easy interoperability: name a header in the manifest and call the library, with nothing written in between.
+So the choice was between a language that is light and safe, and a heavier one that works inside C++ projects directly. Dazzle is the first. Dazzle keeps its easy interoperability: name a header in the manifest and call the library, with nothing written in between. A C++ header included: `dz` writes the C wrappers over it, so Dazzle code calls a C++ library without living under C++'s rules.
 
 Measured on a one-function edit of a 4,000-line game, the whole rebuild:
 
 | Build | Rebuild | Peak memory |
 |---|---|---|
-| The C++ backend, through clang++ | 883 ms | 162 MB |
+| 0.3's C++ backend, through clang++ | 883 ms | 162 MB |
 | The C backend, through clang | 511 ms | 124 MB |
 | The C backend, through TCC | 263 ms | 103 MB |
 
@@ -32,7 +32,7 @@ So Dazzle has two backends:
 - **C.** Its output builds with any C compiler: clang, GCC, MSVC or TCC. A fast compiler such as TCC makes development builds; an optimising one makes release builds, on any platform that has a C compiler, consoles and microcontrollers included.
 - **Cranelift**, planned. It generates code inside `dz` itself, with no C written and no C compiler started, for faster builds and debug builds that run faster than unoptimised C. It can also compile straight into memory, a **JIT**, so a game can have a module rebuilt and swapped in while it keeps running: hot reload.
 
-Both start from the same lowered form of the program, so neither changes what it means. Debuggers and profilers map the generated code back to the `.dz` source, and library recipes build a library from its sources or its own CMake project. The C backend is being finished on `master`; until it builds every program, `dz` still writes C++17. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning and numbers. [C interop](/tour/cpp-interop/)
+Both start from the same lowered form of the program, so neither changes what it means. Debuggers and profilers map the generated code back to the `.dz` source, and library recipes build a library from its sources or its own CMake project. The C backend is being finished on `master`; until it builds every program, `dz` still writes C++17. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning and numbers. [C and C++ interop](/tour/cpp-interop/)
 
 ## Safe, without refusing aliasing
 

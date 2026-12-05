@@ -70,7 +70,7 @@ dz run
 |---|---|
 | `dz new <dir>` | create a project there: a manifest and a hello world |
 | `dz run [dir]` | build and run |
-| `dz build [dir]` | build an executable into `build/c/bin/` (`--backend cpp`: through C++, into `build/bin/`) |
+| `dz build [dir]` | build an executable into `build/c/bin/` |
 | `dz check [dir]` | analyse only: every diagnostic, no C compiler needed (`--format=json` for JSON) |
 | `dz fix [dir]` | apply the fixes the compiler is certain of (`--dry-run` to list them) |
 | `dz explain <code>` | what a diagnostic means, with a wrong and a right program |
@@ -78,7 +78,7 @@ dz run
 | `dz bench [dir]` | time the `#[bench]` functions (release mode by default) |
 | `dz fmt [file]` | format in place, the files given or the whole project (`--stdout` to print instead, `--check` to only report) |
 | `dz expand <file>` | the file with every macro invocation expanded |
-| `dz cpp [dir]` | write the C++ backend's output to `build/cpp/`, until that backend goes |
+| `dz c [dir]` | write the generated C to `build/c/` without compiling it |
 | `dz placements [dir]` | where each allocation goes, a region or the heap, and why (`--format=json` for JSON) |
 | `dz lsp` | the language server, on stdio |
 | `dz api [name]` | signatures and comments: `std`, dependencies, the project |

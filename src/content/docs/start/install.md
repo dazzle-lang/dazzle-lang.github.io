@@ -37,9 +37,9 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 - **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.
 - **Windows:** LLVM's clang, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for the C library; or Visual Studio's `cl.exe`, which `--cc cl` uses from a regular shell.
 
-`dz` uses the compiler `--cc` or the `DZ_CC` environment variable names, else for a debug build the TCC it ships with, else the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows.
+`dz` uses the compiler `--cc`, the `DZ_CC` environment variable or `cc` under the manifest's `[build]` names, else for a debug build the TCC it ships with, else the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows.
 
-`--backend cpp` builds through C++ instead, until that backend is removed: it needs a C++ compiler, the first of `clang++`, `g++` and `c++`, or the one `--cxx`, `DZ_CXX` or `cxx` under `[build]` names.
+A project that uses a C++ library, such as Dear ImGui, needs a C++ compiler as well, for the library and the C wrappers `dz` writes over its header: the C compiler's own C++ driver (`clang++` for `clang`, `g++` for `gcc`), else the one `--cxx`, `DZ_CXX` or `cxx` under `[build]` names, else the first of `clang++`, `g++` and `c++`.
 
 Some C libraries are built by their own CMake project, such as SDL3 in the `sdl3` example. Those need **CMake** too.
 

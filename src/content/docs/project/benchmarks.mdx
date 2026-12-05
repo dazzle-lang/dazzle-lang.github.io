@@ -175,7 +175,7 @@ Each version keeps one run: the released ones their own, made at the release's t
 
 ```bash
 cargo build --release -p dz
-python tools/bench_programs.py --backend c --json ../dazzle-lang.github.io/src/data/benchmarks/2026-12-02-abc1234.json
+python tools/bench_programs.py --json ../dazzle-lang.github.io/src/data/benchmarks/2026-12-02-abc1234.json
 ```
 
-`--backend c` builds the Dazzle half with the C output; 0.1 to 0.3 had only the C++ output, which is the default. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. Then add `version`, `date`, `time`, `commit` and a one-line `summary` at the top of the file, and delete the run it replaces. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.
+The Dazzle half is built through C, with the C compiler of each C++ compiler's family (clang for clang++, gcc for g++); 0.1 to 0.3 built it through C++. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. Then add `version`, `date`, `time`, `commit` and a one-line `summary` at the top of the file, and delete the run it replaces. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.

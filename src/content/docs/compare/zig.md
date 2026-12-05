@@ -12,7 +12,7 @@ Zig and Dazzle agree on a lot of principles: no hidden control flow, no exceptio
 - **Errors are values**, marked on the signature: Zig's `!T` and `try`, Dazzle's `!->` and `or`.
 - **`defer`.**
 - **C libraries from source.** Zig builds C with its own toolchain; `dz` builds C from a manifest recipe with the program's C compiler.
-- **C as the foreign interface.** A C++ library is reached through its C API in both.
+- **C as the foreign interface.** Both call C directly. Dazzle also imports a C++ header, and reaches it through C wrappers it writes.
 - **Compile-time branching on types**, with the dead branch removed.
 
 ## Where they differ

@@ -1,11 +1,11 @@
 ---
-title: C interop
-description: How Dazzle uses C libraries straight from their source, and why. dz builds the library from a short manifest recipe or its own CMake project, and libclang turns its header into a Dazzle module, with no bindings.
+title: C and C++ interop
+description: How Dazzle uses C and C++ libraries straight from their source, and why. dz builds the library from a short manifest recipe or its own CMake project, and libclang turns its header into a Dazzle module, with no bindings to write.
 ---
 
 A C library compiled from **source** is built by `dz` from a few lines of manifest, and its header is read by libclang. Its functions, structs, unions, enums, macros and constants then become an ordinary Dazzle module. There is no binding generator to run, no wrapper to maintain, and no build system to write: a small library is compiled straight from its sources, and a large one with a CMake build of its own is built by its CMake.
 
-Dazzle's foreign interface is C's. A C++ library is reached through its C API, as it is from Odin or Zig: most libraries have one, and those that do not usually have a maintained C wrapper, such as cimgui for Dear ImGui. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c) explains the choice.
+Dazzle's foreign interface is C's. A C++ library is used from its own header all the same: `dz` writes a C wrapper over each of its functions and classes and compiles it once, and the program calls the wrappers. [C++ libraries](#c-libraries) shows how. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c) explains the choice.
 
 ## A recipe
 
@@ -78,24 +78,47 @@ import  = ["SDL3/SDL.h"]
 
 - [**Box2D**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/box2d) and [**miniaudio**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/miniaudio) are C as well, and are used the same way.
 
+## C++ libraries
+
+A C++ header is imported as a C one is, and its classes, methods, constructors, overloads and default arguments are used as C++ writes them. The [SDL3 example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3)'s Dear ImGui panel names ImGui's namespace in the manifest, `imgui = { cpp = "imgui", namespaces = ["ImGui"] }`, and then writes:
+
+```dz
+ImGui::Begin("Scene")
+ImGui::Text(format!("{} fps, drawn by Dazzle", fps.round() as i32))
+if ImGui::CollapsingHeader("Time", imgui::ImGuiTreeNodeFlags_DefaultOpen) {
+    ImGui::Checkbox("Paused (Space)", &mut s.paused)
+    ImGui::SliderFloat("Speed", &mut s.speed, 0, 4, "%.2fx")
+}
+ImGui::End()
+```
+
+Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern "C"` function over each function, method and constructor the header declares, and compiles them with the C++ compiler that goes with the C one (`clang++` for `clang`). The C program calls those wrappers.
+
+- **The whole header is wrapped, once.** The wrappers are kept in a per-user cache, so the first build of ImGui compiles them all, in parallel, and calling a function the program never called before, such as `ImGui::Button`, compiles nothing. Another project using the same library reuses them.
+- **A class is a value.** Its C side is a struct of the same size and layout, so it sits in a field or a `List` and its public fields are read without a call. A class C++ cannot move by copying its bytes is kept on the heap instead, which a program does not see.
+- **A class with a destructor is move-only**, and Dazzle runs the destructor when it drops it, so a C++ resource is freed once, like any Dazzle one.
+- **Templates** are named by the instances a project wants, `"shapes::Pair<int>" = "IntPair"` under `[cpp.instantiate]`, and each is an ordinary type.
+
+What crosses a wrapper is what crosses any C call, so the [rules for which calls are safe](#which-calls-are-safe) are the same, and `keeps` vouches for a C++ library as it does for a C one.
+
 ## Why it works this way
 
 **Why from source?** A prebuilt library has to match your compiler, its flags and your platform, and a binding layer has to be regenerated and kept in step with every release of the library. Building from source with the program's own compiler removes both problems, and it works the same on a desktop, a console SDK or an embedded toolchain.
 
 **Why libclang?** A header can only be fully understood by a compiler: macros, `#if` branches, platform defines. So Dazzle asks one. libclang reads the header with exactly the flags, include paths and defines the program is compiled with, so what Dazzle checks against is what the C compiler will compile against.
 
-**Why C and not C++?** Calling C++ directly would put Dazzle code under C++'s rules at every call into the library, with no ties and no memory placement there, and compiling to C++ made every build slow. A C API is functions and plain data: a narrow boundary that a recipe describes and the compiler can check.
+**Why C, even for C++?** Compiling Dazzle to C++ made every build slow, and put Dazzle code under C++'s rules at every call into a C++ library, with no ties and no memory placement there. Through C wrappers, Dazzle code stays Dazzle code: a C++ library's boundary is functions and plain data, like a C library's, which a recipe describes and the compiler can check. The wrappers are compiled once, not on every build.
 
-**The cost:** `dz` needs libclang to read headers, and a library is compiled from source the first time it is built.
+**The cost:** `dz` needs libclang to read headers, a library is compiled from source the first time it is built, and a C++ library's wrappers are compiled the first time it is used.
 
 ## The other direction
 
-`#[export(c)]` gives a Dazzle function a C name, with no mangling, so a C program, or anything that calls C, can call into Dazzle. The generated code carries `#line` directives so gdb, the Visual Studio debugger and profilers show your `.dz` source.
+`#[export(c)]`, not built yet, will give a Dazzle function a C name, with no mangling, so a C or C++ program, or anything that calls C, can call into Dazzle. The generated code carries `#line` directives so gdb, the Visual Studio debugger and profilers show your `.dz` source.
 
 ## Requirements
 
-`dz` needs libclang to read headers, and CMake only for a library whose recipe names its CMake project; see [Install](/start/install/). The compiler that builds your program also builds the libraries.
+`dz` needs libclang to read headers, and CMake only for a library whose recipe names its CMake project; see [Install](/start/install/). The compiler that builds your program also builds the libraries, and its C++ counterpart builds a C++ library's sources and wrappers.
 
 ## In the specification
 
-[§15](/spec/15-c-interoperability/): what maps and how, and what changes as C++ header import goes.
+[§15](/spec/15-c-interoperability/): what maps and how, and [§15.6](/spec/15-c-interoperability/#156-how-a-c-header-is-reached) how a C++ header is reached through C.
