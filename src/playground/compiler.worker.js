@@ -62,9 +62,9 @@ function tidy(text) {
 	return text.replaceAll('/project/src/main.dz', 'main.dz').replaceAll('/project/', '');
 }
 
-/** Every file `dz cpp` wrote, by name. */
-function generated(project) {
-	const dir = project.contents.get('build')?.contents.get('cpp');
+/** Every file `dz c` wrote in `build/c`, or 0.3's `dz cpp` in `build/cpp`, by name. */
+function generated(project, folder) {
+	const dir = project.contents.get('build')?.contents.get(folder);
 	const files = {};
 	if (!dir) return files;
 	const decoder = new TextDecoder();
@@ -85,12 +85,18 @@ self.onmessage = async ({ data }) => {
 			self.postMessage({ id, ok: run.code === 0, text: run.stdout, diagnostics: run.stderr });
 			return;
 		}
-		const run = dz(module, ['cpp', '/project', '--no-line-directives'], source);
+		// C from 0.4. The release's pages carry 0.3, which has no `dz c` and writes C++.
+		let folder = 'c';
+		let run = dz(module, ['c', '/project', '--no-line-directives'], source);
+		if (run.code !== 0 && run.stderr.includes('unknown subcommand `c`')) {
+			folder = 'cpp';
+			run = dz(module, ['cpp', '/project', '--no-line-directives'], source);
+		}
 		self.postMessage({
 			id,
 			ok: run.code === 0,
 			diagnostics: run.stderr,
-			files: run.code === 0 ? generated(run.project) : {},
+			files: run.code === 0 ? generated(run.project, folder) : {},
 			ms: Math.round(performance.now() - started),
 		});
 	} catch (e) {
