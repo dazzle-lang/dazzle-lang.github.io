@@ -1,6 +1,7 @@
-// The playground: Dazzle on the left, the C++ it compiles to on the right, regenerated as
-// you type. The compiler runs in a worker (`compiler.worker.js`); Run sends the C++ to
-// Compiler Explorer (`godbolt.js`), since a browser has no C++ compiler of its own.
+// The playground: Dazzle on the left, the C it compiles to on the right, regenerated as you
+// type (C++ from the release's 0.3). The compiler runs in a worker (`compiler.worker.js`);
+// Run sends the code to Compiler Explorer (`godbolt.js`), since a browser has no C compiler
+// of its own.
 
 import { basicSetup, EditorView } from 'codemirror';
 import { indentLess, indentMore } from '@codemirror/commands';
@@ -10,10 +11,9 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import wasmUrl from '../../generated/dz.wasm?url';
-import { amalgamate } from './amalgamate.js';
 import { ansiToFragment } from './ansi.js';
 import { dazzle } from './dazzle-mode.js';
-import { COMPILERS, compileAndRun, shortLink } from './godbolt.js';
+import { COMPILERS, compileAndRun, language, shortLink } from './godbolt.js';
 
 /** Where the program being written is kept between visits, in this browser only. */
 const STORED = 'dazzle-playground-source';
@@ -64,7 +64,7 @@ for (const [path, text] of Object.entries(proofSources)) {
 	examples.push({ slug, label, text: text.replace(/\r\n?/g, '\n') });
 }
 for (const e of examples) ui.example.append(new Option(e.label, e.slug));
-for (const c of COMPILERS) ui.compiler.append(new Option(c.name, c.id));
+COMPILERS.forEach((c, i) => ui.compiler.append(new Option(c.name, String(i))));
 
 // ---------------------------------------------------------------------------------------
 // Editors
@@ -165,7 +165,7 @@ function ask(kind, text) {
 
 /** The last successful compile's files, and which one is shown. */
 let files = {};
-let shown = 'playground.cpp';
+let shown = 'playground.c';
 let compiling = false;
 let again = false;
 let debounce;
@@ -193,7 +193,7 @@ async function compile() {
 	ui.root.dataset.failed = String(!result.ok);
 	if (result.ok) {
 		files = result.files;
-		status(`Generated C++ in ${result.ms} ms`);
+		status(`Generated ${language(files) ?? 'code'} in ${result.ms} ms`);
 		showTabs();
 	} else {
 		status('Does not compile: see the diagnostics');
@@ -207,7 +207,10 @@ async function compile() {
 /** The generated files, most interesting first: the program's, then `std`, then the runtime. */
 function order(names) {
 	const rank = (n) =>
-		n === 'playground.cpp' ? 0 : n === 'playground.h' ? 1 : n === 'dz_main.cpp' ? 2 : n.startsWith('std.') ? 3 : 4;
+		n.startsWith('playground.') ? (n.includes('.inst.') || n.endsWith('.h') ? 1 : 0)
+		: n === 'dz_glue.c' || n === 'dz_main.cpp' ? 2
+		: n.startsWith('std.') ? 3
+		: 4;
 	return names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
@@ -239,7 +242,7 @@ function showTabs() {
 
 let running;
 async function run() {
-	if (ui.root.dataset.failed === 'true' || !files['dz_main.cpp']) {
+	if (ui.root.dataset.failed === 'true' || !language(files)) {
 		showProgram(null, 'Fix the errors above first: only a program that compiles can run.', 'ansi-red');
 		return;
 	}
@@ -249,10 +252,11 @@ async function run() {
 	ui.run.disabled = true;
 	showProgram(title, 'Compiling and running…', 'pg-hint');
 	try {
-		const r = await compileAndRun(amalgamate(new Map(Object.entries(files))), ui.compiler.value, running.signal);
+		const r = await compileAndRun(files, Number(ui.compiler.value), running.signal);
 		if (!r.built) {
-			// Generated C++ that does not compile is a compiler bug, never the program's fault.
-			showProgram(title, `The generated C++ did not compile. This is a bug in Dazzle: please report it.\n\n${r.compiler}`, 'ansi-red');
+			// Generated code that does not compile is a compiler bug, never the program's fault.
+			const what = language(files);
+			showProgram(title, `The generated ${what} did not compile. This is a bug in Dazzle: please report it.\n\n${r.compiler}`, 'ansi-red');
 		} else if (!r.ran) {
 			showProgram(title, `The program was built but not run.\n\n${r.stderr}`, 'ansi-red');
 		} else {
@@ -295,12 +299,12 @@ function quiet(text) {
 }
 
 async function openExplorer() {
-	if (!files['dz_main.cpp']) return;
+	if (!language(files)) return;
 	// Opened now, while the click still counts as the visitor's, and pointed at the link
 	// once it exists; a window opened after the request would be blocked as a pop-up.
 	const tab = window.open('', '_blank');
 	try {
-		const url = await shortLink(amalgamate(new Map(Object.entries(files))), ui.compiler.value);
+		const url = await shortLink(files, Number(ui.compiler.value));
 		if (tab) tab.location.href = url;
 		else window.location.href = url;
 	} catch (e) {

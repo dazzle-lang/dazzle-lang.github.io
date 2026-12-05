@@ -1,26 +1,29 @@
 ---
 // The playground. Everything it does happens in the browser — the compiler is `dz` itself,
 // built for WASI by `scripts/sync.mjs` — except Run, which asks Compiler Explorer to build
-// and run the generated C++. See `src/playground/`.
+// and run the generated code. See `src/playground/`.
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { docs } from '../base.js';
 // Which `dz` the page carries, written by the sync beside dz.wasm.
 import build from '../../generated/dz-build.json';
 const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
+// What `dz` writes: C from 0.4, C++ up to 0.3, which a release's pages may still carry.
+const OUTPUT = /^v0\.[0-3]\./.test(docs.ref) ? 'C++' : 'C';
 ---
 
 <StarlightPage
 	frontmatter={{
 		title: 'Playground',
 		description:
-			'Write Dazzle in the browser and see the C++17 it compiles to as you type, then build and run it on Compiler Explorer.',
+			`Write Dazzle in the browser and see the ${OUTPUT} it compiles to as you type, then build and run it on Compiler Explorer.`,
 		template: 'splash',
 		editUrl: false,
 	}}
 >
 	<p class="pg-intro">
-		Write Dazzle on the left and the C++ it compiles to appears on the right as you type. The compiler is the real
-		<code>dz</code>, running in your browser, with <code>--no-line-directives</code> so the output reads as plain C++.{' '}
-		<strong>Run</strong> sends that C++ to <a href="https://godbolt.org">Compiler Explorer</a> to build and execute it;
+		Write Dazzle on the left and the {OUTPUT} it compiles to appears on the right as you type. The compiler is the real
+		<code>dz</code>, running in your browser, with <code>--no-line-directives</code> so the output reads as plain {OUTPUT}.{' '}
+		<strong>Run</strong> sends that {OUTPUT} to <a href="https://godbolt.org">Compiler Explorer</a> to build and execute it;
 		nothing leaves the page until you press it.
 	</p>
 	<p class="pg-version">
@@ -48,7 +51,7 @@ const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
 			<button id="pg-share" type="button">Share</button>
 			<span id="pg-status" class="pg-status" role="status">Loading the compiler…</span>
 			<label class="pg-field pg-push">
-				<span class="sr-only">C++ compiler</span>
+				<span class="sr-only">{OUTPUT} compiler</span>
 				<select id="pg-compiler"></select>
 			</label>
 			<button id="pg-explorer" type="button">Open in Compiler Explorer</button>
@@ -60,7 +63,7 @@ const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
 				<header class="pg-head"><span>main.dz</span></header>
 				<div id="pg-editor" class="pg-code"></div>
 			</section>
-			<section class="pg-pane pg-generated" aria-label="Generated C++">
+			<section class="pg-pane pg-generated" aria-label={`Generated ${OUTPUT}`}>
 				<header id="pg-tabs" class="pg-head pg-tabs" role="tablist"></header>
 				<div id="pg-output" class="pg-code"></div>
 			</section>

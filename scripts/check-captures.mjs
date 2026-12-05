@@ -1,6 +1,6 @@
 // Re-run the displayed diagnostics, placements, and fixes with the WASI compiler from
 // this site's build. Re-record them with capture.mjs if the compiler output changes.
-// Program output (a dz run) is recorded by capture.mjs with a native C++ compiler.
+// Program output (a dz run) is recorded by capture.mjs with a native C compiler.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,44 +27,57 @@ const temp = fs.realpathSync(os.tmpdir());
 let failed = 0;
 let checked = 0;
 
+/** The generating command: `dz c` from 0.4; a release's pages may carry 0.3, which writes C++. */
+const GENERATE = 'generate';
+
 async function verify(name, command, source, expected) {
 	const work = fs.mkdtempSync(path.join(temp, `dz-check-${name}-`));
 	try {
 		fs.mkdirSync(path.join(work, 'src'));
 		fs.writeFileSync(path.join(work, 'src/main.dz'), source);
 		fs.writeFileSync(path.join(work, 'dazzle.toml'), MANIFEST_TEXT(name));
-		const outPath = path.join(work, 'stdout.txt');
-		const errPath = path.join(work, 'stderr.txt');
-		const out = fs.openSync(outPath, 'w');
-		const err = fs.openSync(errPath, 'w');
-		let code;
-		try {
-			const wasi = new WASI({
-				version: 'preview1',
-				args: ['dz', command, '/project', ...(command === 'cpp' ? ['--no-line-directives'] : [])],
-				env: { TERM: 'xterm-256color' },
-				preopens: { '/project': work },
-				stdout: out,
-				stderr: err,
-				returnOnExit: true,
-			});
-			const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
-			code = wasi.start(instance);
-		} finally {
-			fs.closeSync(out);
-			fs.closeSync(err);
-		}
-		// The native capture ran in the project folder. WASI mounts it at /project.
-		const text = (fs.readFileSync(outPath, 'utf8') + fs.readFileSync(errPath, 'utf8')).replaceAll('/project/', '');
+		const run = async (args) => {
+			const outPath = path.join(work, 'stdout.txt');
+			const errPath = path.join(work, 'stderr.txt');
+			const out = fs.openSync(outPath, 'w');
+			const err = fs.openSync(errPath, 'w');
+			let code;
+			try {
+				const wasi = new WASI({
+					version: 'preview1',
+					args: ['dz', ...args],
+					env: { TERM: 'xterm-256color' },
+					preopens: { '/project': work },
+					stdout: out,
+					stderr: err,
+					returnOnExit: true,
+				});
+				const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
+				code = wasi.start(instance);
+			} finally {
+				fs.closeSync(out);
+				fs.closeSync(err);
+			}
+			// The native capture ran in the project folder. WASI mounts it at /project.
+			const text = (fs.readFileSync(outPath, 'utf8') + fs.readFileSync(errPath, 'utf8')).replaceAll('/project/', '');
+			return { code, text };
+		};
 		checked++;
-		if (command === 'cpp') {
-			const generated = path.join(work, 'build/cpp', `${SNIPPET_MODULE_NAME(name)}.cpp`);
-			if (code !== 0 || !fs.existsSync(generated)) {
+		if (command === GENERATE) {
+			let [lang, folder, ext] = ['C', 'c', 'c'];
+			let r = await run(['c', '/project', '--no-line-directives']);
+			if (r.code !== 0 && r.text.includes('unknown subcommand `c`')) {
+				[lang, folder, ext] = ['C++', 'cpp', 'cpp'];
+				r = await run(['cpp', '/project', '--no-line-directives']);
+			}
+			const generated = path.join(work, 'build', folder, `${SNIPPET_MODULE_NAME(name)}.${ext}`);
+			if (r.code !== 0 || !fs.existsSync(generated)) {
 				failed++;
-				console.error(`check-captures: ${name}: WASI compiler did not generate C++ (exit ${code})\n${text}`);
+				console.error(`check-captures: ${name}: WASI compiler did not generate ${lang} (exit ${r.code})\n${r.text}`);
 			}
 			return;
 		}
+		const { code, text } = await run([command, '/project']);
 		// Native and WASI builds can use different terminal colour support.
 		if (code !== expected.exit || stripVTControlCharacters(text) !== stripVTControlCharacters(expected.output)) {
 			failed++;
@@ -85,7 +98,7 @@ for (const name of fs.readdirSync(SNIPPETS).sort()) {
 	if (capture.dazzle.command === 'dz check .') await verify(name, 'check', source, capture.dazzle);
 	if (capture.placements) {
 		await verify(name, 'placements', source, capture.placements);
-		await verify(name, 'cpp', source);
+		await verify(name, GENERATE, source);
 	}
 	if (capture.missingSend) {
 		const broken = source.replace(RECEIPT_SEND, '');
