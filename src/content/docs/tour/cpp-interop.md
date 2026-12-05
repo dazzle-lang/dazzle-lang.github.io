@@ -45,11 +45,11 @@ fn main() {
 
 ## What maps
 
-Functions, structs, unions, enums, array members and bit-fields, callbacks, `#define` constants, and types a header only declares (as opaque handles). A type is one type whichever header declares it, so a handle from one library passes to another that only names it.
+Functions, structs, unions, enums, array members and bit-fields, callbacks, `#define` constants, `const` and `constexpr` variables (each of the type it is declared with, `shapes::LIMIT` an `i32`), and types a header only declares (as opaque handles). A type is one type whichever header declares it, so a handle from one library passes to another that only names it.
 
 A variadic function of `printf`'s kind, such as `SDL_Log`, takes one text where its format was, and the call passes it after a `"%s"`, so a `%` in it is printed rather than read as a specifier: pass it `format!("{} fps", fps)`. Formatting stays on the Dazzle side, where `format!` checks it as it compiles.
 
-Not imported yet: other variadic functions, and function-like macros.
+Not imported yet: other variadic functions, function-like macros, and global variables, which `dz api` lists with the reason.
 
 ## Which calls are safe
 
