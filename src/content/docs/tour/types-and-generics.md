@@ -225,7 +225,7 @@ fn main() {
 
 ## Single inheritance, when you want a hierarchy
 
-`struct Panel : Widget` puts the base first in memory, so `&Panel` converts to `&Widget` for free. Dispatch is static unless you ask: `virtual fn` opts a method in and `override fn` replaces it, both checked in both directions. A by-value `Panel` where a `Widget` is wanted is an error, because it would slice off what `Panel` adds.
+`struct Panel : Widget` puts the base first in memory, so `&Panel` converts to `&Widget` for free. Dispatch is static unless you ask: `virtual fn` opts a method in and `override fn` replaces it, both checked in both directions. An override's `kills`, `sends` and `in` clauses may promise less than its base's, never more, since a call through a `&Widget` relies on the base's. A by-value `Panel` where a `Widget` is wanted is an error, because it would slice off what `Panel` adds.
 
 ```dz
 pub struct Widget {
