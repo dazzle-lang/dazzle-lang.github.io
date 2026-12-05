@@ -72,7 +72,7 @@ A `case` without a `break` runs on into the next one, so command 1 saves and the
 </BugCase>
 
 <BugCase name="switch" title="A missing case" cpp="Compiles" dazzle="Compile error" spec={{ label: 'Spec §10.3, switch', href: '/spec/10-statements-and-control-flow/#103-switch' }}>
-A `switch` on an enum that forgets a value compiles in C++, and that value runs none of the cases. A Dazzle `switch` on an enum or a union must cover every variant, and the error names the missing ones. A `default` arm says on purpose that the rest share one arm.
+A `switch` on an enum that forgets a value compiles in C++, and that value runs none of the cases. A Dazzle `switch` on an enum or a union must cover every variant, and the error names the missing ones. A `default` arm says on purpose that the rest share one arm. An enum from a C or C++ header can still hold a value its header names no variant for; reaching a `switch`, it panics there, naming the value and the enum, where C++ would run no case.
 </BugCase>
 
 <BugCase name="ignored" title="An error nobody looks at" cpp="Silently ignored" dazzle="Compile error" spec={{ label: 'Spec §9.7, consumption', href: '/spec/09-errors-and-absence/#97-consumption' }}>

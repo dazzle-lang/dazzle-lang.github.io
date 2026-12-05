@@ -47,6 +47,8 @@ fn main() {
 
 Functions, structs, unions, enums, array members and bit-fields, callbacks, `#define` constants, `const` and `constexpr` variables (each of the type it is declared with, `shapes::LIMIT` an `i32`), global variables (each a `static` of its type, `shapes::counter += 1`, so a function touching one is `#[main_thread]`), and types a header only declares (as opaque handles). A type is one type whichever header declares it, so a handle from one library passes to another that only names it.
 
+A member keeps what C and C++ say of it. A constant written to a bit-field must fit its width, as one written to an `i8` must. A `const` member is set by a literal and read-only after it. A member of a class packed to one byte has no address to take, as a bit-field has none, since it may sit at any address; it is read by value.
+
 A variadic function of `printf`'s kind, such as `SDL_Log`, takes one text where its format was, and the call passes it after a `"%s"`, so a `%` in it is printed rather than read as a specifier: pass it `format!("{} fps", fps)`. Formatting stays on the Dazzle side, where `format!` checks it as it compiles.
 
 Not imported yet: other variadic functions and function-like macros, which `dz api` lists with the reason.
@@ -119,8 +121,8 @@ Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern 
   }
   ```
 
-- **A C++ exception is a panic.** One that reaches Dazzle from a library ends the program as any bug does, naming the C++ function, what it threw and the Dazzle line that called it: ``panic: C++ exception from `thrower::Gauge::read`: over the limit``. It costs nothing where nothing throws.
-- **A C++ class with virtual functions or a constructor of its own is made by a constructor**, `imgui::ImVec2(16, 16)`, never a literal, which would leave out its vtable or skip what the constructor does. One with virtual functions and no constructor written has the default one C++ gives it, `shapes::Poly()`.
+- **A C++ exception is a panic.** One that reaches Dazzle from a library ends the program as any bug does, naming the C++ function, what it threw and the Dazzle line that called it: ``panic: C++ exception from `thrower::Gauge::read`: over the limit``. A destructor or a default constructor that throws is a panic too, naming it, with no line, since no call to it is written. It costs nothing where nothing throws.
+- **A C++ class with virtual functions or a constructor of its own is made by a constructor**, `imgui::ImVec2(16, 16)`, never a literal, which would leave out its vtable or skip what the constructor does. One with virtual functions and no constructor written has the default one C++ gives it, `shapes::Poly()`. A declaration with no value, `let p: shapes::Poly`, a struct field left to its default and the new elements of `List::resize` are made by the default constructor too, as `T()` makes them in C++; a class with none, an abstract one among them, has no default and must be given a value. A class with a reference member is made only by a constructor, and the member is not a field.
 - **A Dazzle struct does not inherit a C++ class.** A library that calls back through virtual functions, as Jolt's `ContactListener` does, is given a class written in a little C++ of your own that forwards each to a Dazzle function and the state you hand it. When a struct names a C++ class as its base, the error writes that class for you to start from, and the [Jolt example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/jolt) counts contacts this way.
 
 What crosses a wrapper is what crosses any C call, so the [rules for which calls are safe](#which-calls-are-safe) are the same, and `keeps` vouches for a C++ library as it does for a C one.
