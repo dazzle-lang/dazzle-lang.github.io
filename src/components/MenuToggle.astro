@@ -1,0 +1,78 @@
+---
+// Starlight's menu button, which opens the sidebar on a phone, made to work in browsers
+// without the popover API: Safari before 17 (every browser on an iPhone that has not had
+// iOS 17). Starlight opens its menu as a popover and styles the button by `:popover-open`;
+// there, the menu is drawn over the page from the start, the button cannot close it, and it
+// shows both of its icons. Browsers with popovers are left to Starlight.
+import Default from '@astrojs/starlight/components/MobileMenuToggle.astro';
+---
+
+<Default />
+
+<script>
+	// The button opens and closes the menu by an attribute the styles below read, where a
+	// popover would do it.
+	if (!('popover' in HTMLElement.prototype)) {
+		const button = document.querySelector<HTMLButtonElement>('.sl-menu-button');
+		const pane = document.getElementById('starlight__sidebar');
+		if (button && pane) {
+			const show = (open: boolean) => {
+				pane.toggleAttribute('data-open', open);
+				button.setAttribute('aria-expanded', String(open));
+				// As Starlight does for its popover: the page behind the open menu takes no focus.
+				for (const el of document.querySelectorAll('.main-frame, .sl-skip-link')) {
+					el.toggleAttribute('inert', open);
+				}
+			};
+			button.setAttribute('aria-controls', pane.id);
+			show(false);
+			button.addEventListener('click', () => show(!pane.hasAttribute('data-open')));
+			addEventListener('keydown', (event) => {
+				if (event.key === 'Escape' && pane.hasAttribute('data-open')) {
+					show(false);
+					button.focus();
+				}
+			});
+			// On a wide screen the sidebar is always shown, and the page must not stay inert.
+			matchMedia('(min-width: 50em)').addEventListener('change', (event) => {
+				if (event.matches) show(false);
+			});
+		}
+	}
+</script>
+
+<style is:global>
+	/* Only where popovers are missing. These are in CSS rather than set by the script so the
+	   menu is closed from the first paint, not drawn over the page until the script runs. */
+	@supports not selector(:popover-open) {
+		#starlight__sidebar:not([data-open]) {
+			display: none;
+		}
+		/* On a wide screen the sidebar is always shown. This is the one rule behind a width,
+		   and the build writes the width in a syntax Safari reads only from 16.4: an older one
+		   skips it and keeps the phone's layout, which is what Starlight's own styles do there,
+		   rather than lose the rules that close the menu. */
+		@media (min-width: 50rem) {
+			#starlight__sidebar:not([data-open]) {
+				display: block;
+			}
+		}
+		body:has(#starlight__sidebar[data-open]) {
+			overflow: hidden;
+		}
+		.sl-menu-button:not([aria-expanded='true']) .close-menu,
+		.sl-menu-button[aria-expanded='true'] .open-menu {
+			display: none;
+		}
+		.sl-menu-button[aria-expanded='true'] .close-menu {
+			display: inline;
+		}
+		.sl-menu-button[aria-expanded='true'] {
+			background-color: var(--sl-color-gray-2);
+			box-shadow: none;
+		}
+		[data-theme='light'] .sl-menu-button[aria-expanded='true'] {
+			background-color: var(--sl-color-gray-5);
+		}
+	}
+</style>
