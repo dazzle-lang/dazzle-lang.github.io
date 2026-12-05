@@ -105,6 +105,8 @@ export default defineConfig({
 				// the way from one version to the other in the header.
 				Banner: './src/components/VersionBanner.astro',
 				SocialIcons: './src/components/VersionLinks.astro',
+				// The phone's menu button, made to close in Safari before 17.
+				MobileMenuToggle: './src/components/MenuToggle.astro',
 			},
 			customCss: ['./src/styles/custom.css'],
 			expressiveCode: { shiki: { langs: [dazzle] } },
