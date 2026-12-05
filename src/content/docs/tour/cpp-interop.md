@@ -80,7 +80,7 @@ import  = ["SDL3/SDL.h"]
 
 ## C++ libraries
 
-A C++ header is imported as a C one is, and its classes, methods, constructors, overloads and default arguments are used as C++ writes them. A class's `static` functions and constants are named through it, as a Dazzle type's associated ones are, and so are the types it declares inside it: `Buffer::alive()`, `Buffer::MAX`, `Buffer::Mode::Write`. The [SDL3 example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3)'s Dear ImGui panel names ImGui's namespace in the manifest, `imgui = { cpp = "imgui", namespaces = ["ImGui"] }`, and then writes:
+A C++ header is imported as a C one is, and its classes, methods, constructors, overloads and default arguments are used as C++ writes them. A class's `static` functions and constants are named through it, as a Dazzle type's associated ones are, and so are the types it declares inside it: `Buffer::alive()`, `Buffer::MAX`, `Buffer::Mode::Write`. Its operators are Dazzle's operator traits ([§11.2](/spec/11-operators/#112-operator-overloading)), so `a + b`, `a == b` and `grid[i]` on C++ classes call `operator+`, `operator==` and `operator[]`. The [SDL3 example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3)'s Dear ImGui panel names ImGui's namespace in the manifest, `imgui = { cpp = "imgui", namespaces = ["ImGui"] }`, and then writes:
 
 ```dz
 ImGui::Begin("Scene")
