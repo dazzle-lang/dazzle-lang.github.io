@@ -59,6 +59,8 @@ Nothing here names an allocator. Every container learns from the compiler where 
 
 Each container's `kills` clauses say which calls may move its elements, so a reference into one is checked across every call ([Safety](/tour/safety/#ties-and-kills-clauses)).
 
+Any container a `for` loops over also has `indexed()`, `map(f)` and `filter(keep)`, which hand out its elements numbered, passed through `f`, or kept by `keep`. `f` and `keep` are usually closures: `for e in enemies.filter(fn(e) { return e.hp > floor }) { … }`. An iterator is adapted by handing it to `Indexed(it)`, `Map(it, f)` or `Filter(it, keep)`.
+
 ## Text
 
 - **`String`** owns UTF-8 text. It is 32 bytes, and keeps text of up to 15 bytes inside itself, allocating nothing, as `std::string` does.
