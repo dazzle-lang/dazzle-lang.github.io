@@ -13,6 +13,7 @@ Dazzle’s diagnostics point to the code, explain the rule, and can include the 
 - **It points at your code**, never at generated C.
 - **It nearly always ends with `help:`**, saying what to write instead and which section of the [specification](/spec/) explains why.
 - **One mistake, one error.** The parser suppresses cascades, so a typo does not produce four restatements of itself.
+- **It knows the habits of Rust and C++.** `Result<T, E>`, `Option<T>`, `x?`, `match`, `try`/`catch`, `use`, `#include`, `nullptr`, `auto`, `Foo::new()`, `p->x` and `^` for xor are each named, with the Dazzle spelling, and `dz fix` makes the ones that are only a respelling: `auto` to `let`, `?` to `or return`, `->` to `.`, `^` to `^^`.
 
 ```text
 error[DZ0510]: fallible call not consumed
@@ -106,7 +107,6 @@ The generated C carries `#line` directives back to your `.dz` files, so gdb, LLD
 
 Tracked in the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md):
 
-- diagnostics that recognise **habits from Rust and C++** (`Result<T, E>`, `x?`, `nullptr`, `p->x`, `Foo::new()`) and give the Dazzle spelling;
 - `dz run --frames N`, so a game can be checked without anyone watching its window;
 - code examples in documentation comments, compiled and run as tests.
 
