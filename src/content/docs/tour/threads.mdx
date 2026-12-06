@@ -46,7 +46,7 @@ fn main() {
 149.985 after 3 steps
 ```
 
-The head is a `for`'s, bindings and all: `&mut p`, `&p`, a copy, a tuple taken apart, or a pass count from `indexed()`, which counts the element's place in the whole loop. It loops over a range, an array, a slice or a `List`, and over any container whose iterator implements `std`'s `ParallelIterate`. The passes are split into one range per core, and the loop ends when every pass has, so what follows sees every pass's writes.
+The head is a `for`'s, bindings and all: `&mut p`, `&p`, a copy, a tuple taken apart, or a pass count from `indexed()`, which counts the element's place in the whole loop over a range, an array, a slice or a `List`; over an iterator that skips, such as a query, each pass's count is still its own, with gaps. It loops over a range, an array, a slice or a `List`, and over any container whose iterator implements `std`'s `ParallelIterate`. The passes are split into one range per core, and the loop ends when every pass has, so what follows sees every pass's writes.
 
 Since the passes run at once, the compiler holds the body to four rules:
 
@@ -124,7 +124,7 @@ fn main() {
 49.5 unit 99
 ```
 
-Each line is one call that returns nothing. Every argument is evaluated first, on the block's thread; then the first call runs there and the others on a pool of workers. **A place one call writes is touched by no other call.** Two calls may read the same place, and two fields of one value are apart, so `physics` and `label` above share `w` without conflict. A call that reads what another writes is refused, naming both:
+Each line is one call, or a `let` of one. Every argument is evaluated first, on the block's thread; then the first call runs there and the others on a pool of workers. **A place one call writes is touched by no other call.** Two calls may read the same place, and two fields of one value are apart, so `physics` and `label` above share `w` without conflict. A call that reads what another writes is refused, naming both:
 
 ```text
 error[DZ0424]: `physics` writes `w.positions`, which `report` reads at the same time
@@ -140,6 +140,63 @@ error[DZ0424]: `physics` writes `w.positions`, which `report` reads at the same 
 
 Two systems that need the same data run one after the other, or one reads last frame's copy.
 
+### Results
+
+A `let` line binds what its call returns, and the name is there after the block. No line can use another's result, since every call starts before any has finished. A fallible call's `let` takes its `or` as anywhere; the clauses run after every call has finished, on the block's thread, in the order written, so `or return` passes on the first line's failure, and what the other lines made is dropped:
+
+```dz
+fn total(xs: &List<f32>) -> f32 {
+    let mut sum: f32 = 0.0
+    for &x in xs {
+        sum += x
+    }
+    return sum
+}
+
+fn fastest(xs: &List<f32>) -> &f32 in xs {
+    let mut best: usize = 0
+    for i, &x in xs.indexed() {
+        if x > xs[best] {
+            best = i
+        }
+    }
+    return &xs[best]
+}
+
+fn load_count(text: &str) !-> i32 {
+    let n = text.parse_i64() or return error("not a number: {}", text)
+    return n as i32
+}
+
+fn frame(speeds: &List<f32>) !-> f32 {
+    parallel {
+        let sum = total(speeds)
+        let top = fastest(speeds)
+        let wave = load_count("12") or 1
+        let count = load_count("8") or return
+    }
+    return sum + top + (wave + count) as f32
+}
+
+fn main() {
+    let mut speeds = List<f32>()
+    for i in 0..100 {
+        speeds.push(i as f32)
+    }
+    let r = frame(&speeds) or { e ->
+        println!("{}", e.message)
+        -1.0
+    }
+    println!("{}", r)
+}
+```
+
+```text
+5069
+```
+
+A result is made on another thread and handed back, so its type is `Send`, and a view a call returns, `fastest`'s `&f32 in xs`, is tied to `speeds` as after any call. A call whose result no `let` binds must return nothing.
+
 ## What may cross: `Send` and `Share`
 
 Two traits say what may reach another thread. The compiler works both out from a type's fields, as it works out whether a type is plain data:
@@ -153,7 +210,7 @@ This is why the promise holds: `&T` is read-only all the way down, so nothing a 
 
 ## `Rc` in parallel code
 
-`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. Counts are atomic in a program that runs anything at the same time, and plain in any other. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
+`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. An `Rc<T>` counts with atomics only when parallel code may reach a `T`'s value, so a texture that never leaves the main thread counts plainly in a program whose physics runs on every core. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
 
 ## Statics and C: `#[main_thread]`
 

@@ -72,7 +72,7 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 ## Handles
 
 - **`Box<T>`** owns one value behind a pointer: for a recursive type, or a value whose type is a base and whose contents are a derived struct. Dropping it drops the whole value.
-- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Neither reaches parallel code yet: their counts are to become atomic in a program that runs anything at once ([Threads](/tour/threads/#what-is-not-built-yet)).
+- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Both cross into parallel code, and count with atomics only for a type that code reaches ([Threads](/tour/threads/#rc-in-parallel-code)).
 
 ## Threads
 
