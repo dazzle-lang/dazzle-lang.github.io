@@ -103,12 +103,6 @@ The generated C carries `#line` directives back to your `.dz` files, so gdb, LLD
 
 `--release` builds at `-O2` with link-time optimisation, so the C compiler inlines across modules where it judges a call worth it. `#[inline]` on a function makes its body visible to every module that calls it, and in an optimised build every call to it is inlined, as Rust's `#[inline(always)]` is; a function that can reach itself through `#[inline]` calls is left to the C compiler. The standard library marks its small, hot functions this way, and so should a library's iterator or accessor called in a tight loop: `ecs`'s queries, marked `#[inline]`, ran in 130 ms where they had taken 212 with clang ([§12.8](/spec/12-metaprogramming/#128-attributes)).
 
-## Planned
-
-Tracked in the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md):
-
-- code examples in documentation comments, compiled and run as tests.
-
 ## In the specification
 
 [§17 Compiler architecture and toolchain](/spec/17-compiler-architecture-and-toolchain/).
