@@ -46,7 +46,7 @@ fn main() {
 149.985 after 3 steps
 ```
 
-The head is a `for`'s, bindings and all: `&mut p`, `&p`, a copy, a tuple taken apart, or a pass count from `indexed()`, which counts the element's place in the whole loop over a range, an array, a slice or a `List`; over an iterator that skips, such as a query, each pass's count is still its own, with gaps. It loops over a range, an array, a slice or a `List`, and over any container whose iterator implements `std`'s `ParallelIterate`. The passes are split into one range per core, and the loop ends when every pass has, so what follows sees every pass's writes.
+The head is a `for`'s, bindings and all: `&mut p`, `&p`, a copy, the element itself out of an array the function owns, which each pass then owns and drops on its own thread, a tuple taken apart, or a pass count from `indexed()`, which counts the element's place in the whole loop over a range, an array, a slice or a `List`; over an iterator that skips, such as a query, each pass's count is still its own, with gaps. It loops over a range, an array, a slice or a `List`, and over any container whose iterator implements `std`'s `ParallelIterate`. The passes are split into one range per core, and the loop ends when every pass has, so what follows sees every pass's writes.
 
 Since the passes run at once, the compiler holds the body to four rules:
 
