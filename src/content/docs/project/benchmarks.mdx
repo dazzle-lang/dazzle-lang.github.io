@@ -81,33 +81,33 @@ The programs above are small, a single file each but for the battle's two module
 
 | 100 modules, debug | Dazzle, its TCC | Dazzle, clang | Rust, a crate per module | Rust, one crate |
 |---|---:|---:|---:|---:|
-| From clean | 3.2 s | 4.5 s | 5.0 s | 2.8 s |
+| From clean | 2.1 s | 3.3 s | 5.0 s | 2.8 s |
 | Nothing changed | 0.01 s | 0.01 s | 0.07 s | 0.01 s |
-| A module nothing depends on changed | 1.20 s | 1.27 s | 0.23 s | 0.60 s |
-| The module everything depends on changed | 1.20 s | 1.25 s | 2.95 s | 0.61 s |
-| Memory, from clean | 964 MiB | 1.9 GiB | 269 MiB | 683 MiB |
-| Memory, after a change | 381 MiB | 426–468 MiB | 254–259 MiB | 496–498 MiB |
+| A module nothing depends on changed | 0.84 s | 0.91 s | 0.23 s | 0.60 s |
+| The module everything depends on changed | 0.84 s | 0.90 s | 2.95 s | 0.61 s |
+| Memory, from clean | 826 MiB | 2.0 GiB | 269 MiB | 683 MiB |
+| Memory, after a change | 398 MiB | 443 MiB | 254–259 MiB | 496–498 MiB |
 
-The median of three builds of each. **With its TCC, Dazzle builds 100 modules from clean faster than Rust as a crate per module, and a little slower than Rust as one crate.** After a change it takes 1.2 s whichever module changed, where a crate per module takes 0.23 s for a leaf and 2.95 s when every crate depends on the one that changed, and one crate 0.6 s either way.
+The median of three builds of each, each timed with nothing else watching it, and its memory taken from one more. **With its TCC, Dazzle builds 100 modules from clean faster than Rust either way**: 2.1 s, against 2.8 s as one crate and 5.0 s as a crate per module. After a change it takes 0.84 s whichever module changed, where a crate per module takes 0.23 s for a leaf and 2.95 s when every crate depends on the one that changed, and one crate 0.6 s either way. Rust's builds are from the run before, which sampled each build's memory while timing it, and that slows a build, so its times may be a little high.
 
-Almost all of Dazzle's time is its own: 2.9 of the 3.2 s from clean, and 1.08 of the 1.20 s after a change, where the TCC compiles and links what changed in about 0.1 s. Emitting the C is the largest part, 1.56 s from clean and 0.46 s after a change, more than the C++ emitter it replaced took ([T-0403](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0403-emitting-c-third-100-module-debug.md)), and type checking and placement are redone for the whole program on every build, 0.4 s together. An edit inside a function body leaves the modules above it alone, so the time does not depend on which module changed.
+Almost all of Dazzle's time is its own: 1.7 of the 2.1 s from clean, and 0.72 of the 0.84 s after a change, where the TCC compiles and links what changed in about 0.1 s. Emitting the C is 0.59 s from clean and 0.17 s after a change, since an edit still puts every C file together again ([T-0424](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0424-edit-emit-c-still-remakes-every.md)), and type checking and placement are redone for the whole program on every build, 0.4 s together. An edit inside a function body leaves the modules above it alone, so the time does not depend on which module changed.
 
-Dazzle needs the most memory: about 350 MiB of it is `dz` itself, which holds the whole program's analysis, and the rest the compilers it runs at once, one per core, which with clang adds up to 1.9 GiB at the start of a build from clean.
+Dazzle needs the most memory: about 350 MiB of it is `dz` itself, which holds the whole program's analysis, and the rest the compilers it runs at once, one per core, which with clang adds up to 2.0 GiB at the start of a build from clean.
 
 </TabItem>
 <TabItem label="Release">
 
 | 100 modules, release | Dazzle | Rust, cargo's default | Rust, with LTO |
 |---|---:|---:|---:|
-| From clean | 9.7 s | 5.8 s | 43.1 s |
-| Nothing changed | 0.01 s | 0.06 s | 0.07 s |
-| A module nothing depends on changed | 1.84 s | 0.35 s | 38.4 s |
-| The module everything depends on changed | 1.84 s | 5.74 s | 42.9 s |
-| Memory, from clean | 1.5 GiB | 373 MiB | 1.1 GiB |
+| From clean | 8.3 s | 5.8 s | 43.3 s |
+| Nothing changed | 0.01 s | 0.07 s | 0.07 s |
+| A module nothing depends on changed | 1.41 s | 0.35 s | 38.6 s |
+| The module everything depends on changed | 1.43 s | 5.78 s | 43.0 s |
+| Memory, from clean | 1.5 GiB | 375 MiB | 1.1 GiB |
 
 One build of each, with clang; Rust as a crate per module. Dazzle is `dz build --release`: `-O2` and ThinLTO, which keeps what it optimised, so a link after an edit redoes only what the edit reaches. Rust is shown as cargo builds it unasked, `-O3` with no link-time optimisation, and optimised as Dazzle is and as the programs above are, with whole-program LTO. As one crate, Rust takes 4.0 s from clean and after any change with cargo's default, and 66 s with LTO.
 
-**Dazzle is between the two:** about 1.7 times cargo's default from clean, and 4.4 times faster than Rust with LTO, which optimises the whole program again after every change.
+**Dazzle is between the two:** about 1.4 times cargo's default from clean, and 5.2 times faster than Rust with LTO, which optimises the whole program again after every change.
 
 </TabItem>
 </Tabs>
