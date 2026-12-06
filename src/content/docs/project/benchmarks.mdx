@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Nine whole programs, each written in Dazzle, C++ and Rust, built with matching flags, checked to compute the same result, and timed end to end. One run for each version, so the numbers show how the compiler and the standard library improve.
+description: Nine whole programs, each written in Dazzle, C++ and Rust, built with matching flags, checked to compute the same result, and timed end to end, with how long each takes to build and how much memory the build needs, and a project of 100 modules against Rust. One run for each version, so the numbers show how the compiler and the standard library improve.
 ---
 
 import Benchmarks from '../../../components/Benchmarks.astro';
@@ -22,22 +22,97 @@ Every version prints a checksum over its whole result, and a run whose versions 
 
 ## The latest run
 
-The language as it is being built, compiled to C. How each version did is [below](#version-by-version).
+The language as it is being built, compiled to C: how fast each program runs, and how long it takes to build and how much memory the build needs, in debug, what someone working on a program waits for, and in release. How each version did is [below](#version-by-version).
+
+<Tabs syncKey="bench-view">
+<TabItem label="Run time">
 
 <Benchmarks view="latest" />
 
-In the latest run Dazzle's peak memory is under C++'s on every program, and under Rust's on every program but one, the parser.
+Dazzle's peak memory is under C++'s on every program, and under Rust's on every program but one, the parser.
 
 <Aside type="note" title="What is left">
-- **The parser's memory:** 87 MiB against Rust's 84.
-- **The battle:** 11% slower than the Rust version written as index loops with clang, and 3% faster with g++. What is left with clang is the bounds checks on the two values a query hands out for each entity, made before the system's own test skips half of them, where the Rust version indexes after it, and what Rust tells LLVM about its references that C cannot say.
-- **The ray tracer:** level with C++. With g++ it is 21% slower than Rust, as g++'s C++ half is too.
-- **A one-line change in release with g++** takes as long as a build from clean, since GCC's link-time optimisation compiles the whole program again at the link ([below](#build-time)). With clang it compiles only the edited module's own code and links with ThinLTO.
-- **Debug builds** take longer than Rust's after a change.
+- **The parser's memory:** 86 MiB against Rust's 84.
+- **The battle:** 12% slower than the Rust version written as index loops with clang, and 4% faster with g++. What is left with clang is the bounds checks on the two values a query hands out for each entity, made before the system's own test skips half of them, where the Rust version indexes after it, and what Rust tells LLVM about its references that C cannot say.
+- **The ray tracer:** level with C++. With g++ it is 24% slower than Rust, as g++'s C++ half is too.
 
 Apart from the battle's, the language's safety does not explain the gaps to C++. With every bounds check and panic compiled out of the generated C++, and the flags that define integer overflow, aliasing and endless loops turned off, neither the JSON reader and writer nor the ray tracer ran faster with either compiler ([T-0234](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0234-what-kept-json-raytrace-behind-c.md)). Those costs stay by design all the same: indexing is bounds-checked in every build, integer arithmetic wraps, and division checks its divisor.
 </Aside>
 
+</TabItem>
+<TabItem label="Debug build">
+
+A debug build is `dz build`'s default, and what someone working on a program waits for all day. With no compiler named, `dz build` compiles its C with the TCC that ships with Dazzle, which compiles C many times faster than clang or GCC and does not optimise; that is the **TCC** row. Dazzle is also built with clang and with gcc, beside the C++ half built by the same family. Each build is measured **from clean**, with nothing built before, and after a **one-line change**, three times each, and the median is shown, with the most **memory** a build from clean held at once. For Dazzle, `dz build --timings` says where the time went: Dazzle's own phases, from reading the manifests to emitting the C, and the C compiler and the link. The C++ half is one compiler invocation on one file, so a change compiles all of it again. Rust is built by `cargo build`.
+
+<Benchmarks view="build" mode="debug" />
+
+<Aside type="note" title="Where the time goes">
+**With its TCC, Dazzle builds every program in 0.11–0.17 s from clean**, against Rust's 0.13–0.25 s, using 68–87 MiB, a third of Rust's 189–211 MiB. Most of the time is Dazzle's own work, 75–145 ms, from parsing to emitting the C; the TCC compiles and links in 10–15 ms.
+
+**After a one-line change, Rust is faster:** 0.08–0.09 s, against Dazzle's 0.09–0.17 s with its TCC, since `rustc` compiles only what changed in a file, where Dazzle reads and checks the whole program again before it compiles the C the change reaches.
+
+**With clang or gcc,** a debug build takes 0.16–0.36 s from clean and 0.14–0.25 s after a change: faster than the C++ half for every program, which compiles its whole file, `std` headers included, each time, but slower than with the TCC. They are for a debugger that wants their debug information, or for checking a build with the compiler a release will use.
+</Aside>
+
+</TabItem>
+<TabItem label="Release build">
+
+A release build is `dz build --release`: `-O2` and link-time optimisation, the build whose programs the run times measure. Dazzle and C++ are built by clang and by GCC; Rust by `cargo build --release` optimised the same way, `opt-level = 2` with whole-program LTO, which is not cargo's default ([at scale](#at-scale), both are measured). There is no TCC row: the TCC does not optimise. Each build is measured as in debug, three times each.
+
+<Benchmarks view="build" mode="release" />
+
+<Aside type="note" title="Where the time goes">
+**Against Rust optimised the same way**, Dazzle builds every program faster: 0.31–0.93 s from clean with clang against 1.40–1.72 s, and 0.24–0.75 s after a one-line change against 1.37–1.69 s.
+
+**Against C++:** from clean with clang, Dazzle takes 0.65–1.03 times the C++ half; after a one-line change, 0.62–1.01 times, since a module's generic instances are compiled once, in a file of their own, and an edit compiles only the module's own code again before ThinLTO links. GCC's link-time optimisation compiles the whole program again at the link, so with g++ a one-line change takes as long as a build from clean, 0.46–0.89 s, and 0.9–1.7 times the C++ half.
+
+**Memory:** 186–243 MiB with clang, from clean, against the C++ half's 125–140 MiB and Rust's 220–233 MiB. Dazzle runs a compiler for each of the program's C files, as many at once as there are cores, and the memory is all of them together.
+</Aside>
+
+</TabItem>
+</Tabs>
+
+## At scale
+
+The programs above are small, a single file each but for the battle's two modules. To see how a build grows, [`tools/bench_scale.py`](https://github.com/dazzle-lang/Dazzle/blob/master/tools/bench_scale.py) generates a project of 100 modules, about 510 lines of Dazzle each, 51,000 in all, with structs, methods, generic containers, enums and calls between modules, and the same program in Rust, written twice: **a crate per module**, as Dazzle's modules are each their own, and **one crate** with a `mod` for each. Each project is built from clean, again with nothing changed, after a change to a function's body in a module nothing depends on, and after the same change in the module every other depends on. Each cell is the time, and the memory row the most the build held at once, every process it ran summed. Linux, clang 19, Rust 1.99.
+
+<Tabs syncKey="scale-mode">
+<TabItem label="Debug">
+
+| 100 modules, debug | Dazzle, its TCC | Dazzle, clang | Rust, a crate per module | Rust, one crate |
+|---|---:|---:|---:|---:|
+| From clean | 3.2 s | 4.5 s | 5.0 s | 2.8 s |
+| Nothing changed | 0.01 s | 0.01 s | 0.07 s | 0.01 s |
+| A module nothing depends on changed | 1.20 s | 1.27 s | 0.23 s | 0.60 s |
+| The module everything depends on changed | 1.20 s | 1.25 s | 2.95 s | 0.61 s |
+| Memory, from clean | 964 MiB | 1.9 GiB | 269 MiB | 683 MiB |
+| Memory, after a change | 381 MiB | 426–468 MiB | 254–259 MiB | 496–498 MiB |
+
+The median of three builds of each. **With its TCC, Dazzle builds 100 modules from clean faster than Rust as a crate per module, and a little slower than Rust as one crate.** After a change it takes 1.2 s whichever module changed, where a crate per module takes 0.23 s for a leaf and 2.95 s when every crate depends on the one that changed, and one crate 0.6 s either way.
+
+Almost all of Dazzle's time is its own: 2.9 of the 3.2 s from clean, and 1.08 of the 1.20 s after a change, where the TCC compiles and links what changed in about 0.1 s. Emitting the C is the largest part, 1.56 s from clean and 0.46 s after a change, more than the C++ emitter it replaced took ([T-0403](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0403-emitting-c-third-100-module-debug.md)), and type checking and placement are redone for the whole program on every build, 0.4 s together. An edit inside a function body leaves the modules above it alone, so the time does not depend on which module changed.
+
+Dazzle needs the most memory: about 350 MiB of it is `dz` itself, which holds the whole program's analysis, and the rest the compilers it runs at once, one per core, which with clang adds up to 1.9 GiB at the start of a build from clean.
+
+</TabItem>
+<TabItem label="Release">
+
+| 100 modules, release | Dazzle | Rust, cargo's default | Rust, with LTO |
+|---|---:|---:|---:|
+| From clean | 9.7 s | 5.8 s | 43.1 s |
+| Nothing changed | 0.01 s | 0.06 s | 0.07 s |
+| A module nothing depends on changed | 1.84 s | 0.35 s | 38.4 s |
+| The module everything depends on changed | 1.84 s | 5.74 s | 42.9 s |
+| Memory, from clean | 1.5 GiB | 373 MiB | 1.1 GiB |
+
+One build of each, with clang; Rust as a crate per module. Dazzle is `dz build --release`: `-O2` and ThinLTO, which keeps what it optimised, so a link after an edit redoes only what the edit reaches. Rust is shown as cargo builds it unasked, `-O3` with no link-time optimisation, and optimised as Dazzle is and as the programs above are, with whole-program LTO. As one crate, Rust takes 4.0 s from clean and after any change with cargo's default, and 66 s with LTO.
+
+**Dazzle is between the two:** about 1.7 times cargo's default from clean, and 4.4 times faster than Rust with LTO, which optimises the whole program again after every change.
+
+</TabItem>
+</Tabs>
+
+The same project in C++, one header and one source per module built as `make -j` builds it, and the runs before these, are in [`SCALE.md`](https://github.com/dazzle-lang/Dazzle/blob/master/tests/bench_programs/SCALE.md).
 
 ## Three languages
 
@@ -51,64 +126,7 @@ Two of the game's systems are why it exists. One nests a query inside a query ov
 | `disjoint` | the storages a system needs are taken at once, and the loops walk rows by index, taking two velocities at once with `get_disjoint_mut` where one unit writes another's |
 | `cell` | velocity and health are stored as `Cell`s, so every query borrows the world shared and nests as in Dazzle; a write is a `get` and a `set` |
 
-In the latest run Dazzle takes 0.45–0.52× the time of the two versions that keep the nested queries' shape. Against the one written as index loops, which gives that shape up, it takes 1.11× with clang and 0.97× with g++.
-
-## Build time
-
-Each half is built two ways, three times each, and the median is shown: **from clean**, with nothing built before, and after a **one-line change** to the program, as someone working on it waits for. Both are measured in release, the build whose program the timings above ran, and in debug, `dz build`'s default. For Dazzle, `dz build --timings` says where the time went, phase by phase: Dazzle's own phases, from reading the manifests to emitting the C; importing C and C++ headers with libclang; and the C compiler and the link, on the generated code. The C++ half is a single compiler invocation on one file, so a one-line change compiles all of it again. Rust is built by `cargo build`, in its dev and release profiles, one program at a time.
-
-<Tabs syncKey="build-mode">
-<TabItem label="Release">
-<Benchmarks view="build" mode="release" />
-</TabItem>
-<TabItem label="Debug">
-<Benchmarks view="build" mode="debug" />
-</TabItem>
-</Tabs>
-
-<Aside type="note" title="Where the build time goes">
-**In release, against Rust optimised the same way** (whole-program LTO), Dazzle builds every program here faster: 0.38–0.91 s from clean against 1.37–1.68 s, and 0.21–0.83 s after a one-line change against 1.34–1.66 s. That is not cargo's default release profile, which has no LTO and builds much faster. It was not measured for these programs; [at 100 modules](#at-scale) it builds several times faster than Dazzle.
-
-**In debug, Rust builds faster than Dazzle on most programs.** From clean, Dazzle takes 0.18–0.28 s and Rust 0.13–0.24 s. After a one-line change, Dazzle takes 0.12–0.21 s and Rust 0.07–0.08 s, since `rustc` compiles only what changed in a file, where Dazzle compiles the C files the change reaches again and links.
-
-**Against C++:** a release build from clean is 0.75–1.15 times the C++ half with clang and 1.00–1.66 times with g++. After a one-line change in release, with clang, it is 0.57–0.92 times the C++ half for every program: a module's generic instances are compiled once, in a file of their own, so an edit compiles only the module's own code again. In debug, Dazzle builds faster than the C++ half for every program, from clean and after a one-line change, since the C++ half compiles its whole file, `std` headers included, each time.
-
-Of a debug build from clean, Dazzle's own work, from parsing to emitting the C, is 56 to 104 ms, the most for the battle. The rest is the C compiler and the link. The runtime and the standard library are C files of the program's own, compiled with it and kept between builds.
-</Aside>
-
-### At scale
-
-These programs are small, a single file each but for the battle's two modules, which is C++'s best case: one compiler invocation and no build system. To see how a build grows, [`tools/bench_scale.py`](https://github.com/dazzle-lang/Dazzle/blob/master/tools/bench_scale.py) generates a project of up to 100 modules, about 510 lines of Dazzle each, with structs, methods, generic containers, enums and calls between modules, and the same program in C++ and Rust. C++ is one header and one source per module, built as `make -j` builds a plain project: each file on its own, all at once, with no precompiled headers. Rust is written twice: a crate for each module, as Dazzle's modules are each their own, and one crate with a `mod` for each. All print the same checksum. Debug builds, clang, Linux:
-
-| 100 modules, about 50,000 lines | Dazzle | C++ | Rust, a crate per module | Rust, one crate |
-|---|---:|---:|---:|---:|
-| From clean | 7.8 s | 5.2 s | 4.9 s | 2.8 s |
-| Nothing changed | 0.01 s | 0.05 s | 0.07 s | 0.01 s |
-| A module nothing depends on changed | 0.81 s | 1.10 s | 0.23 s | 0.59 s |
-| The module everything depends on changed | 0.80 s | 1.00 s | 2.90 s | 0.60 s |
-
-| 50 modules, about 25,000 lines | Dazzle | C++ | Rust, a crate per module | Rust, one crate |
-|---|---:|---:|---:|---:|
-| From clean | 3.3 s | 2.6 s | 2.4 s | 1.5 s |
-| Nothing changed | 0.01 s | 0.01 s | 0.03 s | 0.01 s |
-| A module nothing depends on changed | 0.49 s | 0.69 s | 0.16 s | 0.33 s |
-| The module everything depends on changed | 0.49 s | 0.64 s | 1.37 s | 0.33 s |
-
-**In debug, Dazzle is the slowest of the four from clean**: most of its 7.8 s at 100 modules is the C++ compiler. After an edit it is ahead of C++ at every size, and its cost does not depend on which module changed: an edit inside a function body leaves the modules above it alone ([T-0197](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0197-edit-re-runs-ownership-instantiation-emission.md), [T-0198](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0198-body-only-edit-module-others-depend.md)), where a Rust project of many crates compiles every dependent again. Of the 0.81 s after an edit, about 0.56 s is Dazzle's front end, which still reads the whole program on every build.
-
-**In release, Dazzle is still well behind Rust's default profile from clean.** One build of each, with clang:
-
-| 100 modules, release | From clean | One module changed |
-|---|---:|---:|
-| Dazzle | 18.0 s | 1.4 s |
-| Rust, one crate, cargo's default | 3.9 s | 3.9 s |
-| Rust, a crate per module, cargo's default | 5.6 s | 0.3 s |
-| Rust, one crate, with LTO | 64.6 s | 64.6 s |
-| Rust, a crate per module, with LTO | 41.8 s | 36.9 s |
-
-With clang, `dz build --release` links with ThinLTO, which keeps what it optimised, so a link after an edit redoes only what the edit reaches: 6.1 s when the module everything imports changed, and 3.2 s for the first edit after a clean build. It was full LTO until 2026-11-29, 37.8 and 27.2 s, and `--shipping` still is.
-
-Every size, with g++ too, is in [`SCALE.md`](https://github.com/dazzle-lang/Dazzle/blob/master/tests/bench_programs/SCALE.md), which also says what changed between runs.
+In the latest run Dazzle takes 0.45–0.52× the time of the two versions that keep the nested queries' shape. Against the one written as index loops, which gives that shape up, it takes 1.12× with clang and 0.96× with g++.
 
 ## Version by version
 
@@ -129,7 +147,7 @@ Every gap the first runs showed had a known cause in the standard library or the
 
 ### 0.2
 
-- **Builds:** every project shares one compiled standard library, and each generated C++ file is compiled to its own cached object ([below](#build-time)).
+- **Builds:** every project shares one compiled standard library, and each generated C++ file is compiled to its own cached object ([above](#the-latest-run)).
 - **With g++**, every program got faster: g++ now inlines Dazzle's functions as readily as ones declared `inline` ([T-0190](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0190-each-module-defines-instance-methods-it.md)).
 - **The parser and evaluator:** `Formatter` appends each piece in place, where it called a function for each, and writes a number's digits without a hardware division per digit, which took the text's generation from 41 ms to 33 ([T-0217](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0217-formatter-writes-each-piece-through-out.md)). And each statement's tree, already in the region of its pass of the loop, is no longer dropped node by node before the region frees it whole ([T-0218](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0218-skip-drop-tree-box-es-in.md)). From 1.17× C++ to 1.05× with clang, and from 1.08× to 0.92× with g++. Then a `Box` became one word, where it was three, which took it to 0.87× with g++ ([T-0229](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0229-box-in-one-word-its-allocator.md)).
 - **The word count's peak memory**, 38 MiB against C++'s 32, went to 34 MiB: a `String` or a `List` holds its allocator in one word, where it took two, so each is 32 bytes, as `std::string` is ([T-0228](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0228-one-word-allocator-handle-in-string.md)).
@@ -152,7 +170,7 @@ Every gap the first runs showed had a known cause in the standard library or the
 - **The battle with clang** went from 0.71× to 0.77× C++. It executes the same instructions as before, so the difference is where the code and data land, not more work.
 - **No program loads libstdc++.** The battle took it for `operator delete`, which a virtual destructor names, and the frame loop with clang for a guard around a `const` array of strings, built when the program started. The battle's peak memory: 3.6 MiB to 1.5. The frame loop's with clang: 4.5 MiB to 2.7. The battle also runs faster, 0.71× C++ with clang and 1.06× with g++, from 0.77× and 1.13×.
 - **Rust's build times** are measured, in the same four ways as the other two.
-- **Release with clang links with ThinLTO**, which rebuilds a large project far faster after an edit ([below](#at-scale)); `--shipping` keeps full LTO. The hash map, heap and formatter methods it left as calls are now `#[inline]`, which took `astar` and the frame loop past where full LTO had them.
+- **Release with clang links with ThinLTO**, which rebuilds a large project far faster after an edit ([above](#at-scale)); `--shipping` keeps full LTO. The hash map, heap and formatter methods it left as calls are now `#[inline]`, which took `astar` and the frame loop past where full LTO had them.
 - **Entities compare in one step:** an `==` that checks every field of a struct of one integer type is one comparison of its bytes. The battle with g++ went from 132 ms to 107.
 - **The parser's token is a tagged union** in all three languages: its peak memory 109 MiB to 86.
 - **A memory safety bug fixed:** an optional of a type that owns memory was treated as plain data. No benchmark had one.
@@ -164,8 +182,8 @@ Every gap the first runs showed had a known cause in the standard library or the
 - **The battle and the JSON reader and writer caught up** after they first built at 1.23× C++ with g++ for the battle and 1.05× and 1.12× for the JSON reader and writer. An `==` over every field of a small struct is one 64-bit comparison, which g++ reads in one load, and a short decimal is printed and parsed by exact arithmetic, without the general algorithm's big integers. The battle's library tests which storage a query walks once for each entity it hands out, not at every row it looks at, which took 7% off its time with clang.
 - **N-body gravity** takes 0.96× C++'s time with both compilers, from 1.06× and 1.11×, and 0.84× and 0.98× Rust's. It runs as many instructions as the C++ half; what it lost was the pool. glibc's `memset` and `memcpy` leave AVX-512's upper registers in use on a machine that has them, and on the AMD processor these runs are made on, a core whose registers are left in use ran slower, both of its hardware threads with it. The pool's main thread never sleeps, so its core stayed that way. Each job on the pool now starts with those registers zeroed.
 - **Every half is built aligned:** each function and loop starts on a 64-byte boundary, in all three languages. Between two runs, the battle with clang had gone from 1.07× to 1.16× the Rust version written as index loops, though its two hot loops were the same bytes in both; where they landed decided it. Aligned, it is 1.11×, and no other ratio moved by more than 0.02. The runs of 0.1 to 0.3 were built without it.
-- **Debug builds are faster:** 0.18–0.28 s from clean, from 0.21–0.76 s, since a C compiler has no templates and no `std` headers to read.
-- **A one-line change in release with clang** takes 0.21–0.66 s, as 0.3's C++ output took 0.22–0.58 s. A module's generic instances are compiled once, in a file of their own, and each file declares only the functions it names, so an edit compiles only the edited module's own code again. With g++ it takes 0.43–0.83 s, about as long as from clean, since GCC's link-time optimisation compiles the whole program at the link.
+- **Debug builds are faster:** 0.16–0.36 s from clean with clang or gcc, from 0.21–0.76 s, since a C compiler has no templates and no `std` headers to read. With no compiler named, `dz build` compiles its C with the TCC that ships with Dazzle (T-0347): 0.11–0.17 s from clean, using 68–87 MiB, where Rust takes 0.13–0.25 s and 189–211 MiB.
+- **A one-line change in release with clang** takes 0.24–0.75 s, as 0.3's C++ output took 0.22–0.58 s. A module's generic instances are compiled once, in a file of their own, and each file declares only the functions it names, so an edit compiles only the edited module's own code again. With g++ it takes 0.46–0.89 s, about as long as from clean, since GCC's link-time optimisation compiles the whole program at the link.
 
 </details>
 
@@ -178,4 +196,4 @@ cargo build --release -p dz
 python tools/bench_programs.py --json ../dazzle-lang.github.io/src/data/benchmarks/2026-12-02-abc1234.json
 ```
 
-The Dazzle half is built through C, with the C compiler of each C++ compiler's family (clang for clang++, gcc for g++); 0.1 to 0.3 built it through C++. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. Then add `version`, `date`, `time`, `commit` and a one-line `summary` at the top of the file, and delete the run it replaces. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.
+The Dazzle half is built through C, with the C compiler of each C++ compiler's family (clang for clang++, gcc for g++); 0.1 to 0.3 built it through C++. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. The debug build with Dazzle's own TCC is measured when a TCC is beside `dz`, as a release lays it out: `python tools/release.py tcc --target <target> --out build/tcc` builds one, and its `lib/tcc/` goes in `target/release/lib/`. Every build's memory is measured on Linux. Then add `version`, `date`, `time`, `commit` and a one-line `summary` at the top of the file, and delete the run it replaces. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.
