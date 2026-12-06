@@ -111,6 +111,7 @@ error[DZ0401]: `a` was moved and cannot be used again
 ## References, pointers and handles
 
 - `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field, so no struct carries a lifetime parameter. A container given references, `List<&str>` for the words split from a line, is a view itself and lives where they do.
+- A closure is a view too. `units.sort_by(fn(a, b) { return a.at.distance(target) < b.at.distance(target) })` captures `target` by reference, `&` because the body only reads it (a body that writes a name captures it `&mut`), and copies nothing. Its type is `view fn(&Unit, &Unit) -> bool`, so it is passed down and called, never kept in an ordinary field nor returned past what it captured, and it may not kill what it captured: a closure pushing onto a list it captured is an error.
 - `^T` and `^mut T` are C pointers. Reading or writing through one happens inside `unsafe`, so every unchecked access is marked.
 - `own ^mut T` is a pointer this struct frees.
 - The standard library has `Rc`, `Weak` and `Box` for everything in between.
