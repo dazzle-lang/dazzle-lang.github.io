@@ -106,7 +106,7 @@ error[DZ0401]: `a` was moved and cannot be used again
 
 **Only what a function owns is moved out of.** A move resets its source, so reading a `String` by value out of a reference, `n.name` for an `n: &Named`, is an error, whose fix writes `.clone()`. Behind a `&mut`, `take(&mut n.name)` moves it out and leaves the field at its defaults, and `replace(&mut n.name, other)` puts `other` in its place, as Rust's `mem::take` and `mem::replace` do. An element read from a list, `let x = xs[i]`, is a copy where it is plain data, as over an array; `&xs[i]` refers to it.
 
-**Every value is initialised.** `let level: Level` is an empty level, never garbage memory, and `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
+**Every value is initialised.** `let enemies: List<i32>` is an empty list, never garbage memory: a value declared without one is built by its type's constructor that takes no arguments, as `List<i32>()` would be, and placed where that call would be; a field left without `= …` is built the same way, and a type with no constructors from its fields' defaults. A type whose constructors all take arguments, as `Level`'s does, must be given a value. `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
 
 ## References, pointers and handles
 

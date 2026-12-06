@@ -76,7 +76,8 @@ for (const name of fs.readdirSync(SNIPPETS).sort()) {
 	} else {
 		const built = run(DZ, ['build', '--release', '.'], { cwd: work, env });
 		if (built.code !== 0) throw new Error(`${name}: dz build failed\n${built.stderr}`);
-		const exe = path.join(work, 'build/bin', SNIPPET_MODULE_NAME(name) + (process.platform === 'win32' ? '.exe' : ''));
+		// The C backend (0.4) builds into `build/c/`; the C++ one built into `build/`.
+		const exe = path.join(work, 'build/c/bin', SNIPPET_MODULE_NAME(name) + (process.platform === 'win32' ? '.exe' : ''));
 		const ran = run(exe, [], { cwd: work });
 		dazzle = { command: 'dz run --release .', exit: ran.code, output: ran.stdout + ran.stderr };
 	}
