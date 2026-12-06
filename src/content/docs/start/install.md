@@ -63,7 +63,7 @@ cd Dazzle
 cargo build --release
 ```
 
-The C libraries the examples build from source (raylib, SDL3, RGFW, sokol, stb, miniaudio, Box2D and Dear ImGui) are not in the repository: each example's `dazzle.toml` names its library's git repository, and `dz` fetches it on the first build, at the commit the example's `dazzle.lock` pins.
+The C libraries the examples build from source (raylib, SDL3, RGFW, sokol, stb, miniaudio, Box2D and Dear ImGui) are not in the repository: each example's `dazzle.toml` names its library's git repository, and `dz` fetches it on the first build, at the commit the example's `dazzle.lock` pins. `dz fetch` does that and builds the libraries, and nothing else, so the slow part of a first build can be done ahead of it: SDL3's CMake build takes minutes.
 
 The compiler is then `target/release/dz` (`dz.exe` on Windows). Put it on your `PATH`. `dz` finds libclang beside its own executable, in a `lib/` folder next to it, through the `LIBCLANG_PATH` environment variable, or in an installed LLVM.
 

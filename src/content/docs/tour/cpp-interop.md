@@ -69,7 +69,7 @@ The repository's examples use larger libraries the same way, each built before t
 
 - [**raylib**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib): the recipe names its source folder, its `.c` files, its defines and the system libraries it links on each platform.
 - **A single-header library**, such as stb, RGFW or sokol, needs only `header = "RGFW.h"`: `dz` writes the one translation unit that compiles its implementation.
-- [**SDL3**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3) has a CMake build of its own, so its recipe names that instead. `dz` configures, builds and installs it as a static library with the program's own compilers, and rebuilds it only when something under it changes:
+- [**SDL3**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3) has a CMake build of its own, so its recipe names that instead. `dz` configures, builds and installs it as a static library with the program's own compilers, and rebuilds it only when something under it changes. A first build of SDL takes minutes; `dz fetch` builds every library a project uses, and nothing else, so that can be done ahead of the first `dz check` or `dz run`:
 
 ```toml
 [cpp.libs.sdl3]
