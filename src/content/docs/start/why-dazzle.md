@@ -32,7 +32,7 @@ So Dazzle has two backends:
 - **C.** Its output builds with any C compiler: clang, GCC, MSVC or TCC. A fast compiler such as TCC makes development builds; an optimising one makes release builds, on any platform that has a C compiler, consoles and microcontrollers included.
 - **Cranelift**, planned. It generates code inside `dz` itself, with no C written and no C compiler started, for faster builds and debug builds that run faster than unoptimised C. It can also compile straight into memory, a **JIT**, so a game can have a module rebuilt and swapped in while it keeps running: hot reload.
 
-Both start from the same lowered form of the program, so neither changes what it means. Debuggers and profilers map the generated code back to the `.dz` source, and library recipes build a library from its sources or its own CMake project. The C backend is being finished on `master`; until it builds every program, `dz` still writes C++17. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning and numbers. [C and C++ interop](/tour/cpp-interop/)
+Both start from the same lowered form of the program, so neither changes what it means. Debuggers and profilers map the generated code back to the `.dz` source, and library recipes build a library from its sources or its own CMake project. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning and numbers. [C and C++ interop](/tour/cpp-interop/)
 
 ## Safe, without refusing aliasing
 
