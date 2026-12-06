@@ -1,6 +1,6 @@
 ---
 title: Threads
-description: How Dazzle runs code at the same time without data races. A parallel for loop on every core, a parallel block for systems side by side, Send and Share, #[main_thread], atomics, a mutex and threads of their own, checked at compile time.
+description: How Dazzle runs code at the same time without data races. A parallel for loop on every core, a parallel block for systems side by side, Send and Share, #[main_thread], atomics, a mutex, Once, channels and threads of their own, checked at compile time.
 ---
 
 {/* The rows of docs/roadmap.md's Threads part still open, written by scripts/sync.mjs. */}
@@ -186,7 +186,7 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
    = help: the passes run on several threads at once, so none may touch a plain static or call C that needs the main thread; do it before or after the loop (spec §22.3, §22.5)
 ```
 
-The attribute is checked against the body both ways, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic or a `Mutex`), and nor does one that is `#[thread_local]`.
+The attribute is checked against the body both ways, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic, a `Mutex` or a `Once`), and nor does one that is `#[thread_local]`.
 
 ## Threads of their own, atomics and a mutex
 
@@ -225,6 +225,53 @@ fn main() {
 - **`Atomic<T>`** has `load`, `store`, `swap`, `compare_exchange`, and `add` and `sub` for integers. Every operation is sequentially consistent.
 - **`Mutex<T>`**: `get()` and `get_mut()` on the guard are tied to it, so a reference into the value cannot outlive the lock. There is no poisoned state, since a panic on any thread ends the program, and a mutex is not reentrant.
 - **A `Thread` dropped without `join()` detaches**: the thread runs on, and ends with the program.
+
+## A value built once, and channels
+
+A **`Once<T>`** is a value built the first time any thread asks for it, by the function it was made with, and read by every thread after without a lock. A static may start as one:
+
+```dz
+static SQUARES: Once<List<i32>> = Once<List<i32>>(squares)
+
+fn squares() -> List<i32> {
+    let mut xs = List<i32>()
+    for i in 0..10 {
+        xs.push(i * i)
+    }
+    return xs
+}
+```
+
+`SQUARES.get()[3]` builds the list on its first call, on whichever thread makes it, and other threads that ask meanwhile wait for it.
+
+A **channel** carries values from any number of threads to one. `channel<T>()` gives a `Sender<T>`, cloned for each thread that sends, and a `Receiver<T>`, whose `recv()` waits for the next value and gives `none` once every sender is gone:
+
+```dz
+fn produce(out: Sender<i32>, from: i32) {
+    for i in from..from + 3 {
+        out.send(i)
+    }
+}
+
+fn main() {
+    let (tx, rx) = channel<i32>()
+    let mut worker = spawn(produce, tx.clone(), 10)
+    produce(tx, 0)
+    let mut total = 0
+    loop {
+        let n = rx.recv() or break
+        total += n
+    }
+    worker.join()
+    println!("{}", total)
+}
+```
+
+```text
+36
+```
+
+`send` never waits, and gives `false` once the receiver is gone; `try_recv()` gives `none` when nothing is there yet, without waiting. A spawned thread can borrow nothing, so a channel, a `Mutex` or an atomic is how it hands back what it made.
 
 ## Where memory goes
 

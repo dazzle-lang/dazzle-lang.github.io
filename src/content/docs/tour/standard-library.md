@@ -79,6 +79,8 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 - **`spawn(entry, args…)`** runs a function on a new thread with any number of arguments moved to it, and returns a **`Thread`**, whose `join()` waits for it.
 - **`Atomic<T>`**, for a `bool` or an integer: `load`, `store`, `swap`, `compare_exchange`, `add` and `sub`, sequentially consistent.
 - **`Mutex<T>`**: `lock()` returns a `MutexGuard<T>` that unlocks when it is dropped, and whose `get()` and `get_mut()` cannot outlive it.
+- **`Once<T>`**, built from a `fn() -> T` the first time `get()` is called on any thread, and read without a lock after; a static may start as one.
+- **`channel<T>()`**: a `Sender<T>`, cloned for each thread that sends, and a `Receiver<T>`, whose `recv()` waits and gives `none` once every sender is gone. Unbounded, so `send` never waits.
 - **`Send`** and **`Share`**, worked out from a type's fields, say what may reach another thread. **`ParallelIterate`** is what a container's iterator implements for `parallel for` to split it. The [Threads](/tour/threads/) tour has the language side: `parallel for` and `parallel { … }`.
 
 ## Math
