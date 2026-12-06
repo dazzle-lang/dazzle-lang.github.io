@@ -33,7 +33,7 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 
 `dz` writes C and compiles it with a C compiler ([why C](/start/why-dazzle/#why-compile-to-c)). On Linux and Windows a release carries one, TCC, which `dz` uses for a debug build when no compiler is named. An optimised build (`--release`, `--shipping`) wants an optimising compiler, and on macOS every build needs one of your own:
 
-- **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`.
+- **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`. Even the TCC a release carries needs the C library's development files, its headers and what a program is linked with: `sudo apt install libc6-dev`, `sudo dnf install glibc-devel` or `sudo pacman -S glibc`. Without them, `dz` says which to install.
 - **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.
 - **Windows:** LLVM's clang, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for the C library; or Visual Studio's `cl.exe`, which `--cc cl` uses from a regular shell.
 
