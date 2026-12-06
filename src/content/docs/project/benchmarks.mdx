@@ -83,16 +83,16 @@ The programs above are small, a single file each but for the battle's two module
 |---|---:|---:|---:|---:|
 | From clean | 2.1 s | 3.3 s | 5.0 s | 2.8 s |
 | Nothing changed | 0.01 s | 0.01 s | 0.07 s | 0.01 s |
-| A module nothing depends on changed | 0.84 s | 0.91 s | 0.23 s | 0.60 s |
-| The module everything depends on changed | 0.84 s | 0.90 s | 2.95 s | 0.61 s |
-| Memory, from clean | 826 MiB | 2.0 GiB | 269 MiB | 683 MiB |
-| Memory, after a change | 398 MiB | 443 MiB | 254–259 MiB | 496–498 MiB |
+| A module nothing depends on changed | 0.69 s | 0.75 s | 0.23 s | 0.60 s |
+| The module everything depends on changed | 0.69 s | 0.75 s | 2.95 s | 0.61 s |
+| Memory, from clean | 885 MiB | 1.2 GiB | 269 MiB | 683 MiB |
+| Memory, after a change | 414–415 MiB | 498–543 MiB | 254–259 MiB | 496–498 MiB |
 
-The median of three builds of each, each timed with nothing else watching it, and its memory taken from one more. **With its TCC, Dazzle builds 100 modules from clean faster than Rust either way**: 2.1 s, against 2.8 s as one crate and 5.0 s as a crate per module. After a change it takes 0.84 s whichever module changed, where a crate per module takes 0.23 s for a leaf and 2.95 s when every crate depends on the one that changed, and one crate 0.6 s either way. Rust's builds are from the run before, which sampled each build's memory while timing it, and that slows a build, so its times may be a little high.
+The median of three builds of each, each timed with nothing else watching it, and its memory taken from one more. **With its TCC, Dazzle builds 100 modules from clean faster than Rust either way**: 2.1 s, against 2.8 s as one crate and 5.0 s as a crate per module. After a change it takes 0.69 s whichever module changed, where a crate per module takes 0.23 s for a leaf and 2.95 s when every crate depends on the one that changed, and one crate 0.6 s either way. Rust's builds are from the run before, which sampled each build's memory while timing it, and that slows a build, so its times may be a little high.
 
-Almost all of Dazzle's time is its own: 1.7 of the 2.1 s from clean, and 0.72 of the 0.84 s after a change, where the TCC compiles and links what changed in about 0.1 s. Emitting the C is 0.59 s from clean and 0.17 s after a change, since an edit still puts every C file together again ([T-0424](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0424-edit-emit-c-still-remakes-every.md)), and type checking and placement are redone for the whole program on every build, 0.4 s together. An edit inside a function body leaves the modules above it alone, so the time does not depend on which module changed.
+Almost all of Dazzle's time is its own: 1.7 of the 2.1 s from clean, and 0.56 of the 0.69 s after a change, where the TCC compiles and links what changed in about 0.1 s. Emitting the C is 0.59 s from clean and 0.16 s after a change, since an edit still puts every C file together again ([T-0424](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0424-edit-emit-c-still-remakes-every.md)), and type checking is redone for the whole program on every build, 0.18 s. Placing memory runs only for the module that changed and for generic code, 0.04 s. An edit inside a function body leaves the modules above it alone, so the time does not depend on which module changed.
 
-Dazzle needs the most memory: about 350 MiB of it is `dz` itself, which holds the whole program's analysis, and the rest the compilers it runs at once, one per core, which with clang adds up to 2.0 GiB at the start of a build from clean.
+Dazzle needs the most memory: about 350 MiB of it is `dz` itself, which holds the whole program's analysis, and the rest the compilers it runs at once, one per core, which with clang adds up to 1.2 GiB at the start of a build from clean.
 
 </TabItem>
 <TabItem label="Release">
