@@ -86,6 +86,37 @@ error[DZ0510]: fallible call not consumed
   = help: add an `or` clause: `let v = f() or return`, or `let v = f() or <fallback>` (spec §9.7)
 ```
 
+## A function that may fail, as a value
+
+A function type is a signature, so it may say `!->` too. A call through a value of it is a fallible call, handled with `or` like any other:
+
+```dz
+enum Failure : u32 {
+    Odd
+}
+
+fn half(n: i64) !-> i64 {
+    if n % 2 != 0 {
+        return error(Failure::Odd, "{} is odd", n)
+    }
+    return n / 2
+}
+
+fn double(n: i64) -> i64 {
+    return n * 2
+}
+
+fn apply(step: fn(n: i64) !-> i64, n: i64) -> i64 {
+    return step(n) or -1
+}
+
+fn main() {
+    println!("{} {} {}", apply(half, 6), apply(half, 7), apply(double, 7))   // 3 -1 14
+}
+```
+
+A function that cannot fail, like `double`, fits a `!->` type where it is named, and so does a closure. The other way round is an error: a function that may fail never goes where a plain `fn(i64) -> i64` is wanted, since a call through that type could not see the failure. So a function type needs `!->` only where it must accept functions that fail.
+
 ## The `Error` type
 
 An `Error` is **32 bytes and never allocates**. It carries a code, a message, and the source location where it was created, which is most of what a stack trace tells you, at no runtime cost. `error(code, "format {}", args)` builds one, with the format string checked against its arguments at compile time.
