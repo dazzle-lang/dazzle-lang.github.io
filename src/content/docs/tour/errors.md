@@ -58,6 +58,13 @@ failed at src/main.dz:11: name too long: 27 bytes
 | `f() or panic!("…")` | abort |
 | `f() or unreachable` | assert it cannot fail: a panic if it does, in every build. Inside `unsafe`, the optimiser may assume it instead |
 | `f() or ignore` | statement position only: discard it |
+| `f() or { ignore; return }` | leave, and say the failure is dropped on purpose |
+
+A block that leaves by `return` must say what becomes of the error: bind it, or write `ignore`. In a function that can fail, `f() or { return }` would return success with the error gone, where `f() or return` passes it on, so the braces alone get a warning:
+
+```text
+warning[DZ0912]: this `return` drops the error without saying so
+```
 
 `or` is deliberately non-associative: `a() or b() or c` is a syntax error. A fallback that can itself fail gets its own clause, so the nesting is visible:
 
