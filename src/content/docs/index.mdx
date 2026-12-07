@@ -1,6 +1,6 @@
 ---
 title: Memory safety with predictable allocation
-description: Dazzle checks reference validity at compile time, places allocations automatically, and uses C and C++ libraries directly.
+description: Dazzle is a light, safe systems language. It checks reference validity at compile time, places allocations automatically, builds fast, and calls C libraries directly.
 template: splash
 editUrl: false
 head:
@@ -9,10 +9,10 @@ head:
   - tag: script
     attrs:
       type: application/ld+json
-    content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A systems language with checked reference validity and automatic memory placement that compiles to standard C++17.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
+    content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A light, safe systems language with checked reference validity and automatic memory placement that builds through C or Cranelift and calls C libraries directly.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
 hero:
   title: Memory safety with predictable allocation
-  tagline: Dazzle checks references at compile time, places allocations automatically, and compiles to C++17.
+  tagline: Dazzle checks references at compile time, places allocations automatically, and builds fast.
   actions:
     - text: Try this example
       link: /playground/?example=order-reference
@@ -24,6 +24,7 @@ hero:
 
 import Gallery from '../../components/Gallery.astro';
 import ProofExample from '../../components/ProofExample.astro';
+import RegionPlayer from '../../components/RegionPlayer.astro';
 
 <span id="what-dazzle-is"></span>
 <span id="safe-code-without-a-borrow-checker"></span>
@@ -41,15 +42,15 @@ Adding the next order can move the list’s backing array. Put that `push` befor
 
 </details>
 
-Dazzle specifies defined behavior for safe code on one thread. `unsafe` blocks and the C or C++ code you call have their own safety obligations. [How Dazzle checks references](/tour/safety/)
+Safe Dazzle code has no undefined behavior, on one thread or many: no use of freed memory and no data races, checked at compile time. `unsafe` blocks and the C code you call have their own safety obligations. [How Dazzle checks references](/tour/safety/)
 
 ## Memory placed by the compiler
 
-The same `add_notice` helper pushes a message into two lists owned by different functions.
+The same `add_notice` helper pushes a message into two lists owned by different functions. Each string goes in the region of the list it joins, and each region is reclaimed at once when its function returns. Switch to **Heap only** for the same run without regions.
 
-<ProofExample name="list-regions" showOutput={false} />
+<RegionPlayer />
 
-[Read the compiler’s placement report](/tour/memory-placement/#follow-the-call)
+[How the compiler places memory](/tour/memory-placement/)
 
 <span id="what-it-gives-you"></span>
 <span id="one-clause-for-everything-that-can-fail"></span>
@@ -71,13 +72,17 @@ The same `add_notice` helper pushes a message into two lists owned by different 
 	</section>
 </div>
 
-## Use C and C++ libraries as they are
+## Builds that keep up with you
 
-Point the project manifest at a library’s headers and sources or its CMake build. Use the functions and classes directly from Dazzle. Debuggers and profilers can map generated C++ back to your `.dz` files. [C and C++ interop](/tour/cpp-interop/)
+Dazzle has two backends. The C backend's output builds with any C compiler, clang, GCC, MSVC or TCC: with TCC, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second, against nearly a second when Dazzle compiled to C++. The Cranelift backend, planned, generates code inside `dz` for faster builds still, and a JIT for hot reload. [Why not C++](/start/why-dazzle/#why-compile-to-c)
+
+## Use C libraries as they are
+
+Point the project manifest at a library’s headers and sources or its CMake build, and call its functions, structs, enums and constants directly from Dazzle, with no bindings to write. A C++ library is used from its header too, through C wrappers `dz` writes and compiles once. Debuggers and profilers map the generated code back to your `.dz` files. [C and C++ interop](/tour/cpp-interop/)
 
 ## Built with Dazzle
 
-Explore runnable projects using raylib, SDL3, Dear ImGui, and Box2D. Each includes the Dazzle source and the manifest that brings in its libraries.
+Explore runnable projects using raylib, SDL3, sokol, and Box2D. Each includes the Dazzle source and the manifest that brings in its libraries.
 
 <Gallery />
 

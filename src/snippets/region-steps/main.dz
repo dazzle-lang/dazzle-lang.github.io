@@ -1,0 +1,18 @@
+fn add_notice(messages: &mut List<String>) kills messages@items {
+    messages.push(String("Your order is ready for pickup."))
+}
+
+fn show_preview() {
+    let mut preview = List<String>()
+    add_notice(&mut preview)
+    println!("{}", preview[0])
+}
+
+fn main() {
+    let mut notices = List<String>()
+    for _ in 0..5 {
+        add_notice(&mut notices)
+    }
+    show_preview()
+    println!("{} notices", notices.len())
+}

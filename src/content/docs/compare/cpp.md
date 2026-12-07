@@ -1,17 +1,17 @@
 ---
 pagefind: false
 title: Dazzle vs C++
-description: Dazzle compared with C++ for C++ programmers. What changes (three special members, no exceptions, definition-checked generics, manifests instead of headers) and what stays, since Dazzle compiles to C++17.
+description: Dazzle compared with C++ for C++ programmers. What changes (three special members, no exceptions, definition-checked generics, manifests instead of headers, C as the foreign interface) and what stays.
 ---
 
-Dazzle is meant as a replacement for C++ wherever it is used, and it compiles *to* C++17. So it keeps what C++ is chosen for, control, zero-cost abstraction, deterministic destruction and every C and C++ library, and changes how you write it.
+Dazzle is meant for the places C++ is used: games and engines, tools, real-time and embedded code. It keeps what C++ is chosen for, control, zero-cost abstraction and deterministic destruction, and changes how you write it. Its backends are C and Cranelift, not C++, and it calls libraries through C: compiling to C++ made builds slow, and Dazzle code under C++'s rules at a C++ library would lose its safety there. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c).
 
 ## What stays
 
-- **The machine model.** Values, pointers, stack and heap, structs laid out as C++ lays them out. No garbage collector and no runtime beyond a small shim.
+- **The machine model.** Values, pointers, stack and heap, structs laid out as C lays them out. No garbage collector and no runtime beyond a small shim.
 - **RAII.** Destructors run deterministically at the end of scope, in reverse order.
-- **Your libraries.** Dazzle calls C and C++ directly, classes, overloaded methods and template instances included, and builds them from source. See [C++ interop](/tour/cpp-interop/).
-- **Your toolchain.** clang++ or g++ compiles the output; gdb, Visual Studio and profilers show your `.dz` source through `#line` directives.
+- **Your C libraries.** Dazzle calls C directly from its headers, and builds the library from source. A C++ library is used from its header too, through C wrappers `dz` writes. See [C and C++ interop](/tour/cpp-interop/).
+- **Your debugger.** gdb, Visual Studio and profilers show your `.dz` source through `#line` directives.
 
 ## What changes
 
@@ -29,12 +29,13 @@ Dazzle is meant as a replacement for C++ wherever it is used, and it compiles *t
 | `public` by convention, `struct` members public by default | **Private by default**, enforced by the compiler |
 | Implicit numeric conversions | **None**: `as` casts you can see |
 | Signed overflow, division by zero and oversized shifts are undefined | **Defined**: overflow wraps, division by zero panics, a shift count is taken modulo the width |
-| Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, on one thread |
+| Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, data races included |
 | Function overloading and ADL | **One name, one symbol** |
 | Implicit constructors and conversion operators, anywhere | A type opts in with `impl ImplicitAs<T>`, and it converts **only when passed as an argument**, at most once |
 | `->` and `.` | `.` reaches through pointers on its own |
 | Raw pointer use anywhere | Reading or writing through a raw pointer happens in **`unsafe`** |
-| CMake, or another build system | `dz build`, and C and C++ libraries built from a manifest recipe, or by their own CMake |
+| CMake, or another build system | `dz build`, and C libraries built from a manifest recipe, or by their own CMake |
+| A rebuild that waits on the C++ compiler | **A C backend** any C compiler builds: with TCC, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second; a **Cranelift backend** with a JIT is planned |
 
 ## The same idea, side by side
 
@@ -69,16 +70,16 @@ impl Drop for Image { fn drop(&mut self) { ... } }
 impl Clone for Image { fn clone(&mut self, other: &Self) { ... } }   // or leave it move-only
 ```
 
-Forget the `drop` and it is a compile error (`DZ0412`). The [ownership tour](/tour/ownership/) has the whole example, and the C++ it generates.
+Forget the `drop` and it is a compile error (`DZ0412`). The [ownership tour](/tour/ownership/) has the whole example.
 
-## Adopting it in a C++ codebase
+## Next to a C++ codebase
 
-The output is plain C++17, built with `-fno-exceptions -fno-rtti` and warning-clean under `-Wall -Wextra` on clang++ and g++ and at `/W4` on MSVC, so anything that links with C++ links with Dazzle. `dz cpp` writes the C++ out, which lets a codebase adopt Dazzle one module at a time. Building a module straight to a static or shared library is declared in the manifest but not built yet.
+Dazzle meets C++ code through C: a C++ library's header is imported, and its classes and functions are called through C wrappers `dz` writes, and a Dazzle function marked `#[export(c)]` (not built yet) will have a plain C name. That is a narrower boundary than calling C++ directly, and a deliberate one: what crosses it is functions and plain data, which a recipe describes and the compiler checks. Building a module straight to a static or shared library is declared in the manifest but not built yet.
 
 ## When to stay with C++
 
 - You need a mature, stable language today: Dazzle is [young](/project/status/) and still changing.
-- You depend on C++ features Dazzle does not import yet: variadic C functions other than `printf`'s kind, and inheritance between imported C++ classes.
+- You need C++ templates used generically, or Dazzle types inheriting from C++ classes: Dazzle takes named template instances and calls C++ classes through C.
 - You rely on exceptions crossing your code.
 
 ## Read next

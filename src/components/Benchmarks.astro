@@ -4,8 +4,8 @@
 // plus the version, the date, the commit and a one-line summary. The newest is the language
 // as it is being built, `version: "current"`. `view="latest"` draws the newest run;
 // `view="versions"` sets the versions side by side, so what a release changed shows up as a
-// change in the ratios. `view="build"` draws the newest run's build times in one `mode`:
-// the run's own, release, or debug.
+// change in the ratios. `view="build"` draws the newest run's build times and build memory
+// in one `mode`: the run's own, release, or debug, which adds Dazzle built by its own TCC.
 interface Props {
 	view: 'latest' | 'build' | 'versions';
 	mode?: 'release' | 'debug';
@@ -123,7 +123,7 @@ const ticks = Array.from({ length: Math.round(top / 0.5) + 1 }, (_, k) => k * 0.
 // Build time, from `dz build --timings`: Dazzle's own phases, importing C and C++ headers,
 // the C or C++ compiler and the link, and whatever none of them accounts for. Since T-0102
 // the link is a phase of its own; before it, it was part of `C++ compiler`.
-const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'emit C++', 'emit C'];
+const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'emit C++', 'emit C', 'build stamp'];
 const COMPILER = ['C++ compiler', 'C compiler', 'C and C++ libraries', 'C libraries', 'link'];
 // The language the latest run's Dazzle half was compiled from, as its legends name it.
 const target = isC(latest) ? 'C' : 'C++';
@@ -157,12 +157,31 @@ const rustBuild = (p, k) => {
 	const rr = rustOf(latest, p);
 	return rr && KINDS.every((x) => rr[x.key] != null) ? rr[k] : null;
 };
+// In debug, Dazzle is also built as `dz build` builds with no compiler named: by the TCC a
+// release ships (T-0347). It does not depend on the C++ compiler, so the run records it once
+// a program, with the first compiler's results, as `tcc_build` and `tcc_rebuild`. Only
+// Dazzle has such a build; the C++ and Rust halves have nothing like it.
+const tccKey = (k) => k.replace('debug_', 'tcc_');
+const tccBuild = (p, k) => (debug ? (latest.results.find((r) => r.program === p && r[tccKey(k)])?.[tccKey(k)] ?? null) : null);
+const hasTcc = debug && programs.every((p) => KINDS.every((k) => tccBuild(p, k.key)));
+// The builds a program shows, in order: the TCC's, then Dazzle beside C++ for each compiler.
+const buildColumns = [...(hasTcc ? ['tcc'] : []), ...compilers];
+const buildOf = (p, c, k) => (c === 'tcc' ? tccBuild(p, k) : find(latest, p, c)?.[k]);
+const buildLabel = (c) => (c === 'tcc' ? 'TCC' : cxxLabel(latest, c));
 const buildMax = Math.max(
-	...latest.results.flatMap((r) => KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp, rustBuild(r.program, k.key) ?? 0])),
+	...latest.results.flatMap((r) =>
+		KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp, rustBuild(r.program, k.key) ?? 0, tccBuild(r.program, k.key)?.dazzle ?? 0]),
+	),
 );
+// The memory a build from clean held at once, every process it ran summed; runs from before
+// it was measured have none, and show no memory.
+const CLEAN = KINDS[0]?.key;
+const rustPeak = (p) => rustOf(latest, p)?.[`${CLEAN}_peak_kib`] ?? null;
+const hasBuildMemory = hasPhases && latest.results.every((r) => r[CLEAN].dazzle_peak_kib && r[CLEAN].cpp_peak_kib);
 const s1 = (t) => (t >= 1 ? `${t.toFixed(2)} s` : `${Math.round(t * 1000)} ms`);
 const phaseRows = hasPhases ? Object.keys(latest.results[0][KINDS[0].key].phases) : [];
 const buildFlags = debug ? '-O0 -g' : flags;
+const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program: p, cxx: c })));
 ---
 
 {
@@ -248,8 +267,7 @@ const buildFlags = debug ? '-O0 -g' : flags;
 				</p>
 			)}
 			<p class="legend">
-				{latest.machine.cpu}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}, {isC(latest) ? 'its C output built by clang or gcc, the C++ half by clang++ or g++' : 'its C++ output built by the same compiler as the C++ half'}. Build times are{' '}
-				<a href="#build-time">below</a>.
+				{latest.machine.cpu}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}, {isC(latest) ? 'its C output built by clang or gcc, the C++ half by clang++ or g++' : 'its C++ output built by the same compiler as the C++ half'}.
 			</p>
 		</div>
 	)
@@ -268,14 +286,15 @@ const buildFlags = debug ? '-O0 -g' : flags;
 						return (
 							<>
 								<div class="metric">{k.label}</div>
-								{compilers.map((c) => {
-									const r = find(latest, p, c);
-									if (!r) return null;
-									const b = r[k.key];
+								{buildColumns.map((c) => {
+									const b = buildOf(p, c, k.key);
+									if (!b) return null;
 									const parts = buildParts(b);
+									// The TCC's build has no C++ of its own: its figure is over clang's.
+									const over = b.cpp ?? llvm[k.key].cpp;
 									return (
 										<div class="pair">
-											<div class="who">{cxxLabel(latest, c)}</div>
+											<div class="who">{buildLabel(c)}</div>
 											<div class="bars">
 												<div class="stack" style={`width: ${(100 * b.dazzle) / buildMax}%`} title={parts.map((x) => `${x.label}: ${s1(x.t)}`).join('\n')}>
 													{/* In milliseconds: flex-grow values summing to under 1 fill only that
@@ -285,11 +304,15 @@ const buildFlags = debug ? '-O0 -g' : flags;
 													))}
 													<span class="stack-label">Dazzle {s1(b.dazzle)}</span>
 												</div>
-												<div class="bar cpp" style={`width: ${(100 * b.cpp) / buildMax}%`}>
-													<span>C++ {s1(b.cpp)}</span>
-												</div>
+												{b.cpp != null && (
+													<div class="bar cpp" style={`width: ${(100 * b.cpp) / buildMax}%`}>
+														<span>C++ {s1(b.cpp)}</span>
+													</div>
+												)}
 											</div>
-											<div class="ratio">{(b.dazzle / b.cpp).toFixed(1)}×</div>
+											<div class="ratio" title={c === 'tcc' ? "Dazzle with its TCC over clang's C++" : undefined}>
+												{(b.dazzle / over).toFixed(1)}×
+											</div>
 										</div>
 									);
 								})}
@@ -307,13 +330,59 @@ const buildFlags = debug ? '-O0 -g' : flags;
 							</>
 						);
 					})}
+					{hasBuildMemory && (() => {
+						const llvm = find(latest, p, 'clang++') ?? find(latest, p, compilers[0]);
+						const rows = buildColumns.map((c) => ({ c, b: buildOf(p, c, CLEAN) })).filter((x) => x.b?.dazzle_peak_kib);
+						const rust = rustPeak(p);
+						const max = Math.max(...rows.flatMap((x) => [x.b.dazzle_peak_kib, x.b.cpp_peak_kib ?? 0]), rust ?? 0);
+						return (
+							<>
+								<div class="metric">Memory, from clean</div>
+								{rows.map(({ c, b }) => (
+									<div class="pair mem">
+										<div class="who">{buildLabel(c)}</div>
+										<div class="bars">
+											<div class="bar dz" style={`width: ${(100 * b.dazzle_peak_kib) / max}%`}>
+												<span>Dazzle {mib(b.dazzle_peak_kib)}</span>
+											</div>
+											{b.cpp_peak_kib != null && (
+												<div class="bar cpp" style={`width: ${(100 * b.cpp_peak_kib) / max}%`}>
+													<span>C++ {mib(b.cpp_peak_kib)}</span>
+												</div>
+											)}
+										</div>
+										<div class="ratio" title={c === 'tcc' ? "Dazzle with its TCC over clang's C++" : undefined}>
+											{(b.dazzle_peak_kib / (b.cpp_peak_kib ?? llvm[CLEAN].cpp_peak_kib)).toFixed(1)}×
+										</div>
+									</div>
+								))}
+								{rust != null && (
+									<div class="pair mem">
+										<div class="who">{rustLabel}</div>
+										<div class="bars">
+											<div class="bar rust" style={`width: ${(100 * rust) / max}%`}>
+												<span>Rust {mib(rust)}</span>
+											</div>
+										</div>
+										<div class="ratio" title="Rust's build over clang's C++">{(rust / llvm[CLEAN].cpp_peak_kib).toFixed(1)}×</div>
+									</div>
+								)}
+							</>
+						);
+					})()}
 				</section>
 			))}
 			<p class="legend">
-				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> {target} compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s.
+				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> {target} compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s: clang's, for the TCC and Rust.
 			</p>
 			<p class="legend">
-				<code>{buildFlags}</code>. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated {target} again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
+				{hasTcc && (
+					<>
+						<strong>TCC</strong> is Dazzle as <code>dz build</code> builds when no compiler is named: by the TCC that ships with Dazzle, which compiles C in a fraction of the time clang and GCC take, and does not optimise. C++ and Rust have nothing like it.{' '}
+					</>
+				)}
+				<code>{buildFlags}</code>{hasTcc && ' for clang and GCC'}. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated {target} again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
+				{hasBuildMemory && ' Memory is the most a build from clean held at once, every process it ran summed: each page shared between them counted once.'}
 			</p>
 			{KINDS.map((k) => (
 				<details class="phases-details">
@@ -323,11 +392,11 @@ const buildFlags = debug ? '-O0 -g' : flags;
 							<thead>
 								<tr>
 									<th>Phase</th>
-									{columns.map((c) => (
+									{phaseColumns.map((c) => (
 										<th class="num">
 											{c.program}
 											<br />
-											<small>{cxxLabel(latest, c.cxx)}</small>
+											<small>{buildLabel(c.cxx)}</small>
 										</th>
 									))}
 								</tr>
@@ -336,17 +405,17 @@ const buildFlags = debug ? '-O0 -g' : flags;
 								{phaseRows.map((name) => (
 									<tr class:list={{ own: OWN.includes(name) }}>
 										<td>{name}</td>
-										{columns.map((c) => {
-											const t = find(latest, c.program, c.cxx)?.[k.key].phases?.[name];
+										{phaseColumns.map((c) => {
+											const t = buildOf(c.program, c.cxx, k.key)?.phases?.[name];
 											return <td class="num">{t == null ? '—' : `${(t * 1000).toFixed(1)} ms`}</td>;
 										})}
 									</tr>
 								))}
 								<tr class="total">
 									<td>total, wall clock</td>
-									{columns.map((c) => {
-										const r = find(latest, c.program, c.cxx);
-										return <td class="num">{r ? s1(r[k.key].dazzle) : '—'}</td>;
+									{phaseColumns.map((c) => {
+										const b = buildOf(c.program, c.cxx, k.key);
+										return <td class="num">{b ? s1(b.dazzle) : '—'}</td>;
 									})}
 								</tr>
 							</tbody>

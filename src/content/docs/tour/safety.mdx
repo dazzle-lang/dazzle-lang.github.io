@@ -6,7 +6,7 @@ description: Follow a reference into a queue of orders and see how Dazzle catche
 import Terminal from '../../../components/Terminal.astro';
 import ProofExample from '../../../components/ProofExample.astro';
 
-Dazzle’s specification requires **defined behaviour for safe code on one thread**, and extends it to code that runs at the same time: no data races, checked at compile time ([Threads](/tour/threads/)). The rules cover access to memory, union payloads, arithmetic, and other operations. The [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md) tracks known gaps in the implementation.
+Dazzle’s specification requires **defined behaviour for safe code**, on one thread and across threads: no data races, checked at compile time ([Threads](/tour/threads/)). The rules cover access to memory, union payloads, arithmetic, and other operations. The [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md) tracks known gaps in the implementation.
 
 ## A reference to an order number
 
@@ -37,6 +37,7 @@ Each part of the promise is a rule of the language, checked by the compiler or, 
 | An index past the end | Checked in every build, release included | [§5.3](/spec/05-types/#53-arrays-slices-and-strings) |
 | Arithmetic C++ leaves undefined | Defined: see [below](#arithmetic-is-defined) | [§5.1](/spec/05-types/#51-primitives) |
 | `x or unreachable` that is reached | It panics, in every build | [§9.4](/spec/09-errors-and-absence/#94-the-or-clause) |
+| Running out of stack, which C++ does not define | A panic, `panic: stack overflow`, on the main thread and any thread `spawn` starts. A frame larger than the guard page is touched a page at a time, so it cannot write past the stack's end, with GCC and clang on Linux and with MSVC | [§1.1](/spec/01-design-principles/#11-non-goals), [§9.8](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics) |
 | A static changed under a reference into it | A static is checked as a parameter is, and dropped at exit in an order a `drop` can rely on | [§7.7](/spec/07-declarations/#77-statics) |
 | C keeping a pointer to Dazzle memory | A C or C++ function that can be handed a pointer is vouched for in its library's recipe, and one that keeps the pointer is `unsafe` to call | [§15.2](/spec/15-c-interoperability/#152-what-maps-and-how) |
 
@@ -69,6 +70,38 @@ struct Level {
     pub fn first(&self) -> (&Enemy)? in self@enemies { … }   // where the result points
 }
 ```
+
+Every result that points says where with `in`: leaving it out is an error, and `dz fix` writes the narrowest place the body returns from. A result's `in` names that place's own bytes, not what it owns behind a pointer. So a change made through a result does not end it, and only references into what the change moves die:
+
+```dz
+fn hero_of(w: &mut World) -> &mut Actor in w.hero { return &mut w.hero }
+
+let h = hero_of(&mut w)
+h.pack.push(5)          // moves the pack's array, not the `Actor` that `h` is
+h.hp = 3                // fine
+```
+
+The body is held to it: returning an element of `w.hero.pack` there is an error, and the result says `in w.hero.pack@items`. A trait method has no body to say more, so it says `in self@*`, anywhere under `self`, and a `pub` function may too, to keep room to change. So does a function type, naming its parameter, `fn(w: &World) -> &Actor in w@*`, and every function stored in it is held to that.
+
+A struct that keeps a reference, such as an iterator or a guard, is a `view struct`, and names a tie for each thing it views. Its constructor says which tie each argument fills with `into`, and the struct is tied to those arguments and nothing else:
+
+```dz
+view struct Cursor {
+    m_text: &str
+    m_pos: usize = 0
+    tie @text = m_text
+
+    pub Cursor(text: &str into @text, opts: &Options) {
+        m_text = text                   // kept: `text` fills `@text`
+        m_pos = opts.start              // only read
+    }
+}
+
+let c = Cursor(src.as_str(), &opts)
+opts.start = 5                          // fine: `c` is tied to `src`, not to `opts`
+```
+
+Keeping an argument with no `into` in a field is an error, and `dz fix` writes the `into`, adding the `tie` when the struct has none.
 
 ### Statics are checked the same way
 
@@ -139,11 +172,11 @@ Arithmetic that C++ leaves undefined has one meaning in Dazzle, the same in ever
 
 The integer methods ask for anything else explicitly: `a.checked_add(b)` gives an optional, `n.saturating_sub(1)` stops at zero.
 
-## C and C++ libraries
+## C libraries
 
 A function from an imported header that takes only values (numbers, enums, a C string, a callback, a struct with no pointer inside) is safe to call: it cannot be handed a pointer to Dazzle memory to keep. Most of raylib is like this.
 
-One that takes a pointer, and every C++ method, which C++ hands `this`, is `unsafe` to call until the library's recipe vouches for it. `keeps` lists the functions that keep a pointer past the call, which stay `unsafe`; everything else becomes safe:
+One that takes a pointer is `unsafe` to call until the library's recipe vouches for it. `keeps` lists the functions that keep a pointer past the call, which stay `unsafe`; everything else becomes safe:
 
 ```toml
 [cpp.libs.miniaudio]
@@ -154,15 +187,17 @@ keeps  = ["ma_device_init"]       # the audio thread keeps the device it is give
 
 The claim is made once, in the manifest, where it can be reviewed, rather than at every call.
 
+What C cannot promise is asked for where it is used. A C union does not record which member was written last, so reading a `bool`, enum or pointer member needs `unsafe`. A function pointer may be null, so it is an optional, called through `or`. A result pointing into a raw pointer argument needs `unsafe`, since the pointer may be freed while the result is held. A callback may be called on a thread the library starts, so a `#[main_thread]` function is not given as one unless the recipe's `same_thread` says the library calls it only on the calling thread. [C and C++ libraries](/tour/cpp-interop/#which-calls-are-safe) has the rest, and what `frees` and `spans` add.
+
 ## Where the promise ends
 
 It ends where these rules do, and that is where to look for a bug:
 
 - **`unsafe`**, a block or an `unsafe fn`'s body, which vouches for what it does.
 - **The standard library's trusted code.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. Debug builds check those clauses at run time, and `[build] check_trusted = true` checks their elements too.
-- **The C and C++ a program calls**, and the `keeps` list its recipe vouches for.
-- **Threads, until they are finished.** A `parallel for`, a `parallel` block and `spawn` are checked so that what one thread writes no other touches ([Threads](/tour/threads/)). Some of it is still being built for 0.3, and one hole is known: a function given a `&mut` and a `&` to one value can write through one and read through the other at the same time ([what is not built yet](/tour/threads/#what-is-not-built-yet)).
-- **Running out of stack**, which C++ does not define; on every platform Dazzle targets, it ends the program.
+- **The C a program calls**, and the `keeps` list its recipe vouches for.
+- **The standard library's synchronising types**: `Mutex<T>`, the atomics, `Once<T>` and channels are shared between threads by code written in `unsafe`.
+- **A frame larger than the stack's guard page, built by TCC or Apple's clang.** Neither can touch such a frame a page at a time, so its first write past the stack's end may land in other memory instead of being caught as an overflow.
 
 The compiler's own test suite builds every test program under AddressSanitizer and UndefinedBehaviorSanitizer, so a hole in these rules shows up there.
 

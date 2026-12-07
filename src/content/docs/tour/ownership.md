@@ -1,6 +1,6 @@
 ---
 title: Ownership and RAII
-description: Dazzle's ownership model. Plain data copies and everything else moves, RAII with three special members (constructor, drop, clone), own pointers, moves that reset the source, references checked by ties, and memory placed by the compiler. How it lowers to C++.
+description: Dazzle's ownership model. Plain data copies and everything else moves, RAII with three special members (constructor, drop, clone), own pointers, moves that reset the source, references checked by ties, and memory placed by the compiler. How it lowers to C.
 ---
 
 A Dazzle struct has at most three special members, and that is the whole list:
@@ -16,7 +16,7 @@ struct Level {
     pub name:    String
     pub enemies: List<i32>
 
-    Level(name: &str) {                // the constructor
+    pub Level(name: &str) {            // the constructor
         self.name = String(name)
     }
 }
@@ -106,11 +106,12 @@ error[DZ0401]: `a` was moved and cannot be used again
 
 **Only what a function owns is moved out of.** A move resets its source, so reading a `String` by value out of a reference, `n.name` for an `n: &Named`, is an error, whose fix writes `.clone()`. Behind a `&mut`, `take(&mut n.name)` moves it out and leaves the field at its defaults, and `replace(&mut n.name, other)` puts `other` in its place, as Rust's `mem::take` and `mem::replace` do. An element read from a list, `let x = xs[i]`, is a copy where it is plain data, as over an array; `&xs[i]` refers to it.
 
-**Every value is initialised.** `let level: Level` is an empty level, never garbage memory, and `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
+**Every value is initialised.** `let enemies: List<i32>` is an empty list, never garbage memory: a value declared without one is built by its type's constructor that takes no arguments, as `List<i32>()` would be, and placed where that call would be; a field left without `= …` is built the same way, and a type with no constructors from its fields' defaults. A type whose constructors all take arguments, as `Level`'s does, must be given a value. `clone` always runs on a value already at its defaults, so returning early from it leaves something valid.
 
 ## References, pointers and handles
 
 - `&T` and `&mut T` are references, never null. A reference lives only where references live: a local, a parameter, a result, or a *view struct* such as an iterator. It never sits in an ordinary field, so no struct carries a lifetime parameter. A container given references, `List<&str>` for the words split from a line, is a view itself and lives where they do.
+- A closure is a view too. `units.sort_by(fn(a, b) { return a.at.distance(target) < b.at.distance(target) })` captures `target` by reference, `&` because the body only reads it (a body that writes a name captures it `&mut`), and copies nothing. Its type is `view fn(&Unit, &Unit) -> bool`, so it is passed down and called, never kept in an ordinary field nor returned past what it captured, and it may not kill what it captured: a closure pushing onto a list it captured is an error.
 - `^T` and `^mut T` are C pointers. Reading or writing through one happens inside `unsafe`, so every unchecked access is marked.
 - `own ^mut T` is a pointer this struct frees.
 - The standard library has `Rc`, `Weak` and `Box` for everything in between.
@@ -130,7 +131,7 @@ n += 1        // error[DZ0413]: `insert` kills `counts@items`, and `n` points in
 
 The compiler checks that a body kills no more than its clause says, and `dz fix` writes the clause a body needs: the paths that die, or the whole parameter, `kills self`, once there would be four of them. Aliasing stays legal: a `&mut` and a `&` to one value are fine, as long as nothing in between can move the memory.
 
-So use after move, double free, and a reference used after a call moved or freed what it points into are all compile-time errors. With the rest of the rules, they add up to a promise: a program with no `unsafe` has no undefined behaviour on one thread. [Safety](/tour/safety/) explains the rules and the limits of that guarantee.
+So use after move, double free, and a reference used after a call moved or freed what it points into are all compile-time errors. With the rest of the rules, they add up to a promise: a program with no `unsafe` has no undefined behaviour, on one thread or many. [Safety](/tour/safety/) explains the rules and the limits of that guarantee.
 
 ## Why it works this way
 
@@ -142,41 +143,50 @@ So use after move, double free, and a reference used after a call moved or freed
 
 **Why does the compiler place memory?** Passing an allocator to every container makes code that cares about memory say so, but every other line pays for it, and choosing wrong, a scratch arena for something that outlives the frame, is a dangling pointer. The compiler can see what outlives what, through the same ties, so it chooses: the fastest place it can prove safe, the heap otherwise.
 
-## What it becomes in C++
+## What it becomes in C
 
-The three members map onto C++ special members, and the rest of the rule of five is synthesised, so C++ itself enforces destruction order, temporaries, and the deleted copy of a move-only type. Abridged from `dz cpp`'s output for `Level`:
+C has no destructors and no move constructors, so the compiler writes each drop, copy and reset itself, at the place it runs. Abridged from `dz c`'s output for `Level`:
 
-```cpp
-struct Level {
-    ::dz::std_::String name{};
-    ::dz::std_::List__i32 enemies{};
-
-    Level(::dz::rt::str name);                // the constructor
-    Level() = default;                        // every field at its default
-    ~Level();                                 // drop
-    Level(const Level& other);                // clone
-    Level& operator=(const Level& other);     // synthesised: drop, reset, copy
-    Level(Level&& other);                     // synthesised: steal, reset the source
-    Level& operator=(Level&& other);          // synthesised: drop, steal, reset the source
+```c
+struct level_Level {
+    std_String name;
+    std_List_1_i32 enemies;
 };
 
-Level::Level(Level&& other) {
-    name = static_cast<decltype(name)&&>(other.name);
-    enemies = static_cast<decltype(enemies)&&>(other.enemies);
-    other.reset_to_defaults__();              // the moved-from Level is empty, not unspecified
+static inline void dz_drop__level_Level(level_Level* v) {
+    level_Level__drop(v);                          // your drop first,
+    dz_drop__std_List_1_i32(&v->enemies);          // then the fields, last declared first
+    dz_drop__std_String(&v->name);
+    memset(v, 0, sizeof *v);
+}
+
+static inline void dz_reset__level_Level(level_Level* v) {
+    v->name = dz_default__std_String();            // a moved-from Level is empty, not unspecified
+    v->enemies = dz_default__std_List_1_i32();
+}
+
+void level__main_(void) {
+    /* ... */
+    level_Level b = dz_pcopy__level_Level(&a, /* where it goes */);   // a.clone()
+    level_Level t_2 = a;                           // let c = a: the bytes move,
+    dz_reset__level_Level(&a);                     // and a is reset
+    level_Level c = t_2;
+    /* ... */
+    dz_drop__level_Level(&c);                      // c, b, then a
+    dz_drop__level_Level(&b);
+    dz_drop__level_Level(&a);
 }
 ```
 
-| Dazzle | C++ |
+| Dazzle | C |
 |---|---|
-| `Level(name)` | `Level(::dz::rt::str name)` |
-| `impl Drop`'s `drop` | `~Level()` |
-| `impl Clone`'s `clone`, run by `a.clone()` | `Level(const Level&)`, run on a defaults-initialised `*this` |
-| move | `Level(Level&&)`: memberwise steal, then reset the source to its defaults |
-| copy and move assignment | destroy, reset, then copy or steal, with a self-assignment guard |
-| a move-only type | its copy constructor and copy assignment `= delete`d |
+| `Level(name)` | `level_Level__new0(name, …)`, which starts from the defaults |
+| `impl Drop`'s `drop` | `level_Level__drop`, called by `dz_drop__level_Level` before the fields' drops |
+| `impl Clone`'s `clone`, run by `a.clone()` | `level_Level__copy`, run on a defaults-initialised copy |
+| move | a copy of the bytes, then the source reset to its defaults |
+| the end of a scope | a call to each local's drop, in reverse order, on every way out of the block |
 
-The last row is a second line of defence: even if Dazzle's own move checking had a hole, the C++ compiler would refuse the copy.
+A move-only type has no copy function at all, so there is nothing a mistaken copy could call.
 
 ## Where memory comes from
 

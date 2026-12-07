@@ -16,7 +16,7 @@ Warnings catch some of these mistakes, and sanitizers (`-fsanitize=undefined,add
 </Aside>
 
 <Aside type="caution" title="Where Dazzle's promise ends">
-A program with no `unsafe` has no undefined behaviour on one thread, so none of these can happen in it. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, at the C and C++ a program calls, and at threads, which Dazzle does not have yet. [Safety](/tour/safety/) has the rules and every edge.
+A program with no `unsafe` has no undefined behaviour, on one thread or many, so none of these can happen in it, and neither can a data race. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, and at the C and C++ a program calls. [Safety](/tour/safety/) has the rules and every edge.
 </Aside>
 
 ## Undefined behaviour in C++
@@ -72,7 +72,7 @@ A `case` without a `break` runs on into the next one, so command 1 saves and the
 </BugCase>
 
 <BugCase name="switch" title="A missing case" cpp="Compiles" dazzle="Compile error" spec={{ label: 'Spec §10.3, switch', href: '/spec/10-statements-and-control-flow/#103-switch' }}>
-A `switch` on an enum that forgets a value compiles in C++, and that value runs none of the cases. A Dazzle `switch` on an enum or a union must cover every variant, and the error names the missing ones. A `default` arm says on purpose that the rest share one arm.
+A `switch` on an enum that forgets a value compiles in C++, and that value runs none of the cases. A Dazzle `switch` on an enum or a union must cover every variant, and the error names the missing ones. A `default` arm says on purpose that the rest share one arm. An enum from a C or C++ header can still hold a value its header names no variant for; reaching a `switch`, it panics there, naming the value and the enum, where C++ would run no case.
 </BugCase>
 
 <BugCase name="ignored" title="An error nobody looks at" cpp="Silently ignored" dazzle="Compile error" spec={{ label: 'Spec §9.7, consumption', href: '/spec/09-errors-and-absence/#97-consumption' }}>

@@ -11,7 +11,7 @@ enum ErrorCode : u32 {
     TooLong
 }
 
-fn parse_name(text: &str) !-> &str {
+fn parse_name(text: &str) !-> &str in text {
     if text.byte_len == 0 {
         return error(ErrorCode::Empty as u32, "a name cannot be empty")
     }
@@ -58,6 +58,13 @@ failed at src/main.dz:11: name too long: 27 bytes
 | `f() or panic!("…")` | abort |
 | `f() or unreachable` | assert it cannot fail: a panic if it does, in every build. Inside `unsafe`, the optimiser may assume it instead |
 | `f() or ignore` | statement position only: discard it |
+| `f() or { ignore; return }` | leave, and say the failure is dropped on purpose |
+
+A block that leaves by `return` must say what becomes of the error: bind it, or write `ignore`. In a function that can fail, `f() or { return }` would return success with the error gone, where `f() or return` passes it on, so the braces alone get a warning:
+
+```text
+warning[DZ0912]: this `return` drops the error without saying so
+```
 
 `or` is deliberately non-associative: `a() or b() or c` is a syntax error. A fallback that can itself fail gets its own clause, so the nesting is visible:
 
@@ -78,6 +85,37 @@ error[DZ0510]: fallible call not consumed
   │
   = help: add an `or` clause: `let v = f() or return`, or `let v = f() or <fallback>` (spec §9.7)
 ```
+
+## A function that may fail, as a value
+
+A function type is a signature, so it may say `!->` too. A call through a value of it is a fallible call, handled with `or` like any other:
+
+```dz
+enum Failure : u32 {
+    Odd
+}
+
+fn half(n: i64) !-> i64 {
+    if n % 2 != 0 {
+        return error(Failure::Odd, "{} is odd", n)
+    }
+    return n / 2
+}
+
+fn double(n: i64) -> i64 {
+    return n * 2
+}
+
+fn apply(step: fn(n: i64) !-> i64, n: i64) -> i64 {
+    return step(n) or -1
+}
+
+fn main() {
+    println!("{} {} {}", apply(half, 6), apply(half, 7), apply(double, 7))   // 3 -1 14
+}
+```
+
+A function that cannot fail, like `double`, fits a `!->` type where it is named, and so does a closure. The other way round is an error: a function that may fail never goes where a plain `fn(i64) -> i64` is wanted, since a call through that type could not see the failure. So a function type needs `!->` only where it must accept functions that fail.
 
 ## The `Error` type
 
@@ -105,10 +143,10 @@ An optional can be asked about without taking it apart: `hp == none` is whether 
 
 Most things that go wrong in a game are not recoverable and should not be modelled as errors. `panic!("…")` aborts with a message, the source location and, in debug builds, a stack trace.
 
-- **Panics are for:** out-of-bounds indexing, integer division by zero, failed assertions, exhausted fixed-size pools, violated invariants.
+- **Panics are for:** out-of-bounds indexing, integer division by zero, failed assertions, exhausted fixed-size pools, violated invariants, and running out of stack, which says `panic: stack overflow`.
 - **Errors are for:** I/O, parsing, user-supplied data, and anything crossing a boundary you do not control.
 
-Allocation failure is a panic by default, so ordinary code does not carry `or return` on every line; code that does need to handle running out of memory calls `try_alloc`. Neither a panic nor an error ever becomes a C++ exception: the output is compiled with `-fno-exceptions`.
+Allocation failure is a panic by default, so ordinary code does not carry `or return` on every line; code that does need to handle running out of memory calls `try_alloc`. Neither a panic nor an error ever becomes a C++ exception, and a C++ exception that reaches Dazzle from a library is a panic at the call that reached it.
 
 ## Why it works this way
 

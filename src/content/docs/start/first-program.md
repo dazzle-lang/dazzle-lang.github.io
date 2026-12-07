@@ -62,7 +62,7 @@ cd hello
 dz run
 ```
 
-`dz` checks the program, writes C++17, compiles it with your C++ compiler, and runs it, which prints `Hello, world!`. `dz test` runs the test. To see the C++ it wrote, run `dz cpp` and look in `build/cpp/`.
+`dz` checks the program, writes C, compiles it with a C compiler, and runs it, which prints `Hello, world!`. `dz test` runs the test. The C it wrote is in `build/c/`.
 
 ## The `dz` command
 
@@ -70,15 +70,15 @@ dz run
 |---|---|
 | `dz new <dir>` | create a project there: a manifest and a hello world |
 | `dz run [dir]` | build and run |
-| `dz build [dir]` | build an executable into `build/bin/` |
-| `dz check [dir]` | analyse only: every diagnostic, no C++ compiler needed (`--format=json` for JSON) |
+| `dz build [dir]` | build an executable into `build/c/bin/` |
+| `dz check [dir]` | analyse only: every diagnostic, no C compiler needed (`--format=json` for JSON) |
 | `dz fix [dir]` | apply the fixes the compiler is certain of (`--dry-run` to list them) |
 | `dz explain <code>` | what a diagnostic means, with a wrong and a right program |
 | `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions (release mode by default) |
 | `dz fmt [file]` | format in place, the files given or the whole project (`--stdout` to print instead, `--check` to only report) |
 | `dz expand <file>` | the file with every macro invocation expanded |
-| `dz cpp [dir]` | write the generated C++ to `build/cpp/` |
+| `dz c [dir]` | write the generated C to `build/c/` without compiling it |
 | `dz placements [dir]` | where each allocation goes, a region or the heap, and why (`--format=json` for JSON) |
 | `dz lsp` | the language server, on stdio |
 | `dz api [name]` | signatures and comments: `std`, dependencies, the project |

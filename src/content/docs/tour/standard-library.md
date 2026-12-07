@@ -59,6 +59,8 @@ Nothing here names an allocator. Every container learns from the compiler where 
 
 Each container's `kills` clauses say which calls may move its elements, so a reference into one is checked across every call ([Safety](/tour/safety/#ties-and-kills-clauses)).
 
+Any container a `for` loops over also has `indexed()`, `map(f)` and `filter(keep)`, which hand out its elements numbered, passed through `f`, or kept by `keep`. `f` and `keep` are usually closures: `for e in enemies.filter(fn(e) { return e.hp > floor }) { … }`. An iterator is adapted by handing it to `Indexed(it)`, `Map(it, f)` or `Filter(it, keep)`.
+
 ## Text
 
 - **`String`** owns UTF-8 text. It is 32 bytes, and keeps text of up to 15 bytes inside itself, allocating nothing, as `std::string` does.
@@ -72,13 +74,15 @@ Each container's `kills` clauses say which calls may move its elements, so a ref
 ## Handles
 
 - **`Box<T>`** owns one value behind a pointer: for a recursive type, or a value whose type is a base and whose contents are a derived struct. Dropping it drops the whole value.
-- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Neither reaches parallel code yet: their counts are to become atomic in a program that runs anything at once ([Threads](/tour/threads/#what-is-not-built-yet)).
+- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Both cross into parallel code, and count with atomics only for a type that code reaches ([Threads](/tour/threads/#rc-in-parallel-code)).
 
 ## Threads
 
 - **`spawn(entry, args…)`** runs a function on a new thread with any number of arguments moved to it, and returns a **`Thread`**, whose `join()` waits for it.
 - **`Atomic<T>`**, for a `bool` or an integer: `load`, `store`, `swap`, `compare_exchange`, `add` and `sub`, sequentially consistent.
 - **`Mutex<T>`**: `lock()` returns a `MutexGuard<T>` that unlocks when it is dropped, and whose `get()` and `get_mut()` cannot outlive it.
+- **`Once<T>`**, built from a `fn() -> T` the first time `get()` is called on any thread, and read without a lock after; a static may start as one.
+- **`channel<T>()`**: a `Sender<T>`, cloned for each thread that sends, and a `Receiver<T>`, whose `recv()` waits and gives `none` once every sender is gone. Unbounded, so `send` never waits.
 - **`Send`** and **`Share`**, worked out from a type's fields, say what may reach another thread. **`ParallelIterate`** is what a container's iterator implements for `parallel for` to split it. The [Threads](/tour/threads/) tour has the language side: `parallel for` and `parallel { … }`.
 
 ## Math
