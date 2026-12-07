@@ -148,13 +148,13 @@ struct Level {
     pub names:  List<String>
     pub scores: List<i32>
 
-    Level() {
+    pub Level() {
         names = List<String>()
         scores = List<i32>()
         names.push(String("ada"))
     }
 
-    pub fn first_name(&self) -> &str in self.names {
+    pub fn first_name(&self) -> &str in self.names[*]@text {
         return names[0].as_str()
     }
 

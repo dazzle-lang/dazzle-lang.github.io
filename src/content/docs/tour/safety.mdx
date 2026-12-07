@@ -71,6 +71,18 @@ struct Level {
 }
 ```
 
+A result's `in` names that place's own bytes, not what it owns behind a pointer. So a change made through a result does not end it, and only references into what the change moves die:
+
+```dz
+fn hero_of(w: &mut World) -> &mut Actor in w.hero { return &mut w.hero }
+
+let h = hero_of(&mut w)
+h.pack.push(5)          // moves the pack's array, not the `Actor` that `h` is
+h.hp = 3                // fine
+```
+
+The body is held to it: returning an element of `w.hero.pack` there is an error, and the result says `in w.hero.pack@items`. A trait method has no body to say more, so it says `in self@*`, anywhere under `self`, and a `pub` function may too, to keep room to change.
+
 ### Statics are checked the same way
 
 A static is one place for the whole program, so it is checked as a parameter is. A function that may move a static's memory names the static in its clause, and so does every caller, up to `main`:
