@@ -36,7 +36,7 @@ Both start from the same lowered form of the program, so neither changes what it
 
 ## Safe, without refusing aliasing
 
-Dazzle specifies defined behavior for safe code on one thread. A reference to an order number stays valid while you update that order’s total. Adding an order can move the queue’s backing array. Its `push` method tells the compiler which references that operation can invalidate. [Reference safety](/tour/safety/)
+Safe Dazzle code has no undefined behavior, on one thread or many. A reference to an order number stays valid while you update that order’s total. Adding an order can move the queue’s backing array. Its `push` method tells the compiler which references that operation can invalidate. [Reference safety](/tour/safety/)
 
 ## The principles
 
@@ -49,7 +49,7 @@ Dazzle specifies defined behavior for safe code on one thread. A reference to an
 
 ## Current boundaries
 
-The safety guarantee applies to single-threaded Dazzle code outside `unsafe`. Foreign code runs under its own language’s rules. Dazzle has its own source syntax and targets Windows, Linux, and macOS today. [Release status and roadmap](/project/status/)
+The safety guarantee applies to Dazzle code outside `unsafe`, threads included: code that runs at the same time is checked for data races at compile time. Foreign code runs under its own language’s rules. Dazzle has its own source syntax and targets Windows, Linux, and macOS today. [Release status and roadmap](/project/status/)
 
 ## Who it is for
 

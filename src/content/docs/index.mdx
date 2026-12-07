@@ -42,7 +42,7 @@ Adding the next order can move the list’s backing array. Put that `push` befor
 
 </details>
 
-Dazzle specifies defined behavior for safe code on one thread. `unsafe` blocks and the C code you call have their own safety obligations. [How Dazzle checks references](/tour/safety/)
+Safe Dazzle code has no undefined behavior, on one thread or many: no use of freed memory and no data races, checked at compile time. `unsafe` blocks and the C code you call have their own safety obligations. [How Dazzle checks references](/tour/safety/)
 
 ## Memory placed by the compiler
 

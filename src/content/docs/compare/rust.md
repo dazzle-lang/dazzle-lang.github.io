@@ -20,7 +20,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 
 | | Rust | Dazzle |
 |---|---|---|
-| Memory safety | Safe code has no undefined behaviour, threads included, kept by the borrow checker | Safe code has no undefined behaviour, kept by `kills` clauses, checked moves and defined arithmetic. Code that runs at the same time is checked for data races too, in the threads being built for 0.3 |
+| Memory safety | Safe code has no undefined behaviour, threads included, kept by the borrow checker | Safe code has no undefined behaviour, threads included, kept by `kills` clauses, checked moves and defined arithmetic; code that runs at the same time is checked for data races at compile time |
 | References | Lifetimes, which a struct can carry as parameters; a `&mut` is exclusive | Never in an ordinary field or container, so no struct has a lifetime parameter; each function's **`kills` clause** says which references a call ends. A `&mut` and a `&` may point at the same value |
 | Memory | The global allocator; custom allocators per collection are not stable yet | **Placed by the compiler**: a scope's region when it can prove that safe, otherwise the heap. Ordinary code names no allocator |
 | Raw pointers | `unsafe` to dereference | The same: `^T` is read or written inside `unsafe` |
@@ -40,7 +40,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 
 ## The trade
 
-Both languages promise that safe code has no undefined behaviour. Rust's borrow checker keeps that promise, threads and data races included, by making a `&mut` exclusive. Dazzle keeps it on one thread by checking the bug C++ code actually has instead: a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, every function says in its signature which ties it may end, and a call ends every reference into what it kills. References stay out of ordinary fields, which removes the case lifetimes exist for, so no struct carries a lifetime parameter. Raw pointers are read and written only inside `unsafe`, where a reader or `grep` can find them.
+Both languages promise that safe code has no undefined behaviour. Rust's borrow checker keeps that promise, threads and data races included, by making a `&mut` exclusive. Dazzle keeps it by checking the bug C++ code actually has instead: a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, every function says in its signature which ties it may end, and a call ends every reference into what it kills. References stay out of ordinary fields, which removes the case lifetimes exist for, so no struct carries a lifetime parameter. Raw pointers are read and written only inside `unsafe`, where a reader or `grep` can find them. Only code that runs at the same time is held to Rust's rule, that a place one of them writes no other touches ([Threads](/tour/threads/)).
 
 What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C libraries with no binding layer. Threads are being built for 0.3 and are in no release yet: there a program with no `unsafe` has no data race, by rules that apply only where code runs at the same time ([Threads](/tour/threads/)). [Safety](/tour/safety/) lists every rule and where the promise ends.
 
@@ -301,7 +301,6 @@ Both languages refuse these, though none of them reads freed memory:
 
 ## Choose Rust if
 
-- you need memory safety across threads today;
 - you want a stable language and crates.io's ecosystem today;
 - you need to call C++ classes directly, through cxx.
 

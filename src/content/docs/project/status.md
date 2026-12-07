@@ -7,7 +7,7 @@ description: The status of the Dazzle programming language. What 0.3 brought, wh
 **Dazzle 0.3** was released on 2 December 2026, two weeks after 0.2. The language is young and **still changes**. Every change to it is a revision row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.3.0) has its notes and the downloads.
 :::
 
-Dazzle specifies defined behaviour for safe code on one thread. The compiler places allocations, uses C and C++ libraries built from source or fetched with git, and has a language server. The examples include a complete game and a real-time 3D scene. It is young: the standard library is still growing, and the editor still lacks some code actions. The specification is revised rather than versioned, and each compiler release (`v0.1.0`, `v0.2.0`, `v0.3.0`, …) says which revision it carries.
+Safe Dazzle code has no undefined behaviour, on one thread or many, data races included. The compiler places allocations, uses C and C++ libraries built from source or fetched with git, and has a language server. The examples include a complete game and a real-time 3D scene. It is young: the standard library is still growing, and the editor still lacks some code actions. The specification is revised rather than versioned, and each compiler release (`v0.1.0`, `v0.2.0`, `v0.3.0`, …) says which revision it carries.
 
 ## What you can build today
 

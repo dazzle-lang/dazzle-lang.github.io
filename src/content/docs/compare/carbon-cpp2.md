@@ -27,7 +27,7 @@ That is also its limit. Keeping C++'s semantics keeps what comes with them: exce
 - **generics checked at the definition** and monomorphized by Dazzle, so a mistake is reported once, in your code;
 - **modules declared in a manifest**, with no headers and no include order;
 - **private by default**, enforced;
-- **no undefined behaviour in code without `unsafe`**, on one thread: references checked by `kills` clauses, every index checked, arithmetic defined.
+- **no undefined behaviour in code without `unsafe`**, on one thread or many: references checked by `kills` clauses, data races refused at compile time, every index checked, arithmetic defined.
 
 ## Carbon
 

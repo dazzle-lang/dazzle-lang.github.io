@@ -29,7 +29,7 @@ Dazzle is meant for the places C++ is used: games and engines, tools, real-time 
 | `public` by convention, `struct` members public by default | **Private by default**, enforced by the compiler |
 | Implicit numeric conversions | **None**: `as` casts you can see |
 | Signed overflow, division by zero and oversized shifts are undefined | **Defined**: overflow wraps, division by zero panics, a shift count is taken modulo the width |
-| Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, on one thread |
+| Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, data races included |
 | Function overloading and ADL | **One name, one symbol** |
 | Implicit constructors and conversion operators, anywhere | A type opts in with `impl ImplicitAs<T>`, and it converts **only when passed as an argument**, at most once |
 | `->` and `.` | `.` reaches through pointers on its own |

@@ -16,7 +16,7 @@ Warnings catch some of these mistakes, and sanitizers (`-fsanitize=undefined,add
 </Aside>
 
 <Aside type="caution" title="Where Dazzle's promise ends">
-A program with no `unsafe` has no undefined behaviour on one thread, so none of these can happen in it. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, at the C and C++ a program calls, and at threads, which Dazzle does not have yet. [Safety](/tour/safety/) has the rules and every edge.
+A program with no `unsafe` has no undefined behaviour, on one thread or many, so none of these can happen in it, and neither can a data race. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, and at the C and C++ a program calls. [Safety](/tour/safety/) has the rules and every edge.
 </Aside>
 
 ## Undefined behaviour in C++
