@@ -71,7 +71,7 @@ struct Level {
 }
 ```
 
-A result's `in` names that place's own bytes, not what it owns behind a pointer. So a change made through a result does not end it, and only references into what the change moves die:
+Every result that points says where with `in`: leaving it out is an error, and `dz fix` writes the narrowest place the body returns from. A result's `in` names that place's own bytes, not what it owns behind a pointer. So a change made through a result does not end it, and only references into what the change moves die:
 
 ```dz
 fn hero_of(w: &mut World) -> &mut Actor in w.hero { return &mut w.hero }

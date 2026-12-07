@@ -11,7 +11,7 @@ enum ErrorCode : u32 {
     TooLong
 }
 
-fn parse_name(text: &str) !-> &str {
+fn parse_name(text: &str) !-> &str in text {
     if text.byte_len == 0 {
         return error(ErrorCode::Empty as u32, "a name cannot be empty")
     }
