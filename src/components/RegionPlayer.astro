@@ -1,0 +1,712 @@
+---
+// The `region-steps` program run a step at a time, with its memory drawn beside it: once with
+// regions, as `dz` builds it, and once heap only, as `DZ_REGIONS=0` builds it.
+//
+// The steps are not recorded from a run: nothing in the runtime logs an allocation. They
+// replay the rules of the code that runs, and every size in them comes from there:
+//   - `std/memory/scope_arena.dz`: a region has no memory until its first allocation takes a
+//     64 KiB chunk (32 bytes of it a header); then an allocation is a bump, the last block
+//     grows where it is, a block left behind is kept as a spare, and the region ends all at
+//     once, its chunk back to the thread's pool.
+//   - `std/memory/heap.dz`: heap only, every block is a `malloc`, a resize a `realloc`, and
+//     each is freed on its own.
+//   - `std/collections/list.dz`: a list of 32-byte `String`s first holds 2, then doubles; a
+//     dropped list drops its elements, then frees its array.
+//   - `std/text/string.dz`: text longer than 15 bytes is a block of its own, 32 bytes here.
+// `dz placements` on the program (its capture) is where the compiler puts each value: the
+// text where the list lives, each list in its function's region.
+import { Code } from '@astrojs/starlight/components';
+import { snippet } from './snippets.js';
+
+const { dz } = snippet('region-steps');
+const program = dz.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+const lines = program.split('\n');
+
+// The lines the steps point at, checked against the program so an edit to it cannot leave
+// the animation pointing at the wrong line.
+const L = { noticeFn: 1, push: 2, noticeEnd: 3, previewFn: 5, preview: 6, previewCall: 7, previewPrint: 8, previewEnd: 9, main: 11, notices: 12, loop: 13, call: 14, showPreview: 16, print: 17, mainEnd: 18 };
+const expect: [number, string][] = [
+	[L.noticeFn, 'fn add_notice('],
+	[L.push, 'messages.push(String('],
+	[L.noticeEnd, '}'],
+	[L.previewFn, 'fn show_preview()'],
+	[L.preview, 'let mut preview = List<String>()'],
+	[L.previewCall, 'add_notice(&mut preview)'],
+	[L.previewPrint, 'println!'],
+	[L.previewEnd, '}'],
+	[L.main, 'fn main()'],
+	[L.notices, 'let mut notices = List<String>()'],
+	[L.loop, 'for _ in 0..5'],
+	[L.call, 'add_notice(&mut notices)'],
+	[L.showPreview, 'show_preview()'],
+	[L.print, 'println!'],
+	[L.mainEnd, '}'],
+];
+for (const [n, text] of expect) {
+	if (!lines[n - 1]?.includes(text)) {
+		throw new Error(`RegionPlayer: line ${n} of region-steps is "${lines[n - 1]}", not "${text}"`);
+	}
+}
+
+// --- The simulation. ---
+type BlockKind = 'header' | 'text' | 'array' | 'spare';
+type Block = { start: number; size: number; kind: BlockKind; fresh?: boolean };
+type Region = { state: 'empty' | 'live' | 'dying'; used: number; blocks: Block[] };
+type Loose = { id: number; size: number; kind: 'text' | 'array'; state: 'new' | 'live' | 'dying' };
+type Frame = { name: string; callLine?: number; region?: Region; loose?: Loose[]; dying?: boolean };
+type Counts = { malloc: number; realloc: number; free: number };
+// `line` is the line running, 0 for none; `callers`, the line each frame below the top was
+// called from; `busy`, whether the step changes memory, which the player holds longer.
+type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; caption: string; busy: boolean };
+type List = { owner: Frame; cap: number; texts: (Block | Loose)[]; array?: Block | Loose };
+
+const CHUNK_HEADER = 32;
+const STRING_TEXT = 32;
+const ELEMENT = 32;
+
+function simulate(regionsOn: boolean): Step[] {
+	const steps: Step[] = [];
+	const frames: Frame[] = [];
+	const counts: Counts = { malloc: 0, realloc: 0, free: 0 };
+	// Chunks a finished region gave back, kept by the thread for its next region.
+	let pool = 0;
+	let nextId = 1;
+
+	// A step shows memory as it is now; what was new in it is not new in the next, and what
+	// was freed in it is gone.
+	const snap = (line: number, caption: string, busy = false) => {
+		steps.push({
+			line,
+			callers: frames.slice(1).map((f) => f.callLine!),
+			frames: structuredClone(frames),
+			counts: { ...counts },
+			caption,
+			busy,
+		});
+		for (const f of frames) {
+			for (const b of f.region?.blocks ?? []) b.fresh = false;
+			if (f.loose) {
+				f.loose = f.loose.filter((b) => b.state !== 'dying');
+				for (const b of f.loose) b.state = 'live';
+			}
+		}
+	};
+	// A call: the frame is pushed as the function's first line runs. `add_notice` has no
+	// region: it allocates nothing of its own.
+	const call = (name: string, callLine: number | undefined, line: number, caption: string, owns: boolean) => {
+		const f: Frame = { name, callLine };
+		if (owns) {
+			if (regionsOn) f.region = { state: 'empty', used: 0, blocks: [] };
+			else f.loose = [];
+		}
+		frames.push(f);
+		snap(line, caption);
+		return f;
+	};
+	const inRegion = (f: Frame, size: number, kind: BlockKind): Block => {
+		const r = f.region!;
+		if (r.state === 'empty') {
+			r.state = 'live';
+			r.used = CHUNK_HEADER;
+			r.blocks.push({ start: 0, size: CHUNK_HEADER, kind: 'header', fresh: true });
+			if (pool > 0) pool--;
+			else counts.malloc++;
+		}
+		const b: Block = { start: r.used, size, kind, fresh: true };
+		r.used += size;
+		r.blocks.push(b);
+		return b;
+	};
+	const onHeap = (f: Frame, size: number, kind: Loose['kind']): Loose => {
+		const b: Loose = { id: nextId++, size, kind, state: 'new' };
+		f.loose!.push(b);
+		return b;
+	};
+
+	const addNotice = (list: List, callLine: number) => {
+		snap(callLine, 'Call add_notice.');
+		const self = call('add_notice', callLine, L.noticeFn, 'add_notice runs. It has no region: it allocates nothing of its own.', false);
+		const f = list.owner;
+		const where = `${f.name}'s region`;
+
+		if (regionsOn) {
+			const first = f.region!.state === 'empty';
+			list.texts.push(inRegion(f, STRING_TEXT, 'text'));
+			snap(L.push, `A 32-byte string, bumped in ${where}${first ? ', whose first allocation takes a 64 KiB chunk from the heap' : ''}.`, true);
+		} else {
+			counts.malloc++;
+			list.texts.push(onHeap(f, STRING_TEXT, 'text'));
+			snap(L.push, 'A 32-byte string: malloc.', true);
+		}
+
+		if (list.texts.length > list.cap) {
+			const size = list.cap === 0 ? 2 * ELEMENT : 2 * list.cap * ELEMENT;
+			list.cap = size / ELEMENT;
+			if (!regionsOn) {
+				const grown = !!list.array;
+				if (grown) {
+					(list.array as Loose).state = 'dying';
+					counts.realloc++;
+				} else {
+					counts.malloc++;
+				}
+				list.array = onHeap(f, size, 'array');
+				snap(L.push, grown ? `The list is full: realloc to ${size} bytes.` : `The list's first array, ${size} bytes: malloc.`, true);
+			} else if (!list.array) {
+				list.array = inRegion(f, size, 'array');
+				snap(L.push, `The list's first array, ${size} bytes, bumped in ${where}.`, true);
+			} else {
+				const old = list.array as Block;
+				if (old.start + old.size === f.region!.used) {
+					f.region!.used += size - old.size;
+					old.size = size;
+					old.fresh = true;
+					snap(L.push, `The list grows where it is, to ${size} bytes.`, true);
+				} else {
+					old.kind = 'spare';
+					old.fresh = true;
+					list.array = inRegion(f, size, 'array');
+					snap(L.push, `The list is full: a ${size}-byte array is bumped, and the old one is kept as a spare.`, true);
+				}
+			}
+		} else {
+			snap(L.push, 'The list has room: the push allocates nothing more.');
+		}
+		self.dying = true;
+		snap(L.noticeEnd, 'add_notice returns. The string stays in the list.');
+		frames.pop();
+	};
+
+	// A function's end: its region goes in one step, its chunk back to the thread's pool;
+	// heap only, a free for each block.
+	const leave = (list: List, line: number) => {
+		const f = frames[frames.length - 1];
+		f.dying = true;
+		if (regionsOn) {
+			f.region!.state = 'dying';
+			pool++;
+			snap(line, `${f.name} returns, and its region goes all at once.`, true);
+		} else {
+			for (const t of list.texts) {
+				(t as Loose).state = 'dying';
+				counts.free++;
+				snap(line, `${f.name} returns: free a string.`, true);
+			}
+			(list.array as Loose).state = 'dying';
+			counts.free++;
+			snap(line, `${f.name} returns: free the list's array.`, true);
+		}
+		frames.pop();
+	};
+
+	const main = call('main', undefined, L.main, regionsOn ? 'main starts, with an empty region.' : 'main starts.', true);
+	const notices: List = { owner: main, cap: 0, texts: [] };
+	snap(L.notices, 'An empty list allocates nothing.');
+	for (let i = 1; i <= 5; i++) {
+		snap(L.loop, `The loop, notice ${i} of 5.`);
+		addNotice(notices, L.call);
+	}
+	snap(L.loop, 'The loop is done.');
+
+	snap(L.showPreview, 'Call show_preview.');
+	const preview = call('show_preview', L.showPreview, L.previewFn, regionsOn ? 'show_preview starts, with an empty region of its own.' : 'show_preview starts.', true);
+	const previewList: List = { owner: preview, cap: 0, texts: [] };
+	snap(L.preview, 'Another empty list.');
+	addNotice(previewList, L.previewCall);
+	snap(L.previewPrint, 'It prints the notice.');
+	leave(previewList, L.previewEnd);
+	snap(L.print, 'It prints 5 notices.');
+	leave(notices, L.mainEnd);
+	if (regionsOn) {
+		counts.free += pool;
+		pool = 0;
+		snap(0, 'The program ends, and the thread frees the chunks its regions gave back.', true);
+	} else {
+		snap(0, 'The program ends.');
+	}
+	return steps;
+}
+
+const data = JSON.stringify({ on: simulate(true), off: simulate(false) });
+
+// Icons from Lucide (lucide.dev, ISC licence), inline so the page loads nothing for them.
+const icon = (paths: string) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const icons = {
+	restart: icon('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
+	back: icon('<path d="m15 18-6-6 6-6"/>'),
+	next: icon('<path d="m9 18 6-6-6-6"/>'),
+	play: icon('<polygon points="6 3 20 12 6 21 6 3"/>'),
+	pause: icon('<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>'),
+};
+---
+
+<figure class="region-player not-content" data-steps={data}>
+	<div class="bar">
+		<span class="modes" role="radiogroup" aria-label="Memory placement">
+			<button type="button" role="radio" aria-checked="true" data-mode="on">Regions</button>
+			<button type="button" role="radio" aria-checked="false" data-mode="off">Heap only</button>
+		</span>
+		<span class="counts" aria-label="Calls to the C heap"></span>
+		<span class="legend">
+			<span class="key k-heap">heap</span>
+			<span class="key k-region only-on">region</span>
+			<span class="key k-spare only-on">spare</span>
+			<span class="key k-dying">freed</span>
+		</span>
+	</div>
+	<div class="stage">
+		<div class="rp-code"><Code code={program} lang="dz" /></div>
+		<ol class="stack" aria-label="Call stack and memory"></ol>
+	</div>
+	<p class="sr-only caption" aria-live="polite"></p>
+	<div class="controls">
+		<button type="button" data-act="restart" aria-label="Start again" set:html={icons.restart} />
+		<button type="button" data-act="back" aria-label="Step back" set:html={icons.back} />
+		<button type="button" data-act="play" class="play" aria-label="Play"><span class="i-play" set:html={icons.play} /><span class="i-pause" set:html={icons.pause} /></button>
+		<button type="button" data-act="next" aria-label="Step forward" set:html={icons.next} />
+		<input type="range" min="0" value="0" aria-label="Step" />
+		<button type="button" data-act="speed" class="speed" aria-label="Playback speed">1×</button>
+	</div>
+</figure>
+
+<script>
+	type Block = { start: number; size: number; kind: string; fresh?: boolean };
+	type Region = { state: string; used: number; blocks: Block[] };
+	type Loose = { id: number; size: number; kind: string; state: string };
+	type Frame = { name: string; region?: Region; loose?: Loose[]; dying?: boolean };
+	type Counts = { malloc: number; realloc: number; free: number };
+	type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; caption: string; busy: boolean };
+
+	// How long a step stays: longer when memory changes in it.
+	const QUIET_MS = 650;
+	const BUSY_MS = 1100;
+	const SPEEDS = [0.5, 1, 2];
+
+	// 16 bytes a cell, 16 cells a row; a region shows the first 768 bytes of its chunk.
+	const CELL = 16;
+	const CELLS = 48;
+	const LABEL: Record<string, string> = { text: 'String', array: 'List', spare: '', header: '' };
+	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+	const regionHtml = (r: Region) => {
+		if (r.state === 'empty') return '<div class="region empty"></div>';
+		const cells: string[] = [];
+		for (let c = 0; c < CELLS; c++) {
+			const at = c * CELL;
+			const b = r.blocks.find((x) => at >= x.start && at < x.start + x.size);
+			if (!b) {
+				cells.push('<span class="cell"></span>');
+				continue;
+			}
+			const first = at === b.start;
+			const last = at + CELL >= b.start + b.size;
+			const cls = `cell ${b.kind}${b.fresh ? ' fresh' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`;
+			cells.push(`<span class="${cls}">${first ? LABEL[b.kind] : ''}</span>`);
+		}
+		return `<div class="region ${r.state}"><div class="cells">${cells.join('')}</div></div>`;
+	};
+	const looseHtml = (blocks: Loose[]) =>
+		`<div class="loose">${blocks
+			.map((b) => `<span class="block ${b.state}" style="grid-column: span ${b.size / CELL}">${LABEL[b.kind]}</span>`)
+			.join('')}</div>`;
+
+	for (const root of document.querySelectorAll<HTMLElement>('.region-player')) {
+		const all = JSON.parse(root.dataset.steps!) as { on: Step[]; off: Step[] };
+		let mode: 'on' | 'off' = 'on';
+		let at = 0;
+		let timer: number | undefined;
+		const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+		const slider = q<HTMLInputElement>('input[type=range]');
+		const play = q<HTMLButtonElement>('[data-act=play]');
+		const speedButton = q<HTMLButtonElement>('[data-act=speed]');
+		// The reader's pace: a click steps through the speeds, and the step on screen finishes
+		// at the new one, keeping the share of it already shown.
+		let speed = SPEEDS.indexOf(1);
+		let shownAt = 0;
+		speedButton.addEventListener('click', () => {
+			const was = stepMs();
+			speed = (speed + 1) % SPEEDS.length;
+			speedButton.textContent = `${SPEEDS[speed]}×`;
+			if (timer === undefined) return;
+			const done = Math.min(1, (performance.now() - shownAt) / was);
+			window.clearTimeout(timer);
+			shownAt = performance.now() - done * stepMs();
+			tick((1 - done) * stepMs());
+		});
+		const codeLines = [...root.querySelectorAll<HTMLElement>('.rp-code .ec-line')];
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+		const render = () => {
+			const steps = all[mode];
+			const s = steps[at];
+			slider.max = String(steps.length - 1);
+			slider.value = String(at);
+			codeLines.forEach((el, i) => {
+				el.classList.toggle('rp-current', i + 1 === s.line);
+				el.classList.toggle('rp-caller', s.callers.includes(i + 1));
+			});
+			const before = steps[at - 1]?.counts;
+			q('.counts').innerHTML = (['malloc', 'realloc', 'free'] as const)
+				.map((k) => `<span class="${before && before[k] !== s.counts[k] ? 'changed' : ''}"><code>${k}</code> ${s.counts[k]}</span>`)
+				.join('');
+			q('.stack').innerHTML = s.frames
+				.map((f, i) => {
+					const top = i === s.frames.length - 1;
+					const mem = f.region ? regionHtml(f.region) : f.loose ? looseHtml(f.loose) : '';
+					return `<li class="rp-frame${top ? ' top' : ''}${f.dying ? ' dying' : ''}"><code class="name">${esc(f.name)}</code><div class="mem">${mem}</div></li>`;
+				})
+				.join('');
+			q('.caption').textContent = s.caption;
+			root.classList.toggle('heap-only', mode === 'off');
+		};
+
+		const stop = () => {
+			if (timer !== undefined) window.clearTimeout(timer);
+			timer = undefined;
+			root.classList.remove('playing');
+			play.setAttribute('aria-label', 'Play');
+		};
+		function stepMs() {
+			return (all[mode][at].busy ? BUSY_MS : QUIET_MS) / SPEEDS[speed];
+		}
+		function tick(delay = stepMs()) {
+			timer = window.setTimeout(() => {
+				if (at >= all[mode].length - 1) return stop();
+				at++;
+				render();
+				shownAt = performance.now();
+				tick();
+			}, delay);
+		}
+		const start = () => {
+			if (at >= all[mode].length - 1) at = 0;
+			render();
+			shownAt = performance.now();
+			tick();
+			root.classList.add('playing');
+			play.setAttribute('aria-label', 'Pause');
+		};
+		const go = (n: number) => {
+			stop();
+			at = Math.max(0, Math.min(all[mode].length - 1, n));
+			render();
+		};
+
+		root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
+			b.addEventListener('click', () => {
+				mode = b.dataset.mode as 'on' | 'off';
+				root.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+				const playing = timer !== undefined;
+				stop();
+				at = 0;
+				render();
+				if (playing) start();
+			}),
+		);
+		q('[data-act=restart]').addEventListener('click', () => go(0));
+		q('[data-act=back]').addEventListener('click', () => go(at - 1));
+		q('[data-act=next]').addEventListener('click', () => go(at + 1));
+		play.addEventListener('click', () => (timer === undefined ? start() : stop()));
+		slider.addEventListener('input', () => go(Number(slider.value)));
+		render();
+		// Starts on its own once it is in view, unless the reader asked for less motion.
+		if (!reduced && 'IntersectionObserver' in window) {
+			const seen = new IntersectionObserver(
+				(entries) => {
+					if (entries.some((e) => e.isIntersecting)) {
+						seen.disconnect();
+						if (at === 0 && timer === undefined) start();
+					}
+				},
+				{ threshold: 0.5 },
+			);
+			seen.observe(root);
+		}
+	}
+</script>
+
+<!-- Global, under .region-player: the memory is markup the script writes, which scoped
+	styles would not reach. -->
+<style is:global>
+	.region-player {
+		--rp-heap: var(--sl-color-purple);
+		--rp-heap-low: var(--sl-color-purple-low);
+		--rp-region: var(--sl-color-green);
+		--rp-region-low: var(--sl-color-green-low);
+		--rp-dying: var(--sl-color-red);
+		--rp-dying-low: var(--sl-color-red-low);
+		--rp-run: var(--sl-color-accent);
+		--rp-run-low: var(--sl-color-accent-low);
+		container-type: inline-size;
+		margin-block: 1.25rem;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.8rem;
+		background: var(--sl-color-bg);
+
+		.bar {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.75rem;
+			align-items: center;
+			justify-content: space-between;
+			margin-block-end: 0.9rem;
+		}
+		.modes {
+			display: inline-flex;
+			border: 1px solid var(--sl-color-gray-5);
+			border-radius: 999px;
+			overflow: hidden;
+		}
+		.modes button {
+			padding: 0.25rem 0.9rem;
+			border: 0;
+			background: transparent;
+			color: var(--sl-color-gray-2);
+			font: inherit;
+			font-size: 0.85rem;
+			font-weight: 600;
+			cursor: pointer;
+		}
+		.modes button[aria-checked='true'] {
+			background: var(--sl-color-accent-low);
+			color: var(--sl-color-accent-high);
+		}
+		.legend {
+			display: inline-flex;
+			flex-wrap: wrap;
+			gap: 0.9rem;
+			font-size: 0.78rem;
+			color: var(--sl-color-gray-2);
+		}
+		.key {
+			display: inline-flex;
+			gap: 0.35rem;
+			align-items: center;
+		}
+		.key::before {
+			content: '';
+			width: 0.85rem;
+			height: 0.85rem;
+			border-radius: 3px;
+			border: 1px solid;
+		}
+		.key.k-heap::before { background: var(--rp-heap-low); border-color: var(--rp-heap); }
+		.key.k-region::before { background: var(--rp-region-low); border-color: var(--rp-region); }
+		.key.k-spare::before {
+			background: repeating-linear-gradient(135deg, var(--sl-color-gray-4) 0 2px, transparent 2px 4px);
+			border-color: var(--sl-color-gray-4);
+		}
+		.key.k-dying::before { background: var(--rp-dying-low); border-color: var(--rp-dying); border-style: dashed; }
+		&.heap-only .only-on { display: none; }
+
+		/* Code beside memory when the figure has room for both; memory under the code in the
+		   page's column. */
+		.stage {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 1rem;
+		}
+		@container (min-width: 64rem) {
+			.stage { grid-template-columns: auto minmax(0, 1fr); }
+		}
+		.rp-code .expressive-code { margin: 0; }
+		/* The line running, in the colour of the running frame, and fainter, the line each
+		   frame below it is waiting at. */
+		.ec-line {
+			transition: background-color 0.2s, box-shadow 0.2s;
+		}
+		.ec-line.rp-current {
+			background: color-mix(in srgb, var(--rp-run) 32%, transparent);
+			box-shadow: inset 4px 0 0 var(--sl-color-accent-high);
+		}
+		.ec-line.rp-caller {
+			background: color-mix(in srgb, var(--rp-run) 6%, transparent);
+			box-shadow: inset 2px 0 0 color-mix(in srgb, var(--rp-run) 45%, transparent);
+		}
+		.counts {
+			display: inline-flex;
+			gap: 0.9rem;
+			font-size: 0.75rem;
+			color: var(--sl-color-gray-3);
+		}
+		.counts code {
+			padding: 0;
+			background: none;
+			font-size: inherit;
+			color: inherit;
+		}
+		.counts .changed {
+			color: var(--sl-color-white);
+			animation: rp-flash 0.8s ease-out;
+		}
+
+		/* The stack grows down: main first, the running function last. */
+		.stack {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			min-height: 6rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+		.rp-frame {
+			display: grid;
+			grid-template-columns: 7.5rem minmax(0, 1fr);
+			gap: 0.6rem;
+			align-items: start;
+			margin: 0;
+		}
+		.rp-frame .name {
+			padding: 0.3rem 0.5rem;
+			border: 1px solid var(--sl-color-gray-5);
+			border-radius: 0.35rem;
+			background: none;
+			font-size: 0.8rem;
+		}
+		.rp-frame.top .name {
+			border-color: var(--rp-run);
+			background: var(--rp-run-low);
+		}
+		.rp-frame.dying .name {
+			border-color: var(--rp-dying);
+			border-style: dashed;
+			background: var(--rp-dying-low);
+		}
+
+		/* A region: dashed while it has no memory; once it has, the chunk it took from the heap,
+		   holding what was bumped in it. */
+		.region {
+			padding: 3px;
+			border: 1px solid var(--rp-heap);
+			border-radius: 0.4rem;
+			background: var(--rp-heap-low);
+		}
+		.region.empty {
+			height: calc(1.6rem + 8px);
+			border: 1px dashed var(--sl-color-gray-4);
+			background: none;
+		}
+		.region.dying {
+			border-color: var(--rp-dying);
+			border-style: dashed;
+			background: var(--rp-dying-low);
+			animation: rp-die 1.1s ease-in forwards;
+		}
+		.cells {
+			display: grid;
+			grid-template-columns: repeat(16, minmax(0, 1fr));
+			gap: 3px 0;
+		}
+		/* A block's cells join into one bar, with edges at its first and last cell. */
+		.cell {
+			height: 1.6rem;
+			border: 1px solid transparent;
+			border-inline-width: 0;
+			background: var(--sl-color-bg);
+			font-size: 0.68rem;
+			line-height: calc(1.6rem - 2px);
+			white-space: nowrap;
+			padding-inline-start: 3px;
+			color: var(--sl-color-white);
+			position: relative;
+		}
+		.cell.first {
+			z-index: 1;
+			border-inline-start-width: 1px;
+			border-start-start-radius: 3px;
+			border-end-start-radius: 3px;
+		}
+		.cell.last {
+			border-inline-end-width: 1px;
+			border-start-end-radius: 3px;
+			border-end-end-radius: 3px;
+		}
+		.cell.header { background: var(--sl-color-gray-5); border-color: var(--sl-color-gray-4); }
+		.cell.text, .cell.array { background: var(--rp-region-low); border-color: var(--rp-region); }
+		.cell.spare {
+			background: repeating-linear-gradient(135deg, var(--sl-color-gray-5) 0 3px, transparent 3px 6px);
+			border-color: var(--sl-color-gray-4);
+		}
+		.region.dying .cell:is(.header, .text, .array, .spare) {
+			background: var(--rp-dying-low);
+			border-color: var(--rp-dying);
+		}
+		.cell.fresh { animation: rp-flash 0.8s ease-out; }
+
+		/* Heap only: each block a malloc of its own, apart from the others. */
+		.loose {
+			display: grid;
+			grid-template-columns: repeat(16, minmax(0, 1fr));
+			gap: 4px;
+			min-height: calc(1.6rem + 2px);
+		}
+		.block {
+			height: 1.6rem;
+			padding-inline-start: 3px;
+			border: 1px solid var(--rp-heap);
+			border-radius: 3px;
+			background: var(--rp-heap-low);
+			font-size: 0.68rem;
+			line-height: calc(1.6rem - 2px);
+			white-space: nowrap;
+			overflow: hidden;
+			color: var(--sl-color-white);
+		}
+		.block.new { animation: rp-flash 0.8s ease-out; }
+		.block.dying {
+			border-color: var(--rp-dying);
+			border-style: dashed;
+			background: var(--rp-dying-low);
+			animation: rp-die 1.1s ease-in forwards;
+		}
+
+		.controls {
+			display: flex;
+			gap: 0.4rem;
+			align-items: center;
+			margin-block-start: 1rem;
+		}
+		.controls button {
+			display: inline-grid;
+			place-items: center;
+			width: 2.1rem;
+			height: 2.1rem;
+			padding: 0;
+			border: 1px solid var(--sl-color-gray-5);
+			border-radius: 0.4rem;
+			background: var(--sl-color-gray-6);
+			color: var(--sl-color-white);
+			cursor: pointer;
+		}
+		.controls button:hover { border-color: var(--sl-color-gray-3); }
+		.controls .play { border-color: var(--sl-color-accent); color: var(--sl-color-accent-high); }
+		.controls button > span { display: grid; }
+		.controls .i-pause { display: none; }
+		&.playing .controls .i-pause { display: grid; }
+		&.playing .controls .i-play { display: none; }
+		.controls .speed {
+			width: auto;
+			min-width: 2.8rem;
+			padding-inline: 0.5rem;
+			font-size: 0.8rem;
+			font-variant-numeric: tabular-nums;
+		}
+		.controls input {
+			flex: 1 1 8rem;
+			margin-inline-start: 0.4rem;
+			accent-color: var(--sl-color-accent);
+		}
+	}
+	@keyframes rp-flash {
+		from { filter: brightness(2); }
+	}
+	@keyframes rp-die {
+		to { opacity: 0.25; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.region-player :is(.cell.fresh, .block.new, .block.dying, .region.dying) { animation: none; }
+	}
+</style>

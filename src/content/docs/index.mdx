@@ -24,6 +24,7 @@ hero:
 
 import Gallery from '../../components/Gallery.astro';
 import ProofExample from '../../components/ProofExample.astro';
+import RegionPlayer from '../../components/RegionPlayer.astro';
 
 <span id="what-dazzle-is"></span>
 <span id="safe-code-without-a-borrow-checker"></span>
@@ -45,11 +46,11 @@ Dazzle specifies defined behavior for safe code on one thread. `unsafe` blocks a
 
 ## Memory placed by the compiler
 
-The same `add_notice` helper pushes a message into two lists owned by different functions.
+The same `add_notice` helper pushes a message into two lists owned by different functions. Each string goes in the region of the list it joins, and each region is reclaimed at once when its function returns. Switch to **Heap only** for the same run without regions.
 
-<ProofExample name="list-regions" showOutput={false} />
+<RegionPlayer />
 
-[Read the compiler’s placement report](/tour/memory-placement/#follow-the-call)
+[How the compiler places memory](/tour/memory-placement/)
 
 <span id="what-it-gives-you"></span>
 <span id="one-clause-for-everything-that-can-fail"></span>

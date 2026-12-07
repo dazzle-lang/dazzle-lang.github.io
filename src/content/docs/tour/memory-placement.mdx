@@ -3,8 +3,8 @@ title: Automatic memory placement
 description: Follow two calls to the same helper and see why each string is allocated in the region of the list it joins.
 ---
 
-import MemoryTimeline from '../../../components/MemoryTimeline.astro';
 import ProofExample from '../../../components/ProofExample.astro';
+import RegionPlayer from '../../../components/RegionPlayer.astro';
 import Terminal from '../../../components/Terminal.astro';
 
 `main` owns a list of notices. `show_preview` makes its own short-lived list. Both call `add_notice` to push the same text into their list.
@@ -28,6 +28,12 @@ The `String` site is inside `add_notice`. Its report says to use the home of `me
 
 </details>
 
+## Watch it run
+
+The same program, a step at a time, with `main` pushing five notices. Under the code is each function's memory. A region takes one chunk from the heap and bumps every allocation into it, and the function's return reclaims the whole region at once. Switch to **Heap only** to see the same run built with regions off, where every string and every array is a `malloc` and a `free` of its own.
+
+<RegionPlayer />
+
 <span id="when-a-label-outlives-the-frame"></span>
 
 ## When the receipt leaves checkout
@@ -36,8 +42,6 @@ In a separate example, a checkout function files a receipt in a register it was 
 
 <details>
 <summary>Read and try the register example</summary>
-
-<MemoryTimeline />
 
 <ProofExample name="receipt-transfer" showOutput={false} />
 

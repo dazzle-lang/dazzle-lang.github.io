@@ -29,7 +29,7 @@ const SNIPPETS = path.join(SITE, 'src/snippets');
 const REPO = path.resolve(process.env.DAZZLE_REPO ?? path.join(SITE, '../Dazzle'));
 const DZ = path.resolve(process.env.DZ ?? path.join(REPO, 'target/release/dz'));
 const COMPILERS = ['g++', 'clang++'];
-const PLACEMENT_EXAMPLES = new Set(['order-reference', 'list-regions', 'receipt-transfer']);
+const PLACEMENT_EXAMPLES = new Set(['order-reference', 'list-regions', 'receipt-transfer', 'region-steps']);
 
 
 if (!fs.existsSync(DZ)) {
