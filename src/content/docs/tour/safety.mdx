@@ -81,7 +81,7 @@ h.pack.push(5)          // moves the pack's array, not the `Actor` that `h` is
 h.hp = 3                // fine
 ```
 
-The body is held to it: returning an element of `w.hero.pack` there is an error, and the result says `in w.hero.pack@items`. A trait method has no body to say more, so it says `in self@*`, anywhere under `self`, and a `pub` function may too, to keep room to change.
+The body is held to it: returning an element of `w.hero.pack` there is an error, and the result says `in w.hero.pack@items`. A trait method has no body to say more, so it says `in self@*`, anywhere under `self`, and a `pub` function may too, to keep room to change. So does a function type, naming its parameter, `fn(w: &World) -> &Actor in w@*`, and every function stored in it is held to that.
 
 A struct that keeps a reference, such as an iterator or a guard, is a `view struct`, and names a tie for each thing it views. Its constructor says which tie each argument fills with `into`, and the struct is tied to those arguments and nothing else:
 
