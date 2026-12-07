@@ -37,6 +37,7 @@ Each part of the promise is a rule of the language, checked by the compiler or, 
 | An index past the end | Checked in every build, release included | [§5.3](/spec/05-types/#53-arrays-slices-and-strings) |
 | Arithmetic C++ leaves undefined | Defined: see [below](#arithmetic-is-defined) | [§5.1](/spec/05-types/#51-primitives) |
 | `x or unreachable` that is reached | It panics, in every build | [§9.4](/spec/09-errors-and-absence/#94-the-or-clause) |
+| Running out of stack, which C++ does not define | A panic, `panic: stack overflow`, on the main thread and any thread `spawn` starts. A frame larger than the guard page is touched a page at a time, so it cannot write past the stack's end, with GCC and clang on Linux and with MSVC | [§1.1](/spec/01-design-principles/#11-non-goals), [§9.8](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics) |
 | A static changed under a reference into it | A static is checked as a parameter is, and dropped at exit in an order a `drop` can rely on | [§7.7](/spec/07-declarations/#77-statics) |
 | C keeping a pointer to Dazzle memory | A C or C++ function that can be handed a pointer is vouched for in its library's recipe, and one that keeps the pointer is `unsafe` to call | [§15.2](/spec/15-c-interoperability/#152-what-maps-and-how) |
 
@@ -154,6 +155,8 @@ keeps  = ["ma_device_init"]       # the audio thread keeps the device it is give
 
 The claim is made once, in the manifest, where it can be reviewed, rather than at every call.
 
+What C cannot promise is asked for where it is used. A C union does not record which member was written last, so reading a `bool`, enum or pointer member needs `unsafe`. A function pointer may be null, so it is an optional, called through `or`. A result pointing into a raw pointer argument needs `unsafe`, since the pointer may be freed while the result is held. A callback may be called on a thread the library starts, so a `#[main_thread]` function is not given as one unless the recipe's `same_thread` says the library calls it only on the calling thread. [C and C++ libraries](/tour/cpp-interop/#which-calls-are-safe) has the rest, and what `frees` and `spans` add.
+
 ## Where the promise ends
 
 It ends where these rules do, and that is where to look for a bug:
@@ -162,7 +165,7 @@ It ends where these rules do, and that is where to look for a bug:
 - **The standard library's trusted code.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. Debug builds check those clauses at run time, and `[build] check_trusted = true` checks their elements too.
 - **The C a program calls**, and the `keeps` list its recipe vouches for.
 - **Threads, until they are finished.** A `parallel for`, a `parallel` block and `spawn` are checked so that what one thread writes no other touches ([Threads](/tour/threads/)). Some of it is still being built for 0.3, and one hole is known: a function given a `&mut` and a `&` to one value can write through one and read through the other at the same time ([what is not built yet](/tour/threads/#what-is-not-built-yet)).
-- **Running out of stack**, which C++ does not define; on every platform Dazzle targets, it ends the program.
+- **A frame larger than the stack's guard page, built by TCC or Apple's clang.** Neither can touch such a frame a page at a time, so its first write past the stack's end may land in other memory instead of being caught as an overflow.
 
 The compiler's own test suite builds every test program under AddressSanitizer and UndefinedBehaviorSanitizer, so a hole in these rules shows up there.
 

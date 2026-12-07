@@ -245,6 +245,8 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
 
 The attribute is checked against the body both ways, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic, a `Mutex` or a `Once`), and nor does one that is `#[thread_local]`.
 
+A callback handed to a C library may be called on a thread the library starts, as an audio library's is, so a `#[main_thread]` function cannot be given as one. The recipe's `same_thread` names the callbacks a library calls only on the thread that called it, such as a window library's key callback, and those may be `#[main_thread]`.
+
 ## Threads of their own, atomics and a mutex
 
 `spawn(entry, args…)` runs `entry(args…)` on a new thread and returns a `Thread`, whose `join()` waits for it. It takes any number of arguments, each of its own type, through a [type parameter pack](/tour/types-and-generics/#any-number-of-types-packs); they move to the thread, so each must be `Send`. A thread shares what it finds through an **`Atomic<T>`**, for a `bool` or an integer, or a **`Mutex<T>`**, whose `lock()` returns a guard that unlocks when it is dropped:

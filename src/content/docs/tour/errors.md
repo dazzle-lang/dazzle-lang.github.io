@@ -143,7 +143,7 @@ An optional can be asked about without taking it apart: `hp == none` is whether 
 
 Most things that go wrong in a game are not recoverable and should not be modelled as errors. `panic!("…")` aborts with a message, the source location and, in debug builds, a stack trace.
 
-- **Panics are for:** out-of-bounds indexing, integer division by zero, failed assertions, exhausted fixed-size pools, violated invariants.
+- **Panics are for:** out-of-bounds indexing, integer division by zero, failed assertions, exhausted fixed-size pools, violated invariants, and running out of stack, which says `panic: stack overflow`.
 - **Errors are for:** I/O, parsing, user-supplied data, and anything crossing a boundary you do not control.
 
 Allocation failure is a panic by default, so ordinary code does not carry `or return` on every line; code that does need to handle running out of memory calls `try_alloc`. Neither a panic nor an error ever becomes a C++ exception, and a C++ exception that reaches Dazzle from a library is a panic at the call that reached it.

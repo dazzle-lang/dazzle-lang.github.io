@@ -49,6 +49,12 @@ Functions, structs, unions, enums, array members and bit-fields, callbacks, `#de
 
 A member keeps what C and C++ say of it. A constant written to a bit-field must fit its width, as one written to an `i8` must. A `const` member is set by a literal and read-only after it. A member of a class packed to one byte has no address to take, as a bit-field has none, since it may sit at any address; it is read by value.
 
+A C union records nothing about which member was written last, so reading a member that not every bit pattern is, a `bool`, an enum, a pointer, a function or a struct holding one, needs `unsafe`. A number member, or a number inside a struct member such as SDL's `ev.key.key`, is safe to read, and writing any member is safe.
+
+A function pointer in a struct field, a parameter or a result may be null in C, so it is an optional, `(fn(i32))?`: a field a literal leaves out holds `none`, and calling one is written through `or` or `if let`, `(cfg.on_tick or return)(3)`. A Dazzle function is given where C wants one, `config.dataCallback = fill`. A loader's pointers, held in a global or named by a macro as OpenGL's `glClear` is, are plain functions, called as written.
+
+`g[i]` on a C++ class calls its `operator[]`. One that is not `const` may grow the object, as `std::map`'s does, so a reference into `g` taken before it is not used after it; through a `&g`, the `const` one is called and several elements can be held at once.
+
 A variadic function of `printf`'s kind, such as `SDL_Log`, takes one text where its format was, and the call passes it after a `"%s"`, so a `%` in it is printed rather than read as a specifier: pass it `format!("{} fps", fps)`. Formatting stays on the Dazzle side, where `format!` checks it as it compiles.
 
 Not imported yet: other variadic functions and function-like macros, which `dz api` lists with the reason.
@@ -62,6 +68,14 @@ Importing a header only teaches the compiler what exists. Whether a call into it
 - **With `keeps`, every such function is safe to call except the ones it lists**, which keep a pointer past the call and stay `unsafe`. `keeps = []` says none do; miniaudio's recipe lists `ma_device_init`, whose audio thread keeps the device it is given.
 
 The claim is made once, in the manifest, where `grep` finds it, rather than with an `unsafe` at every call. [Safety](/tour/safety/) has the rest of what safe code promises.
+
+What a header says is checked too, and a recipe can say what a header cannot:
+
+- **`null` for a parameter marked `nonnull`** or `_Nonnull` is refused.
+- **A result that points into a raw pointer argument**, `c::first_score(p) or return`, needs `unsafe`: `p` may be freed while the result is held.
+- **`frees = ["free_person"]`** makes the handle given to `free_person` gone after the call, as a moved value is, so using it again is refused.
+- **`spans = ["fill_n(out, n)"]`** turns a pointer and its length into one slice parameter, `c::fill_n(&mut xs, 1)`, so the two cannot disagree.
+- **A callback may be called on any thread** the library starts, so a `#[main_thread]` function is refused as one. **`same_thread = ["glfwSetKeyCallback", "sapp_desc.frame_userdata_cb"]`** names the callbacks a library calls only on the thread that called it, by the function that takes one or the field that holds one; those may touch main-thread state.
 
 ## Bigger libraries
 
@@ -106,8 +120,8 @@ ImGui::End()
 Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern "C"` function over each function, method and constructor the header declares, and compiles them with the C++ compiler that goes with the C one (`clang++` for `clang`). The C program calls those wrappers.
 
 - **The whole header is wrapped, once.** The wrappers are kept in a per-user cache, so the first build of ImGui compiles them all, in parallel, and calling a function the program never called before, such as `ImGui::Button`, compiles nothing. Another project using the same library reuses them.
-- **A class is a value.** Its C side is a struct of the same size and layout, so it sits in a field or a `List` and its public fields are read without a call. A class C++ cannot move by copying its bytes is kept on the heap instead, which a program does not see.
-- **A class with a destructor is move-only**, and Dazzle runs the destructor when it drops it, so a C++ resource is freed once, like any Dazzle one.
+- **A class is a value.** Its C side is a struct of the same size and layout, so it sits in a field or a `List` and its public fields are read without a call. Only a class C++ calls trivially copyable is moved by copying its bytes. Any other, one with a vtable, a copy or move constructor of its own, or one that keeps its own address, is kept on the heap, and moving it moves the pointer, so the object stays where its constructor built it. A program does not see the difference, and a reference C++ returns to one, `system.GetBodyInterface()`, is used as any other.
+- **A class with a destructor is move-only**, and Dazzle runs the destructor when it drops it, so a C++ resource is freed once, like any Dazzle one. A class kept on the heap is move-only too: `=` moves it, and copying is whatever the class's own methods offer.
 - **Templates** are named by the instances a project wants, `"shapes::Pair<int>" = "IntPair"` under `[cpp.instantiate]`, and each is an ordinary type, which a class's `Pair<int>` field is too. A function template's instance is named the same way, `"shapes::biggest<int>" = "biggest_i32"`, and is a function; a member function template's, `"shapes::Scaler::scaled<int>" = "scaled_i32"`, is a method of its class, `scaler.scaled_i32(5)`.
 - **C++'s standard library stays in C++.** A function, method or field that takes or returns a `std::string`, a `std::vector` or another standard library type is left out of the import, and a program that names it is told why. A `std::string` owns memory only its destructor frees, which neither Dazzle's placement nor its ties could follow, and turning one into a `String` would copy on every call. Three things cross, because none of them owns anything: a `std::string_view` parameter takes a `str` or a `String`, a `std::span<const T>` parameter takes a slice, neither copied, and a `std::string*` is a handle you hold and pass back, written `lib::std::string`, as is a pointer to a template's instance, `std::vector<int>*` written `lib::std::vector<i32>`. The rest is reached through a few lines of C++ of your own, listed in the recipe's `sources`, which take and give back only those. The error's help writes their declarations for you to start from ([§15.6](/spec/15-c-interoperability/#156-how-a-c-header-is-reached)):
 
@@ -122,7 +136,8 @@ Dazzle's output is C, which cannot read a C++ header, so `dz` writes an `extern 
   ```
 
 - **A C++ exception is a panic.** One that reaches Dazzle from a library ends the program as any bug does, naming the C++ function, what it threw and the Dazzle line that called it: ``panic: C++ exception from `thrower::Gauge::read`: over the limit``. A destructor or a default constructor that throws is a panic too, naming it, with no line, since no call to it is written. It costs nothing where nothing throws.
-- **A C++ class with virtual functions or a constructor of its own is made by a constructor**, `imgui::ImVec2(16, 16)`, never a literal, which would leave out its vtable or skip what the constructor does. One with virtual functions and no constructor written has the default one C++ gives it, `shapes::Poly()`. A declaration with no value, `let p: shapes::Poly`, a struct field left to its default and the new elements of `List::resize` are made by the default constructor too, as `T()` makes them in C++; a class with none, an abstract one among them, has no default and must be given a value. A class with a reference member is made only by a constructor, and the member is not a field.
+- **A literal of a C++ class gives what C++'s `T{}` would.** A field it leaves out holds the member's initialiser, so `WithDefaults{ used: 1 }` of `struct WithDefaults { int cap = 16; int used = 0; }` has `cap` 16; only a member with no initialiser starts at zero.
+- **A C++ class that a literal cannot build is made by a constructor**, `imgui::ImVec2(16, 16)`, and its literal is refused: one with virtual functions, a constructor of its own, a private or protected data member, or a member or base that is itself made only by a constructor. A literal would leave out its vtable, skip what the constructor does or write what C++ keeps private. One with no constructor written has the default one C++ gives it, `shapes::Poly()`. A declaration with no value, `let p: shapes::Poly`, a struct field left to its default and the new elements of `List::resize` are made by the default constructor too, as `T()` makes them in C++; a class with none, an abstract one among them, has no default and must be given a value. A class with a reference member is made only by a constructor, and the member is not a field.
 - **A Dazzle struct does not inherit a C++ class.** A library that calls back through virtual functions, as Jolt's `ContactListener` does, is given a class written in a little C++ of your own that forwards each to a Dazzle function and the state you hand it. When a struct names a C++ class as its base, the error writes that class for you to start from, and the [Jolt example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/jolt) counts contacts this way.
 
 What crosses a wrapper is what crosses any C call, so the [rules for which calls are safe](#which-calls-are-safe) are the same, and `keeps` vouches for a C++ library as it does for a C one.
