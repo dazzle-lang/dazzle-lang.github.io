@@ -1,8 +1,10 @@
 ---
-// The whole-program benchmarks: one run per version of Dazzle in src/data/benchmarks/, one
-// JSON file each, as `tools/bench_programs.py --json` in the Dazzle repository writes them,
-// plus the version, the date, the commit and a one-line summary. The newest is the language
-// as it is being built, `version: "current"`. `view="latest"` draws the newest run;
+// The whole-program benchmarks: one run per released version of Dazzle in
+// src/data/benchmarks/, one JSON file each, as `tools/bench_programs.py --json` in the Dazzle
+// repository writes them, with the version, the date, the commit and a one-line summary. On
+// `/next/` the newest is the language as it is being built, `version: "current"`, which
+// `scripts/sync.mjs` writes to generated/benchmarks/ from the Dazzle repository's last
+// recorded run. `view="latest"` draws the newest run;
 // `view="versions"` sets the versions side by side, so what a release changed shows up as a
 // change in the ratios. `view="build"` draws the newest run's build times and build memory
 // in one `mode`: the run's own, release, or debug, which adds Dazzle built by its own TCC.
@@ -11,7 +13,10 @@ interface Props {
 	mode?: 'release' | 'debug';
 }
 
-const files = import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true });
+const files = {
+	...import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true }),
+	...import.meta.glob('../../generated/benchmarks/*.json', { import: 'default', eager: true }),
+};
 // In the order they were run: by date, then by `time` (HH:MM) for runs on the same day,
 // whose commit hashes say nothing about order.
 const order = (r) => `${r.date} ${r.time ?? ''} ${r.commit}`;

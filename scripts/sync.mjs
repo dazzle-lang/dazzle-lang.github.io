@@ -205,6 +205,43 @@ for (const example of fs.readdirSync(path.join(REPO, 'examples'))) {
 	}
 }
 
+// The benchmarks page's newest point: the last whole run recorded in the Dazzle repository
+// (`tools/bench_programs.py --record` writes `tests/bench_programs/latest.json`), shown as
+// the language as it is being built, so the page follows every recorded run with nothing
+// copied by hand. Only on `/next/`: a release's page shows the runs made at the releases,
+// in `src/data/benchmarks/`. A run older than the newest of those is left out, since the
+// release measured after it says more.
+const OUT_BENCH = path.join(OUT_GENERATED, 'benchmarks');
+fs.rmSync(OUT_BENCH, { recursive: true, force: true });
+const latestRun = path.join(REPO, 'tests/bench_programs/latest.json');
+if (channel === 'next' && fs.existsSync(latestRun)) {
+	const run = JSON.parse(fs.readFileSync(latestRun, 'utf8'));
+	const when = (r) => `${r.date} ${r.time ?? ''}`;
+	const released = fs
+		.readdirSync(path.join(SITE, 'src/data/benchmarks'))
+		.filter((f) => f.endsWith('.json'))
+		.map((f) => when(JSON.parse(fs.readFileSync(path.join(SITE, 'src/data/benchmarks', f), 'utf8'))))
+		.sort();
+	if (run.version !== 'current') {
+		console.error(`sync: ${latestRun} is version ${run.version}, not "current"; left out`);
+	} else if (released.length && when(run) <= released.at(-1)) {
+		console.error(`sync: the last run recorded (${run.date}) is older than the newest release's; left out`);
+	} else {
+		fs.mkdirSync(OUT_BENCH, { recursive: true });
+		fs.writeFileSync(path.join(OUT_BENCH, 'current.json'), JSON.stringify(run));
+	}
+}
+// And where regions keep their memory, against the heap and the last release, one run per
+// operating system (`tools/bench_memory.py --record` writes `memory-<system>.json`). Read
+// from the tree the pages are, so a release's site shows the runs its tag holds.
+const OUT_MEMORY = path.join(OUT_GENERATED, 'memory');
+fs.rmSync(OUT_MEMORY, { recursive: true, force: true });
+const memoryDir = path.join(REPO, 'tests/bench_programs');
+for (const file of fs.readdirSync(memoryDir).filter((f) => /^memory-[a-z]+\.json$/.test(f))) {
+	fs.mkdirSync(OUT_MEMORY, { recursive: true });
+	fs.copyFileSync(path.join(memoryDir, file), path.join(OUT_MEMORY, file));
+}
+
 // The installers, served from the site's root so the one-liners on the install page are
 // short: `curl -fsSL https://dazzle-lang.github.io/install.sh | sh`. They download the
 // latest GitHub release, so the site never carries a compiler of its own. They are the

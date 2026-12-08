@@ -1,0 +1,86 @@
+---
+// Where regions keep their memory: each program built with every value on the heap, by the
+// last release, and as the language is being built, one table per operating system. Read
+// from the Dazzle repository's `tests/bench_programs/memory-<system>.json`, which
+// `tools/bench_memory.py --record` writes and `scripts/sync.mjs` copies to generated/memory/
+// on `/next/`. Nothing is drawn where there is no such run.
+
+const files = import.meta.glob('../../generated/memory/*.json', { import: 'default', eager: true });
+const SYSTEMS = { windows: 'Windows', linux: 'Linux', macos: 'macOS' };
+const runs = Object.values(files).sort((a, b) =>
+	Object.keys(SYSTEMS).indexOf(a.system) - Object.keys(SYSTEMS).indexOf(b.system),
+);
+const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
+
+// A build as a reader names it: the heap, a release by its number, or the language as it is
+// being built. Runs made before the builds were named for the page called them otherwise.
+const ALIASES = { heap: 'Heap only', current: 'Current', now: 'Current', stack: 'Current', v040: '0.4' };
+const label = (b) => ALIASES[b] ?? b;
+const mib = (kib) => (kib / 1024).toFixed(1);
+const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)} k` : `${n}`);
+
+const tables = runs.map((run) => {
+	const regions = run.builds.filter((b) => b !== 'heap');
+	const programs = [...new Set(run.results.map((r) => r.program))];
+	const cell = (p, b) => run.results.find((r) => r.program === p && r.build === b);
+	return { run, regions, programs, cell };
+});
+---
+
+{
+	tables.map(({ run, regions, programs, cell }) => (
+		<>
+			<h3>{SYSTEMS[run.system] ?? run.system}</h3>
+			<div class="memory-table">
+				<table>
+					<thead>
+						<tr>
+							<th rowspan="2">Program</th>
+							<th colspan={regions.length}>Run time, heap = 1</th>
+							<th colspan={regions.length + 1}>Peak memory, MiB</th>
+							<th colspan={regions.length + 1}>Page faults</th>
+						</tr>
+						<tr>
+							{regions.map((b) => <th>{label(b)}</th>)}
+							{run.builds.map((b) => <th>{label(b)}</th>)}
+							{run.builds.map((b) => <th>{label(b)}</th>)}
+						</tr>
+					</thead>
+					<tbody>
+						{programs.map((p) => (
+							<tr>
+								<td><code>{p}</code></td>
+								{regions.map((b) => <td>{cell(p, b)?.ratio.toFixed(2)}</td>)}
+								{run.builds.map((b) => <td>{cell(p, b) && mib(cell(p, b).peak_kib)}</td>)}
+								{run.builds.map((b) => <td>{cell(p, b) && count(cell(p, b).faults)}</td>)}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="memory-note">
+				{run.machine.cpu}, built by <code>{run.machine.cc}</code>; the median of {run.runs} runs, peak the largest. Current is Dazzle at <a href={COMMIT + run.commit}>{run.commit}</a>, {run.date}.
+			</p>
+		</>
+	))
+}
+
+<style>
+	.memory-table {
+		overflow-x: auto;
+	}
+	.memory-table td:not(:first-child),
+	.memory-table th {
+		text-align: right;
+		white-space: nowrap;
+	}
+	.memory-table th[colspan] {
+		text-align: center;
+	}
+	.memory-table th[rowspan] {
+		text-align: left;
+	}
+	.memory-note {
+		font-size: var(--sl-text-sm);
+	}
+</style>

@@ -4,6 +4,7 @@ description: Nine whole programs, each written in Dazzle, C++ and Rust, built wi
 ---
 
 import Benchmarks from '../../../components/Benchmarks.astro';
+import MemoryBench from '../../../components/MemoryBench.astro';
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 How fast is Dazzle compared with C++? Single constructs say little, because an indexed load compiles to the same instruction in both. These are whole programs instead. Each one is written idiomatically in Dazzle, C++ and Rust, the first two built at the same optimisation level by the same compiler, clang or GCC, and timed from start to finish. Dazzle compiles to C from 0.4 on, so its half is built by `clang` or `gcc` where the C++ half is built by `clang++` or `g++`; 0.1 to 0.3 compiled to C++, and their halves were built by the same C++ compiler.
@@ -22,7 +23,7 @@ Every version prints a checksum over its whole result, and a run whose versions 
 
 ## The latest run
 
-0.4 as it was released, measured at its tag and compiled to C: how fast each program runs, and how long it takes to build and how much memory the build needs, in debug, what someone working on a program waits for, and in release. How each version did is [below](#version-by-version).
+The newest run, compiled to C: the language as it is being built, the last run recorded on `master` (its commit is under each chart), or, where none has been since the last release, that release measured at its tag. How fast each program runs, and how long it takes to build and how much memory the build needs, in debug, what someone working on a program waits for, and in release. How each version did is [below](#version-by-version).
 
 <Tabs syncKey="bench-view">
 <TabItem label="Run time">
@@ -128,9 +129,15 @@ Two of the game's systems are why it exists. One nests a query inside a query ov
 
 In the latest run Dazzle takes 0.43–0.54× the time of the two versions that keep the nested queries' shape. Against the one written as index loops, which gives that shape up, it takes 1.16× with clang and 0.92× with g++.
 
+## Where regions keep their memory
+
+The runs above compare Dazzle with C++ and Rust. These compare Dazzle with itself: each program built with every value on the heap (`[build] regions = false`), by the last release, and as the language is being built, measured for run time, peak memory and page faults. A page fault is the system handing a process a page of memory it touched for the first time, about a microsecond each, and they are what a frame that builds large temporaries pays for when its memory is given back and fetched again every frame. `frame_systems` runs several systems a frame whose temporaries come and go, `frame_temps` fills fresh lists every frame, `short_threads` starts 20,000 short threads, and `parse_then_build` parses a large input in one region and then builds its result. Each table is the last run recorded on that system, and follows the repository by itself ([how](#adding-a-run)).
+
+<MemoryBench />
+
 ## Version by version
 
-One run for each version, made at its release's tag: 0.1, 0.2 and 0.3, each compiled to C++, and 0.4, compiled to C ([why C](/start/why-dazzle/#why-compile-to-c)). The suite grew with the versions, so a program added later has no figure for the versions before it.
+One run for each version, made at its release's tag: 0.1, 0.2 and 0.3, each compiled to C++, and 0.4, compiled to C ([why C](/start/why-dazzle/#why-compile-to-c)); then Current, the language as it is being built, from the last run recorded on `master`. The suite grew with the versions, so a program added later has no figure for the versions before it.
 
 <Benchmarks view="versions" />
 
@@ -189,7 +196,7 @@ Every gap the first runs showed had a known cause in the standard library or the
 
 ### After 0.4
 
-Not yet in a run:
+Since 0.4, in the Current run where it has one:
 
 - **A frame's temporaries cost no `malloc`, and few page faults.** A region's memory no longer comes from the C heap. Each thread reserves one range of address space, its region stack, the first time it opens a region; every region on the thread bumps its allocations onto the top of it, and a region's end brings the top back down past it in one step. The stack keeps the memory a recurring region used, so a frame's temporaries do not fault their pages in again every frame, and gives back what a one-off region used, such as a level loaded once. On Windows, where the heap hands a block above about a MiB straight back to the system, a frame of several systems whose temporaries come and go (`frame_systems`) took 1.6 million page faults in 600 frames with 0.4 and takes 12.7 thousand, and its frames 9.8 ms at the median and 61.5 at the 99th percentile, from 12.1 and 71.7. Filling fresh lists every frame (`frame_temps`) takes a third of the heap's time, where 0.4 took 0.99 of it. On Linux, against 0.4: `frame_systems` 0.91 of the heap's time, from 0.98; the parser and evaluator 0.78, from 0.84; the JSON reader and writer 0.71, from 0.77; slower nowhere but N-body gravity, by 1%. It also holds less memory where 0.4 held more. A program that parses a large input in one region and then builds its result from it peaks at 212 MiB, the heap's 209, where 0.4 took 324. A server that has answered a few large requests holds 6.1 MiB once they have passed, where 0.4 held 30.8 and the same server in Rust 13.0, since a region that grew for one request gives the memory back after 16 ordinary ones, counted in requests, never on a timer. What it costs is peak memory where a region recurs, since what the stack keeps is what saves the faults: `frame_systems` 21.2 MiB on Linux, against the heap's 17.6. The Windows figures above were measured before the stack's last changes; in that run, the JSON reader and writer was 7% slower than with 0.4, which Linux does not show ([D-0156](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0156-where-region-memory-comes-from.md)).
 
@@ -197,11 +204,15 @@ Not yet in a run:
 
 ## Adding a run
 
-Each version keeps one run: the released ones their own, made at the release's tag, and the language as it is being built the latest, `version: "current"`, which a new run replaces. At a release, the current run is made again at the tag and takes the version's number. Run the suite on a quiet machine, from a Dazzle checkout at the commit being measured, and write its JSON into this site's `src/data/benchmarks/`:
+The Current run is never copied here by hand. Any whole run of the suite recorded in the Dazzle repository writes itself, with its version, date, commit and summary, to `tests/bench_programs/latest.json`, and this site's build reads that file from `master` on every deploy, daily and on each push, so the chart follows the last run recorded. Run it on a quiet machine, from a Dazzle checkout at the commit being measured, and commit what it writes:
 
 ```bash
 cargo build --release -p dz
-python tools/bench_programs.py --json ../dazzle-lang.github.io/src/data/benchmarks/2026-12-02-abc1234.json
+python tools/bench_programs.py --record
 ```
 
-The Dazzle half is built through C, with the C compiler of each C++ compiler's family (clang for clang++, gcc for g++); 0.1 to 0.3 built it through C++. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. The debug build with Dazzle's own TCC is measured when a TCC is beside `dz`, as a release lays it out: `python tools/release.py tcc --target <target> --out build/tcc` builds one, and its `lib/tcc/` goes in `target/release/lib/`. Every build's memory is measured on Linux. Then add `version`, `date`, `time`, `commit` and a one-line `summary` at the top of the file, and delete the run it replaces. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.
+The memory tables are the same: `python tools/bench_memory.py --record --build current=target/release/dz --build 0.4=<0.4's dz>` writes `tests/bench_programs/memory-<system>.json`, one file for each operating system, which the build reads as it reads the rest.
+
+At a release, the suite is run at the tag with `--version 0.5 --json <file>`, and that file goes in this site's `src/data/benchmarks/`, where it stays as the release's own run; a Current run older than it is no longer shown.
+
+The Dazzle half is built through C, with the C compiler of each C++ compiler's family (clang for clang++, gcc for g++); 0.1 to 0.3 built it through C++. It needs `cargo` on the path for the Rust halves, which the JSON holds under `rust`, with their build times. The debug build with Dazzle's own TCC is measured when a TCC is beside `dz`, as a release lays it out: `python tools/release.py tcc --target <target> --out build/tcc` builds one, and its `lib/tcc/` goes in `target/release/lib/`. Every build's memory is measured on Linux. Runs are only comparable on the same machine and compilers, so a run on new hardware should say so in its summary, and the versions before it be measured again there.
