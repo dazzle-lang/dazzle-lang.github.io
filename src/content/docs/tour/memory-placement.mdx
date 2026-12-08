@@ -30,7 +30,7 @@ The `String` site is inside `add_notice`. Its report says to use the home of `me
 
 ## Watch it run
 
-The same program, a step at a time, with `main` pushing five notices. Under the code is each function's memory. A region takes one chunk from the heap and bumps every allocation into it, and the function's return reclaims the whole region at once. Switch to **Heap only** to see the same run built with regions off, where every string and every array is a `malloc` and a `free` of its own.
+The same program, a step at a time, with `main` pushing five notices. Under the code is each function's memory. Each thread keeps one stack for its regions, reserved the first time one of them allocates. A region bumps every allocation onto the top of that stack, and the function's return brings the top back down past the whole region at once. Switch to **Heap only** to see the same run built with regions off, where every string and every array is a `malloc` and a `free` of its own.
 
 <RegionPlayer />
 
