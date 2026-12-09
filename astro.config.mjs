@@ -97,8 +97,10 @@ export default defineConfig({
 			editLink: { baseUrl: 'https://github.com/dazzle-lang/dazzle-lang.github.io/edit/master/' },
 			// Every page says when it last changed, so a reader can tell how current it is: a
 			// hand-written page from this repository's history, a generated one from the
-			// Dazzle repository's, which `scripts/sync.mjs` writes into its frontmatter.
+			// Dazzle repository's, which `scripts/sync.mjs` writes into its frontmatter. The
+			// benchmarks page's follows the newest run it shows (`src/routeData.ts`).
 			lastUpdated: true,
+			routeMiddleware: './src/routeData.ts',
 			components: {
 				Hero: './src/components/HomeHero.astro',
 				// Which Dazzle the pages are about: a notice on the development docs, and

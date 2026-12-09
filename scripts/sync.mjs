@@ -231,6 +231,16 @@ if (channel === 'next' && fs.existsSync(latestRun)) {
 		fs.writeFileSync(path.join(OUT_BENCH, 'current.json'), JSON.stringify(run));
 	}
 }
+// The last run recorded on Windows, run time and peak memory only (`tools/bench_programs.py
+// --runs-only --record` writes `tests/bench_programs/runs-windows.json`), shown in a tab of its
+// own beside the Linux run. Only on `/next/`, as the Linux run is.
+const OUT_BENCH_WINDOWS = path.join(OUT_GENERATED, 'benchmarks-windows');
+fs.rmSync(OUT_BENCH_WINDOWS, { recursive: true, force: true });
+const windowsRun = path.join(REPO, 'tests/bench_programs/runs-windows.json');
+if (channel === 'next' && fs.existsSync(windowsRun)) {
+	fs.mkdirSync(OUT_BENCH_WINDOWS, { recursive: true });
+	fs.copyFileSync(windowsRun, path.join(OUT_BENCH_WINDOWS, 'current.json'));
+}
 // And where regions keep their memory, against the heap and the last release, one run per
 // operating system (`tools/bench_memory.py --record` writes `memory-<system>.json`). Read
 // from the tree the pages are, so a release's site shows the runs its tag holds.
