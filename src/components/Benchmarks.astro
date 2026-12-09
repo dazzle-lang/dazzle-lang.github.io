@@ -6,9 +6,13 @@
 // `view="versions"` sets the versions side by side, so what a release changed shows up as a
 // change in the ratios. `view="build"` draws the newest run's build times and build memory
 // in one `mode`: the run's own, release, or debug, which adds Dazzle built by its own TCC.
+// `system="windows"` draws the `latest` view from the last run recorded on Windows instead,
+// run time and peak memory only (`bench_programs.py --runs-only`), which `scripts/sync.mjs`
+// writes to generated/benchmarks-windows/ on `/next/`.
 interface Props {
 	view: 'latest' | 'build' | 'versions';
 	mode?: 'release' | 'debug';
+	system?: 'linux' | 'windows';
 }
 
 const files = import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true });
@@ -18,7 +22,18 @@ const order = (r) => `${r.date} ${r.time ?? ''} ${r.commit}`;
 const runs = Object.values(files).sort((a, b) => (order(a) < order(b) ? -1 : 1));
 if (!runs.length) throw new Error('no benchmark runs in src/data/benchmarks/');
 for (const r of runs) if (!r.version) throw new Error(`the run at ${r.commit} names no version`);
-const latest = runs.at(-1);
+const windows = Astro.props.system === 'windows';
+const windowsRun = Object.values(
+	import.meta.glob('../../generated/benchmarks-windows/*.json', { import: 'default', eager: true }),
+)[0];
+// No Windows run where none was recorded, a release's page among them: the tab says so.
+const noWindowsRun = windows && !windowsRun;
+const latest = windows && windowsRun ? windowsRun : runs.at(-1);
+// One compiler, as the Windows run has (clang), or both.
+const builtBy =
+	Object.keys(latest.machine.compilers).length === 1 && latest.machine.compilers['clang++']
+		? 'its C output built by clang, the C++ half by clang++'
+		: 'its C output built by clang or gcc, the C++ half by clang++ or g++';
 const COMMIT = 'https://github.com/dazzle-lang/Dazzle/commit/';
 const versionTitle = (run) => (run.version === 'current' ? 'Current' : run.version);
 // Which code `dz build` wrote for the Dazzle half: C++ until 0.3, C after it (D-0145).
@@ -185,7 +200,13 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 ---
 
 {
-	Astro.props.view === 'latest' && (
+	Astro.props.view === 'latest' && noWindowsRun && (
+		<p class="legend">No run has been recorded on Windows for this version.</p>
+	)
+}
+
+{
+	Astro.props.view === 'latest' && !noWindowsRun && (
 		<div class="bench not-content">
 			{programs.map((p) => {
 				const rows = compilers.map((c) => find(latest, p, c)).filter(Boolean);
@@ -259,7 +280,7 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 			})}
 			<p class="legend">
 				<span class="key dz" /> Dazzle <span class="key cpp" /> C++ <span class="key rust" /> Rust. Shorter is better. Every figure on the right is its bar over C++'s: how many times as long, or as much memory; below 1.00× it beats C++.{' '}
-				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest resident set of any of them, averaged over the two compilers, with a row for each where they differ by more than 10%.
+				Run time is the median of {latest.results[0].dazzle.runs} runs; peak memory is the largest {windows ? 'peak working set' : 'resident set'} of any of them{compilers.length > 1 ? ', averaged over the two compilers, with a row for each where they differ by more than 10%' : ''}.
 			</p>
 			{(latest.rust ?? []).length > 0 && (
 				<p class="legend">
@@ -267,7 +288,7 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 				</p>
 			)}
 			<p class="legend">
-				{latest.machine.cpu}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}, {isC(latest) ? 'its C output built by clang or gcc, the C++ half by clang++ or g++' : 'its C++ output built by the same compiler as the C++ half'}.
+				{latest.machine.cpu}{windows && ', Windows'}, {Object.values(latest.machine.compilers).join(' and ')}, <code>{flags}</code>{windows && ', linked by lld'}. Dazzle at <a href={COMMIT + latest.commit}>{latest.commit}</a>, {latest.date}, {isC(latest) ? builtBy : 'its C++ output built by the same compiler as the C++ half'}.
 			</p>
 		</div>
 	)
