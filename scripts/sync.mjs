@@ -1,10 +1,11 @@
-// Copies the language spec out of the Dazzle repository and turns it into Starlight pages,
-// so the site is never a second copy anyone has to keep in sync.
+// Copies the language spec and the next release's plan out of the Dazzle repository and
+// turns them into Starlight pages, so the site is never a second copy anyone has to keep in
+// sync.
 //
-// The roadmap is not shown (the user's call, 2026-12-09): a plan on the site was out of date
-// more often than not, and the backlog in the repository is where the open work is. So
-// neither docs/roadmap.md nor spec §19, the milestones, becomes a page; a `§19` in the
-// spec's prose stays text.
+// The milestones are not shown (the user's call, 2026-12-09): spec §19's table read as
+// features missing, so it is not a page, and a `§19` in the spec's prose stays text. The plan
+// for the next release, docs/roadmap.md, is a page on the development docs only, `/next/`,
+// which always shows it; a release's site, frozen at its tag, has none.
 //
 // The design decisions are not copied. Each is the record of a question as it was settled
 // on its day, and some were changed since, so a page of them reads as the language where it
@@ -23,8 +24,9 @@
 //   decision's file on GitHub;
 // - docs/releases/ becomes the "What's new" page, each release's notes under the one before,
 //   and on the development docs the changelog's rows since the last release head it;
-// - each part of docs/roadmap.md has its open rows, read from the task files, written for
-//   the page that lists what is not built yet;
+// - docs/roadmap.md becomes the roadmap page on the development docs, its task cells status
+//   badges read from the task files, and each part's open rows are written for the page
+//   that lists what is not built yet;
 // - the VS Code extension's grammar is copied so `dz` code blocks are highlighted;
 // - `dz` is built for WASI and copied, for the playground to run in the browser;
 // - each example's screenshot is copied to public/examples/, for the landing page's gallery;
@@ -147,7 +149,8 @@ for (const dir of [OUT_SPEC, OUT_GENERATED]) {
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 }
-// The pages an earlier sync wrote, before decisions and the roadmap left the site.
+// The pages an earlier sync wrote: the decisions, which left the site, and the roadmap, which
+// a release's site has none of and the development docs' is written again below.
 fs.rmSync(OUT_DECISIONS, { recursive: true, force: true });
 fs.rmSync(path.join(DOCS, 'project/roadmap.mdx'), { force: true });
 
@@ -177,9 +180,10 @@ for (const page of specPages) {
 }
 
 // What a tour page lists as not built yet is the release's own, where the release has a
-// roadmap to read it from. The release notes are about the project today, whichever release
-// the pages around them document: a release's site still says what has come out since.
-if (fs.existsSync(path.join(REPO, 'docs/roadmap.md'))) writeNotBuilt();
+// roadmap to read it from; the plan itself is a page on the development docs alone. The
+// release notes are about the project today, whichever release the pages around them
+// document: a release's site still says what has come out since.
+if (fs.existsSync(path.join(REPO, 'docs/roadmap.md'))) writeRoadmap({ page: channel === 'next' });
 if (channel === 'release') today(writeWhatsNew);
 else writeWhatsNew();
 
@@ -306,33 +310,41 @@ console.log(
 // ---------------------------------------------------------------------------------------
 
 /**
- * For each part of docs/roadmap.md, the rows still open, as generated/open/<part>.md, which a
- * hand-written page imports as its "not built yet" table. A row of a part's `| What | Tasks |`
- * table is done when its cell says so or every task it names is, so a row leaves the table
- * when a task is closed, and nowhere else.
+ * The roadmap page, from docs/roadmap.md, when `page` is set, and for each part of it the rows
+ * still open, as generated/open/<part>.md, which a hand-written page imports as its "not built
+ * yet" table. A row of a part's `| What | Tasks |` table is done when its cell says so or
+ * every task it names is, so a status changes here when a task is closed, and nowhere else.
  */
-function writeNotBuilt() {
+function writeRoadmap({ page: writePage }) {
 	const tasks = new Map();
 	for (const file of fs.readdirSync(path.join(tree, 'docs/tasks'))) {
 		if (!/^T-\d{4}-.*\.md$/.test(file)) continue;
 		const { meta } = frontmatter(read(`docs/tasks/${file}`), file);
-		tasks.set(meta.id, { status: meta.status, url: `${GITHUB}/blob/${branch()}/docs/tasks/${file}` });
+		tasks.set(meta.id, { status: meta.status });
 	}
 
-	const { body } = frontmatter(read('docs/roadmap.md'), 'docs/roadmap.md');
+	const { meta, body } = frontmatter(read('docs/roadmap.md'), 'docs/roadmap.md');
 	// Comments are for whoever edits the file, and MDX would refuse them. A link to the site
 	// itself is written in full there, so that it works on GitHub too.
 	const text = body.replace(/<!--[\s\S]*?-->\n*/g, '').replaceAll('](https://dazzle-lang.github.io/', '](/');
-	const [, ...sections] = text.replace(/^# .*\n+/m, '').split(/^## /m);
+	const title = text.match(/^# (.+)$/m)?.[1];
+	if (!title) throw new Error('sync: docs/roadmap.md has no "# Title"');
+	const [intro, ...sections] = text.replace(/^# .*\n+/m, '').split(/^## /m);
 
-	const link = (id) => `[${id}](${tasks.get(id).url})`;
+	// The site names no task (the user's call, 2026-12-09): a row is planned, working or done.
+	// A task is open or done, with nothing between, so a row is working once some of the tasks
+	// it names are done and not all, and a part once some of its rows are done or working.
+	const variants = { planned: 'default', working: 'caution', done: 'success' };
+	const badge = (status) => `<Badge text="${status}" variant="${variants[status]}" />`;
+	const slugger = new GithubSlugger();
 	const openDir = path.join(OUT_GENERATED, 'open');
 	fs.mkdirSync(openDir, { recursive: true });
-	for (const section of sections) {
+	const parts = [];
+	const out = sections.map((section) => {
 		const lines = section.trimEnd().split('\n');
 		const name = lines[0].trim();
 		const start = lines.findIndex((l) => l.trim() === '| What | Tasks |');
-		if (start < 0) continue;
+		if (start < 0) return `## ${section.trimEnd()}`;
 
 		let end = start + 2;
 		while (lines[end]?.startsWith('|')) end++;
@@ -346,19 +358,47 @@ function writeNotBuilt() {
 			for (const id of ids) {
 				if (!tasks.has(id)) throw new Error(`sync: docs/roadmap.md: ${id} does not exist`);
 			}
-			const links = ids.map(link).join(', ');
-			return { what: row[1].trim(), links, done: ids.every((id) => tasks.get(id).status === 'done') };
+			const closed = ids.filter((id) => tasks.get(id).status === 'done').length;
+			const status = closed === ids.length ? 'done' : closed ? 'working' : 'planned';
+			return { what: row[1].trim(), status };
 		});
 
-		const open = rows.filter((r) => !r.done);
+		const statuses = new Set(rows.map((r) => r.status));
+		const status =
+			statuses.size === 1 && statuses.has('done') ? 'done'
+			: statuses.has('done') || statuses.has('working') ? 'working'
+			: 'planned';
+		const heading = `${parts.length + 1}. ${name}`;
+		parts.push(`| ${parts.length + 1} | [${name}](#${slugger.slug(heading)}) | ${badge(status)} |`);
+
+		// Imported into a page as Markdown, where a component cannot be, so the status is a word.
+		const open = rows.filter((r) => r.status !== 'done');
 		const notBuilt = open.length
-			? `| | |\n|---|---|\n${open.map((r) => `| ${r.what} | ${r.links} |`).join('\n')}`
+			? `| | |\n|---|---|\n${open.map((r) => `| ${r.what} | ${r.status} |`).join('\n')}`
 			: 'Everything planned here for this release is built.';
 		fs.writeFileSync(
 			path.join(openDir, `${new GithubSlugger().slug(name)}.md`),
 			`${transform(notBuilt, 'docs')}\n`,
 		);
-	}
+
+		const table = [
+			'| What | Status |',
+			'|---|---|',
+			...rows.map((r) => `| ${r.what} | ${badge(r.status)} |`),
+		];
+		return `## ${[heading, ...lines.slice(1, start), ...table, ...lines.slice(end)].join('\n')}`;
+	});
+
+	if (!writePage) return;
+	const summary = `| | Part | Status |\n|---|---|---|\n${parts.join('\n')}`;
+	const page = transform([intro.trim(), summary, ...out].join('\n\n'), 'docs');
+	write(path.join(DOCS, 'project/roadmap.mdx'), {
+		title,
+		description: meta.description,
+		editUrl: `${GITHUB}/edit/${EDIT}/docs/roadmap.md`,
+		// Its statuses are read from the task files, so a task closed is a change to it.
+		...updated('docs/roadmap.md', 'docs/tasks'),
+	}, `import { Badge } from '@astrojs/starlight/components';\n\n${page}`);
 }
 
 /**
@@ -413,11 +453,6 @@ function today(f) {
 	} finally {
 		[tree, at] = [was, rev];
 	}
-}
-
-/** The branch a link to a file read from `tree` points at. */
-function branch() {
-	return tree === REPO ? BRANCH : 'master';
 }
 
 function read(rel) {

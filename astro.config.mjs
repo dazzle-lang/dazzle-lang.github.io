@@ -163,6 +163,9 @@ export default defineConfig({
 					items: pages([
 						'project/status',
 						'project/whats-new',
+						// Written by the sync on the development docs alone, so a release's
+						// sidebar leaves it out (`pages`).
+						'project/roadmap',
 						'project/benchmarks',
 						{ label: 'Contributing', link: 'https://github.com/dazzle-lang/Dazzle/blob/master/CONTRIBUTING.md' },
 						{ label: 'Backlog', link: 'https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md' },
