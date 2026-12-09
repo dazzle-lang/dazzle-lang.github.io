@@ -108,7 +108,7 @@ by own time:
     10.74 ms   9.7%   11.10 ms  10.1%     1331920  json::Parser::string  src/main.dz:275
 ```
 
-Timing a call costs its caller about ten nanoseconds, which is measured as the program starts and left out of every time. `dz test --profile` adds up the profile of every test, `dz profile <file.json>` prints one again, and `#if std::PROFILE` is on in a profiled build ([§16.7](/spec/16-code-generation/#167-the-profiler)).
+Timing a call costs its caller a few nanoseconds, which is measured as the report is written and left out of every time. `dz test --profile` adds up the profile of every test, `dz profile <file.json>` prints one again, and `#if std::PROFILE` is on in a profiled build ([§16.7](/spec/16-code-generation/#167-the-profiler)).
 
 ## Debugging the output
 
