@@ -15,13 +15,15 @@ branch documents, a release's tag or `master`. See `CLAUDE.md` for how a change 
 - **Hand-written:** `src/content/docs/` — the landing page, Start here, the Tour, the
   comparisons, the status page and the benchmarks.
 - **Generated from the Dazzle repository** by `scripts/sync.mjs`: the specification
-  (`docs/spec/`) and the roadmap (`docs/roadmap.md`), plus the VS Code grammar that highlights `dz` code blocks. These
-  are ignored by git; edit them in the Dazzle repository, and each page's "Edit page"
-  link goes there.
-- **The roadmap's statuses** come from the task files its rows name, and a part's open
-  rows are also written to `generated/open/<part>.md`, which a hand-written page imports
-  as its "not built yet" table, as `tour/threads.mdx` does. Never write such a table by
-  hand.
+  (`docs/spec/`, all but §19, the milestones), plus the VS Code grammar that highlights `dz`
+  code blocks. These are ignored by git; edit them in the Dazzle repository, and each
+  page's "Edit page" link goes there.
+- **No roadmap is shown** (the user's call, 2026-12-09): a plan on the site went out of
+  date, and the backlog in the repository is where the open work is. What is not built yet
+  of a feature is generated: each part of the Dazzle repository's `docs/roadmap.md` has its
+  open rows, by the task files they name, written to `generated/open/<part>.md`, which a
+  hand-written page imports as its "not built yet" table, as `tour/threads.mdx` does.
+  Never write such a table by hand.
 
 - **The playground:** `src/pages/playground.astro` and `src/playground/`. The compiler in
   it is the real `dz`, built for WASI by the sync and run in a web worker over an in-memory

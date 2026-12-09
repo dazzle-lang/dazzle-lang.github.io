@@ -44,7 +44,7 @@
 	}
 }
 
-/* The roadmap's status badges: one word each, never broken across lines. */
+/* A badge in a table: one word each, never broken across lines. */
 .sl-markdown-content td .sl-badge {
 	overflow-wrap: normal;
 	white-space: nowrap;

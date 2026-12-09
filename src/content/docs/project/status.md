@@ -21,7 +21,7 @@ The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) inclu
 
 ## Later
 
-A second backend, Cranelift, beside C, for faster builds and a JIT that hot reload builds on. Later: microcontrollers and the web. [The roadmap](/project/roadmap/) has each part and where it stands, the milestones are in [spec §19](/spec/19-roadmap/), and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+A second backend, Cranelift, beside C, for faster builds and a JIT that hot reload builds on. Later: microcontrollers and the web. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 **How fast it is today:** nine whole programs, each written idiomatically in Dazzle, C++ and Rust, take 0.65 to 1.03 times as long in Dazzle, compiled to C, as in C++ built by the same compiler family: faster on eight of them with both clang and GCC, and level on the ray tracer. Against Rust they take 0.68 to 1.22 times as long, the battle measured against its fastest Rust version. The [benchmarks](/project/benchmarks/) have each version's run, and what is left.
 

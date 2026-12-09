@@ -1,5 +1,10 @@
-// Copies the language spec and the roadmap out of the Dazzle repository and turns them into
-// Starlight pages, so the site is never a second copy anyone has to keep in sync.
+// Copies the language spec out of the Dazzle repository and turns it into Starlight pages,
+// so the site is never a second copy anyone has to keep in sync.
+//
+// The roadmap is not shown (the user's call, 2026-12-09): a plan on the site was out of date
+// more often than not, and the backlog in the repository is where the open work is. So
+// neither docs/roadmap.md nor spec §19, the milestones, becomes a page; a `§19` in the
+// spec's prose stays text.
 //
 // The design decisions are not copied. Each is the record of a question as it was settled
 // on its day, and some were changed since, so a page of them reads as the language where it
@@ -18,8 +23,8 @@
 //   decision's file on GitHub;
 // - docs/releases/ becomes the "What's new" page, each release's notes under the one before,
 //   and on the development docs the changelog's rows since the last release head it;
-// - docs/roadmap.md's task cells become status badges, read from the task files, and each
-//   part's open rows are written for the page that lists what is not built yet;
+// - each part of docs/roadmap.md has its open rows, read from the task files, written for
+//   the page that lists what is not built yet;
 // - the VS Code extension's grammar is copied so `dz` code blocks are highlighted;
 // - `dz` is built for WASI and copied, for the playground to run in the browser;
 // - each example's screenshot is copied to public/examples/, for the landing page's gallery;
@@ -52,6 +57,8 @@ const DOCS = path.join(SITE, 'src/content/docs');
 const OUT_SPEC = path.join(DOCS, 'spec');
 const OUT_DECISIONS = path.join(DOCS, 'decisions');
 const OUT_GENERATED = path.join(SITE, 'generated');
+/** The spec's roadmap, its milestones: not a page (see the top of this file). */
+const ROADMAP_SECTION = '19';
 
 if (!fs.existsSync(path.join(REPO, 'docs/spec/README.md'))) {
 	console.error(`sync: no Dazzle checkout at ${CHECKOUT}; set DAZZLE_REPO to one.`);
@@ -91,7 +98,7 @@ function sourceTree() {
 
 const specFiles = fs
 	.readdirSync(path.join(REPO, 'docs/spec'))
-	.filter((f) => /^\d\d-.*\.md$/.test(f))
+	.filter((f) => /^\d\d-.*\.md$/.test(f) && !f.startsWith(`${ROADMAP_SECTION}-`))
 	.sort();
 
 /** "6.4" -> { page: "/spec/06-…/", anchor: "64-move-semantics" } */
@@ -140,12 +147,13 @@ for (const dir of [OUT_SPEC, OUT_GENERATED]) {
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 }
-// The pages an earlier sync wrote here, before decisions left the site.
+// The pages an earlier sync wrote, before decisions and the roadmap left the site.
 fs.rmSync(OUT_DECISIONS, { recursive: true, force: true });
+fs.rmSync(path.join(DOCS, 'project/roadmap.mdx'), { force: true });
 
 {
 	const text = read('docs/spec/README.md');
-	const body = text.replace(/^# .*\n+/, '');
+	const body = text.replace(/^# .*\n+/, '').replace(new RegExp(`^\\| §${ROADMAP_SECTION} \\|.*\\n`, 'm'), '');
 	write(path.join(OUT_SPEC, 'index.md'), {
 		title: 'The Dazzle language specification',
 		description:
@@ -168,20 +176,12 @@ for (const page of specPages) {
 	}, transform(body, 'docs/spec'));
 }
 
-// The roadmap and the release notes are about the project today, whichever release the
-// pages around them document: a release's site still says what is planned now and what
-// has come out since. What a tour page lists as not built yet is the release's own, where
-// the release has a roadmap to read it from.
-if (channel === 'release') {
-	if (fs.existsSync(path.join(REPO, 'docs/roadmap.md'))) writeRoadmap({ page: false });
-	today(() => {
-		writeRoadmap({ rows: false });
-		writeWhatsNew();
-	});
-} else {
-	writeRoadmap();
-	writeWhatsNew();
-}
+// What a tour page lists as not built yet is the release's own, where the release has a
+// roadmap to read it from. The release notes are about the project today, whichever release
+// the pages around them document: a release's site still says what has come out since.
+if (fs.existsSync(path.join(REPO, 'docs/roadmap.md'))) writeNotBuilt();
+if (channel === 'release') today(writeWhatsNew);
+else writeWhatsNew();
 
 fs.copyFileSync(
 	path.join(REPO, 'editors/vscode/syntaxes/dazzle.tmLanguage.json'),
@@ -259,12 +259,12 @@ console.log(
 // ---------------------------------------------------------------------------------------
 
 /**
- * The roadmap page, from docs/roadmap.md, and for each part of it the rows still open, as
- * generated/open/<part>.md, which a hand-written page imports as its "not built yet" table.
- * A row of a part's `| What | Tasks |` table is done when its cell says so or every task it
- * names is, so a status changes here when a task is closed, and nowhere else.
+ * For each part of docs/roadmap.md, the rows still open, as generated/open/<part>.md, which a
+ * hand-written page imports as its "not built yet" table. A row of a part's `| What | Tasks |`
+ * table is done when its cell says so or every task it names is, so a row leaves the table
+ * when a task is closed, and nowhere else.
  */
-function writeRoadmap({ page: writePage = true, rows: writeRows = true } = {}) {
+function writeNotBuilt() {
 	const tasks = new Map();
 	for (const file of fs.readdirSync(path.join(tree, 'docs/tasks'))) {
 		if (!/^T-\d{4}-.*\.md$/.test(file)) continue;
@@ -272,25 +272,20 @@ function writeRoadmap({ page: writePage = true, rows: writeRows = true } = {}) {
 		tasks.set(meta.id, { status: meta.status, url: `${GITHUB}/blob/${branch()}/docs/tasks/${file}` });
 	}
 
-	const { meta, body } = frontmatter(read('docs/roadmap.md'), 'docs/roadmap.md');
+	const { body } = frontmatter(read('docs/roadmap.md'), 'docs/roadmap.md');
 	// Comments are for whoever edits the file, and MDX would refuse them. A link to the site
 	// itself is written in full there, so that it works on GitHub too.
 	const text = body.replace(/<!--[\s\S]*?-->\n*/g, '').replaceAll('](https://dazzle-lang.github.io/', '](/');
-	const title = text.match(/^# (.+)$/m)?.[1];
-	if (!title) throw new Error('sync: docs/roadmap.md has no "# Title"');
-	const [intro, ...sections] = text.replace(/^# .*\n+/m, '').split(/^## /m);
+	const [, ...sections] = text.replace(/^# .*\n+/m, '').split(/^## /m);
 
-	const badge = (label, variant) => `<Badge text="${label}" variant="${variant}" />`;
 	const link = (id) => `[${id}](${tasks.get(id).url})`;
-	const slugger = new GithubSlugger();
 	const openDir = path.join(OUT_GENERATED, 'open');
 	fs.mkdirSync(openDir, { recursive: true });
-	const parts = [];
-	const out = sections.map((section) => {
+	for (const section of sections) {
 		const lines = section.trimEnd().split('\n');
 		const name = lines[0].trim();
 		const start = lines.findIndex((l) => l.trim() === '| What | Tasks |');
-		if (start < 0) return `## ${section.trimEnd()}`;
+		if (start < 0) continue;
 
 		let end = start + 2;
 		while (lines[end]?.startsWith('|')) end++;
@@ -308,46 +303,15 @@ function writeRoadmap({ page: writePage = true, rows: writeRows = true } = {}) {
 			return { what: row[1].trim(), links, done: ids.every((id) => tasks.get(id).status === 'done') };
 		});
 
-		const done = rows.filter((r) => r.done).length;
-		const status =
-			done === rows.length ? badge('done', 'success')
-			: done ? badge('in progress', 'caution')
-			: badge('planned', 'default');
-		const heading = `${parts.length + 1}. ${name}`;
-		parts.push(`| ${parts.length + 1} | [${name}](#${slugger.slug(heading)}) | ${status} |`);
-
 		const open = rows.filter((r) => !r.done);
 		const notBuilt = open.length
 			? `| | |\n|---|---|\n${open.map((r) => `| ${r.what} | ${r.links} |`).join('\n')}`
 			: 'Everything planned here for this release is built.';
-		if (writeRows) {
-			fs.writeFileSync(
-				path.join(openDir, `${new GithubSlugger().slug(name)}.md`),
-				`${transform(notBuilt, 'docs')}\n`,
-			);
-		}
-
-		const table = [
-			'| What | Status |',
-			'|---|---|',
-			...rows.map((r) => {
-				const what = r.links ? `${r.what} (${r.links})` : r.what;
-				return `| ${what} | ${r.done ? badge('done', 'success') : badge('to do', 'default')} |`;
-			}),
-		];
-		return `## ${[heading, ...lines.slice(1, start), ...table, ...lines.slice(end)].join('\n')}`;
-	});
-
-	if (!writePage) return;
-	const summary = `| | Part | Status |\n|---|---|---|\n${parts.join('\n')}`;
-	const page = transform([intro.trim(), summary, ...out].join('\n\n'), 'docs');
-	write(path.join(DOCS, 'project/roadmap.mdx'), {
-		title,
-		description: meta.description,
-		editUrl: `${GITHUB}/edit/${EDIT}/docs/roadmap.md`,
-		// Its statuses are read from the task files, so a task closed is a change to it.
-		...updated('docs/roadmap.md', 'docs/tasks'),
-	}, `import { Badge } from '@astrojs/starlight/components';\n\n${page}`);
+		fs.writeFileSync(
+			path.join(openDir, `${new GithubSlugger().slug(name)}.md`),
+			`${transform(notBuilt, 'docs')}\n`,
+		);
+	}
 }
 
 /**
