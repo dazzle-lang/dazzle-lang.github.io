@@ -86,7 +86,7 @@ dz run
 | `dz rename <name> <new>` | rename it everywhere, checked first |
 | `dz doc`, `dz examples` | the specification, a primer and working programs, built into `dz` |
 
-`dir` defaults to the current directory. `run`, `build`, `cpp`, `test` and `bench` take a build mode: `--debug` (the default, `-O0 -g`), `--release` (`-O2` with link-time optimisation) or `--shipping` (`-O3`). `--track-memory` records every allocation and reports leaks and bad frees when the program exits.
+`dir` defaults to the current directory. `run`, `build`, `cpp`, `test` and `bench` take a build mode: `--debug` (the default, `-O0 -g`), `--release` (`-O2` with link-time optimisation) or `--shipping` (`-O3`). `--track-memory` records every allocation and reports leaks and bad frees when the program exits. `--profile` times every function and writes a report when it exits ([Profiling](/tour/tooling/#profiling)).
 
 ## A test, beside the code
 

@@ -95,6 +95,21 @@ fn clamp_keeps_values_in_range() {
 
 The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice when you hover an allocation or the variable it initialises, and which by-value parameters stay in the call when you hover a function, and `dz placements` lists every one with its reason, as text or with `--format=json`. A project that wants every value on the heap says `[build] regions = false` in its manifest.
 
+## Profiling
+
+`--profile` builds a program that times itself, with no other tool: `dz run --profile`, or `dz run --release --profile` for the optimised build you would ship. Every function is timed but the small ones the C compiler inlines, whose time is their caller's, and as the program ends, or panics, it writes `build/profile/<name>.json`: the run's wall time, peak memory and page faults, and each function's calls, own time and time with what it calls, over every thread, by its Dazzle name and line. `dz` writes it as text beside it and prints the top of it, so you, or an agent, see where the time went in one command:
+
+```text
+profile of json: 242.11 ms wall, about 110.32 ms without the profiler; 1 thread, peak memory 159.2 MiB, 2952 page faults
+
+by own time:
+         own      %      total      %       calls  function
+    22.15 ms  20.1%   29.60 ms  26.8%     1274489  json::Writer::write  src/main.dz:638
+    10.74 ms   9.7%   11.10 ms  10.1%     1331920  json::Parser::string  src/main.dz:275
+```
+
+Timing a call costs its caller about ten nanoseconds, which is measured as the program starts and left out of every time. `dz test --profile` adds up the profile of every test, `dz profile <file.json>` prints one again, and `#if std::PROFILE` is on in a profiled build ([§16.7](/spec/16-code-generation/#167-the-profiler)).
+
 ## Debugging the output
 
 The generated C carries `#line` directives back to your `.dz` files, so gdb, LLDB, the Visual Studio debugger and profilers show your source. `--track-memory` records every allocation and reports leaks, double frees and mismatched frees with the line that caused them. `[build] check_trusted = true` in the manifest adds a run-time check of the standard library's hand-written `kills` clauses, for test runs. `dz expand` shows exactly what a macro wrote.
