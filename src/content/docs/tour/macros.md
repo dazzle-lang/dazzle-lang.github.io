@@ -58,6 +58,8 @@ Not everything needs a macro. Generic code can branch on a type at compile time 
 }
 ```
 
+The flags are the target's, not your machine's: `dz check --target web` checks the program for a browser, with `OS_WEB` on and the desktop's flags off. A web game says `target = "web"` under `[build]` in its `dazzle.toml`, so `dz check` and the editor check it for the browser with nothing typed. `POINTER_32` and `POINTER_64` say how wide a pointer, and so a `usize`, is: exactly one is on, `POINTER_32` on the web.
+
 ## Why it works this way
 
 **Why declarative?** A macro that runs arbitrary code at compile time can produce anything, which means the editor cannot know what is inside an invocation until it has run it. A declarative macro is a pattern and an expansion, so the language server knows the shape of every invocation, and completion, hover and go to definition keep working inside it.
