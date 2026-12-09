@@ -31,10 +31,10 @@ Every version prints a checksum over its whole result, and a run whose versions 
 
 ## The latest run
 
-The newest run, compiled to C: the language as it is being built, the last run recorded on `master` (its commit is under each chart), or, where none has been since the last release, that release measured at its tag. How fast each program runs, and how long it takes to build and how much memory the build needs, in debug, what someone working on a program waits for, and in release. How each version did is [below](#version-by-version).
+The newest run, compiled to C: the language as it is being built, the last run recorded on `master` (its commit is under each chart), or, where none has been since the last release, that release measured at its tag. How fast each program runs on Linux and on Windows, and how long it takes to build and how much memory the build needs, in debug, what someone working on a program waits for, and in release. How each version did is [below](#version-by-version).
 
 <Tabs syncKey="bench-view">
-<TabItem label="Run time">
+<TabItem label="Run time, Linux">
 
 <Benchmarks view="latest" />
 
@@ -50,6 +50,13 @@ Dazzle's peak memory is under C++'s on every program but one, and under Rust's o
 
 Apart from the battle's, the language's safety does not explain the gaps to C++. With every bounds check and panic compiled out of the generated C++, and the flags that define integer overflow, aliasing and endless loops turned off, neither the JSON reader and writer nor the ray tracer ran faster with either compiler ([T-0234](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0234-what-kept-json-raytrace-behind-c.md)). Those costs stay by design all the same: indexing is bounds-checked in every build, integer arithmetic wraps, and division checks its divisor.
 </Aside>
+
+</TabItem>
+<TabItem label="Run time, Windows">
+
+The same programs on Windows, timed the same way: run time and peak memory, with no builds timed. Each half is built once, Dazzle's C output by clang and the C++ half by clang++, both link-time optimised and linked by `lld`, and Rust by `cargo build --release`. Peak memory is the process's peak working set. Code is not aligned to 64 bytes here, in any of the three languages, since `lld` on Windows has no way to pass the alignment through link-time optimisation. The programs that allocate most differ most from Linux: Windows' heap costs more for each allocation, which the C++ and Rust halves pay and Dazzle's regions mostly do not.
+
+<Benchmarks view="latest" system="windows" />
 
 </TabItem>
 <TabItem label="Debug build">
@@ -217,11 +224,18 @@ The runs above compare Dazzle with C++ and Rust. These compare Dazzle with itsel
 
 ## Adding a run
 
-The Current run is never copied here by hand. Any whole run of the suite recorded in the Dazzle repository writes itself, with its version, date, commit and summary, to `tests/bench_programs/latest.json`, and this site's build reads that file from `master` on every deploy, daily and on each push, so the chart follows the last run recorded. Run it on a quiet machine, from a Dazzle checkout at the commit being measured, and commit what it writes:
+The Current run is never copied here by hand. Any whole run of the suite recorded in the Dazzle repository writes itself, with its version, date, commit and summary, to `tests/bench_programs/latest.json`, and this site's build reads that file from `master` on every deploy, so the chart follows the last run recorded. The site deploys daily and on each push to this site's repository, not on a push to Dazzle's: to show a run sooner, run the deploy by hand (`gh workflow run deploy.yml --repo dazzle-lang/dazzle-lang.github.io --ref master`). Run it on a quiet machine, from a Dazzle checkout at the commit being measured, and commit what it writes:
 
 ```bash
 cargo build --release -p dz
 python tools/bench_programs.py --record
+```
+
+The Windows run is run time and peak memory alone, with clang, and writes `tests/bench_programs/runs-windows.json`, which the Windows tab reads:
+
+```powershell
+cargo build --release -p dz
+python tools/bench_programs.py --runs-only --cxx clang++ --record
 ```
 
 The memory tables are the same: `python tools/bench_memory.py --record --build current=target/release/dz --build 0.4=<0.4's dz>` writes `tests/bench_programs/memory-<system>.json`, one file for each operating system, which the build reads as it reads the rest.
