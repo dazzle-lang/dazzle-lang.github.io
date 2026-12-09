@@ -49,14 +49,14 @@ Safe Dazzle code has no undefined behavior, on one thread or many. A reference t
 
 ## Current boundaries
 
-The safety guarantee applies to Dazzle code outside `unsafe`, threads included: code that runs at the same time is checked for data races at compile time. Foreign code runs under its own language’s rules. Dazzle has its own source syntax and targets Windows, Linux, and macOS today. [Release status and roadmap](/project/status/)
+The safety guarantee applies to Dazzle code outside `unsafe`, threads included: code that runs at the same time is checked for data races at compile time. Foreign code runs under its own language’s rules. Dazzle has its own source syntax and targets Windows, Linux, and macOS today. [Release status](/project/status/)
 
 ## Who it is for
 
 - **Game and engine developers** can explore [Breakout](https://github.com/dazzle-lang/Dazzle/tree/master/examples/breakout) on raylib or the [SDL3 scene](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3).
 - **Native tool authors** can use deterministic destruction, use existing libraries, and inspect allocation decisions in source.
 - **Teams with existing native code** can call it through a C API, which most libraries already have.
-- **Embedded developers** can follow [the roadmap](/project/roadmap/) for freestanding targets.
+- **Embedded developers** will get freestanding targets, with no heap and no operating system; they are not built yet.
 
 ## Designed to be learned from the compiler
 

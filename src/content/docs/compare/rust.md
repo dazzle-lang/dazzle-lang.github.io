@@ -35,7 +35,7 @@ Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, 
 | Backends | LLVM, with Cranelift for debug builds in progress | C, built by any C compiler (clang, GCC, MSVC, TCC), and Cranelift, planned, with a JIT |
 | C libraries | Bindings through bindgen or similar | Built from source and imported from their headers directly, with no bindings |
 | C++ libraries | Through cxx or a C API | Their headers imported, called through C wrappers `dz` writes |
-| Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are on the roadmap |
+| Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are planned |
 | Maturity | Stable since 2015, large ecosystem | 0.2, released 2026 |
 
 ## The trade
