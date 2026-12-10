@@ -1,14 +1,9 @@
 struct Buffer {
-    m_data: own ^mut i32 = null
+    m_data: Box<[4]i32>
 
     pub Buffer() {
-        m_data = unsafe { Allocators::Global.alloc(16, 4) as ^mut i32 }
-    }
-}
-
-impl Drop for Buffer {
-    fn drop(&mut self) {
-        Allocators::Global.free(unsafe { m_data as ^mut u8 }, 16, 4)
+        let zeros: [4]i32
+        m_data = Box<[4]i32>(zeros)
     }
 }
 

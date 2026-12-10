@@ -34,7 +34,7 @@ A local `int` and a field without an initialiser hold whatever was in memory. Da
 </BugCase>
 
 <BugCase name="copy" title="Copying a struct that owns memory" cpp="Undefined behaviour" dazzle="Compile error" spec={{ label: 'Spec §6.3, plain data and clone', href: '/spec/06-value-semantics-ownership-copy/#63-plain-data-and-clone' }}>
-C++ generates a copy constructor that copies the pointer, so `a` and `b` share one array, and both destructors free it. This is the rule of three, broken silently. Both builds show the shared memory (`a sees 7`), and the second `delete[]` is a double free. This `-O2` build let it pass unnoticed; built with `-O0`, the same program aborts. In Dazzle, `let b = a` moves the buffer, so one value owns the array. A copy is written `a.clone()`, and a type with a `drop` can be cloned only if it declares how, with an `impl Clone`, so this one is error DZ0403.
+C++ generates a copy constructor that copies the pointer, so `a` and `b` share one array, and both destructors free it. This is the rule of three, broken silently. Both builds show the shared memory (`a sees 7`), and the second `delete[]` is a double free. This `-O2` build let it pass unnoticed; built with `-O0`, the same program aborts. In Dazzle the buffer holds its array in a `Box`, which owns it alone, and `let b = a` moves the buffer, so one value owns the array. A copy is written `a.clone()`, and a type holding a value that only moves, as a `Box` does, can be cloned only if it declares how, with an `impl Clone`, so this one is error DZ0403.
 </BugCase>
 
 <BugCase name="overflow" title="Signed overflow" cpp="Undefined behaviour" dazzle="Defined: it wraps" spec={{ label: '§5.1, integer overflow', href: '/spec/05-types/#51-primitives' }}>
