@@ -1,4 +1,6 @@
 ---
+import { Code } from '@astrojs/starlight/components';
+
 // One frame of a game, on one thread and then on every core, in Dazzle and in Rust. What
 // changes between the two is marked. Both programs these excerpts come from were compiled
 // and run (dz 0.4, rustc with rayon 1), with the same output; the Rust one with `Rc` left
@@ -70,9 +72,26 @@ enemies.[[par_iter_mut().for_each(|e| e.think());]]
 [[});]]`,
 };
 
-const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const render = (s: string) => escape(s).replace(/\[\[(.*?)\]\]/g, '<mark>$1</mark>');
-const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
+const plain = (s: string) => s.replace(/\[\[|\]\]/g, '');
+
+// Expressive Code marks text line by line, and of a regular expression with groups only the
+// groups. So each line with a mark becomes a pattern matching that whole line, a group around
+// each marked piece. A line whose text another unmarked line shares, the `}` that closes
+// Dazzle's `parallel` block, cannot be told apart and goes unmarked.
+const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const markers = (s: string) => {
+	const lines = s.split('\n');
+	const texts = lines.map(plain);
+	return lines.flatMap((line, i) => {
+		if (!line.includes('[[')) return [];
+		if (texts.some((t, j) => j !== i && t === texts[i] && !lines[j].includes('[['))) return [];
+		const source = line
+			.split(/(\[\[.*?\]\])/)
+			.map((part) => (part.startsWith('[[') ? `(${reEscape(part.slice(2, -2))})` : reEscape(part)))
+			.join('');
+		return [new RegExp(`^${source}$`, 'dg')];
+	});
+};
 ---
 
 <figure class="pc not-content" data-mode="par">
@@ -87,8 +106,8 @@ const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
 				<span class="pc-cost">2 keywords added. Types unchanged.</span>
 			</header>
 			<div class="pc-code">
-				<pre class="pc-seq" aria-hidden="true" set:html={plain(dazzle.seq)} />
-				<pre class="pc-par" set:html={render(dazzle.par)} />
+				<div class="pc-seq" aria-hidden="true"><Code code={plain(dazzle.seq)} lang="dz" frame="none" /></div>
+				<div class="pc-par"><Code code={plain(dazzle.par)} lang="dz" frame="none" mark={markers(dazzle.par)} /></div>
 			</div>
 		</section>
 		<section class="pc-panel pc-rs" aria-label="Rust">
@@ -97,8 +116,8 @@ const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
 				<span class="pc-cost">Rc → Arc, RefCell → Mutex, closures, and a new dependency.</span>
 			</header>
 			<div class="pc-code">
-				<pre class="pc-seq" aria-hidden="true" set:html={plain(rust.seq)} />
-				<pre class="pc-par" set:html={render(rust.par)} />
+				<div class="pc-seq" aria-hidden="true"><Code code={plain(rust.seq)} lang="rust" frame="none" /></div>
+				<div class="pc-par"><Code code={plain(rust.par)} lang="rust" frame="none" mark={markers(rust.par)} /></div>
 			</div>
 		</section>
 	</div>
@@ -117,8 +136,8 @@ const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
 		const show = (mode: string) => {
 			fig.dataset.mode = mode;
 			for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.show === mode));
-			for (const pre of fig.querySelectorAll('pre')) {
-				pre.setAttribute('aria-hidden', String(!pre.classList.contains(`pc-${mode}`)));
+			for (const version of fig.querySelectorAll('.pc-seq, .pc-par')) {
+				version.setAttribute('aria-hidden', String(!version.classList.contains(`pc-${mode}`)));
 			}
 		};
 		let timer: number | undefined;
@@ -215,18 +234,24 @@ const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
 		display: grid;
 		overflow-x: auto;
 	}
-	.pc-code pre {
+	.pc-code > div {
 		grid-area: 1 / 1;
-		margin: 0;
-		padding: 0.8rem 0.9rem;
-		border: 0;
-		background: transparent;
-		font-family: var(--__sl-font-mono);
-		font-size: 0.8rem;
-		line-height: 1.55;
+		min-width: 0;
 		/* The outgoing version fades out before the incoming one fades in: the two never show
 		   at once, which would read as one garbled block. */
 		transition: opacity 0.2s 0.15s;
+	}
+	/* The highlighted block fills the panel, which draws the border. */
+	.pc-code :global(.expressive-code),
+	.pc-code :global(.expressive-code .frame) {
+		margin: 0;
+		height: 100%;
+	}
+	.pc-code :global(.expressive-code pre) {
+		height: 100%;
+		border: 0;
+		border-radius: 0;
+		font-size: 0.8rem;
 	}
 	.pc[data-mode='par'] .pc-seq,
 	.pc[data-mode='seq'] .pc-par {
@@ -235,17 +260,6 @@ const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
 		transition:
 			opacity 0.15s,
 			visibility 0s 0.15s;
-	}
-	.pc-code :global(mark) {
-		padding: 0.05em 0.1em;
-		border-radius: 0.2em;
-		color: inherit;
-	}
-	.pc-dz :global(mark) {
-		background: color-mix(in srgb, var(--sl-color-green) 30%, transparent);
-	}
-	.pc-rs :global(mark) {
-		background: color-mix(in srgb, var(--sl-color-orange) 30%, transparent);
 	}
 	.pc figcaption {
 		max-width: 60rem;
