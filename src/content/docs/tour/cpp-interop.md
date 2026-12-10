@@ -51,7 +51,7 @@ A member keeps what C and C++ say of it. A constant written to a bit-field must 
 
 A C union records nothing about which member was written last, so reading a member that not every bit pattern is, a `bool`, an enum, a pointer, a function or a struct holding one, needs `unsafe`. A number member, or a number inside a struct member such as SDL's `ev.key.key`, is safe to read, and writing any member is safe.
 
-A function pointer in a struct field, a parameter or a result may be null in C, so it is an optional, `(fn(i32))?`: a field a literal leaves out holds `none`, and calling one is written through `or` or `if let`, `(cfg.on_tick or return)(3)`. A Dazzle function is given where C wants one, `config.dataCallback = fill`. A loader's pointers, held in a global or named by a macro as OpenGL's `glClear` is, are plain functions, called as written.
+A function pointer in a struct field, a parameter or a result may be null in C, so it is an optional, `(fn(i32))?`: a field a literal leaves out holds `none`, and calling one is written through `or` or `if let`, `(cfg.on_tick or return)(3)`. A Dazzle function is given where C wants one, `config.dataCallback = fill`. A loader's pointers, held in a global or named by a macro as OpenGL's `glClear` is, are plain functions, called as written. A typedef naming a function pointer's type, `PFNGLCLEARPROC`, names that optional. An address a loader hands back as `void*`, `SDL_GL_GetProcAddress`'s or `dlsym`'s, becomes a function through a cast in `unsafe`, `unsafe { p as (fn(i32) -> i32)? }`, `none` when it is null; `f as ^void` is a function's address.
 
 `g[i]` on a C++ class calls its `operator[]`. One that is not `const` may grow the object, as `std::map`'s does, so a reference into `g` taken before it is not used after it; through a `&g`, the `const` one is called and several elements can be held at once.
 
@@ -76,13 +76,14 @@ What a header says is checked too, and a recipe can say what a header cannot:
 - **`frees = ["free_person"]`** makes the handle given to `free_person` gone after the call, as a moved value is, so using it again is refused.
 - **`spans = ["fill_n(out, n)"]`** turns a pointer and its length into one slice parameter, `c::fill_n(&mut xs, 1)`, so the two cannot disagree.
 - **A callback may be called on any thread** the library starts, so a `#[main_thread]` function is refused as one. **`same_thread = ["glfwSetKeyCallback", "sapp_desc.frame_userdata_cb"]`** names the callbacks a library calls only on the thread that called it, by the function that takes one or the field that holds one; those may touch main-thread state.
+- **`static_text = ["glGetString", "SDL_GetPlatform"]`** names the functions whose text lives as long as the program: each returns a `const &str`, which may be kept and returned with no copy. Text a library overwrites, as `SDL_GetError`'s, is left out and stays a `^cstr`, copied into a `String`.
 
 ## Bigger libraries
 
 The repository's examples use larger libraries the same way, each built before the program, with nothing prebuilt:
 
 - [**raylib**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib): the recipe names its source folder, its `.c` files, its defines and the system libraries it links on each platform.
-- **A single-header library**, such as stb, RGFW or sokol, needs only `header = "RGFW.h"`: `dz` writes the one translation unit that compiles its implementation.
+- **A single-header library**, such as stb, RGFW or sokol, needs only `header = "RGFW.h"`: `dz` writes the one translation unit that compiles its implementation. Several that depend on each other, as sokol's do, are a list in the order they are included, `header = ["sokol_gfx.h", "util/sokol_gl.h"]`.
 - [**SDL3**](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3) has a CMake build of its own, so its recipe names that instead. `dz` configures, builds and installs it as a static library with the program's own compilers, and rebuilds it only when something under it changes. A first build of SDL takes minutes; `dz fetch` builds every library a project uses, and nothing else, so that can be done ahead of the first `dz check` or `dz run`:
 
 ```toml
