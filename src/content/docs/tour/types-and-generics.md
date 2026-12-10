@@ -131,6 +131,90 @@ ada 3
 
 The difference from C++ is the one above: a pack's body is checked once, so `args.size()` is legal only because every type in `A` is a `Measure`, and a mistake is reported at its line, not inside an instantiation. A struct, a union, a trait and an implementation take packs too, written flat where they are used, `Query<Position, Velocity>`. `std`'s [`spawn`](/tour/threads/#threads-of-their-own-atomics-and-a-mutex) is one: `spawn(physics, inbox, outbox)` starts a thread with any number of arguments.
 
+A pack can also keep a value for each of its types that does not name them: `(..usize per A)` is one `usize` per type of `A`, as a query keeps a row per storage. A pattern may name several tuples of one pack, and walks them together. And `or` may stand in a pattern, with a value, `..pools.row_of(e) or 0`, or a way out, `or return false`, which stops at the first element that has none; the elements run in order, so the pools after it are not asked:
+
+```dz
+trait Pool {
+    fn row_of(&self, e: i32) -> usize?
+    fn at(&self, row: usize) -> i32
+}
+
+struct Evens {
+}
+
+impl Pool for Evens {
+    fn row_of(&self, e: i32) -> usize? {
+        if e % 2 != 0 {
+            return none
+        }
+        return (e / 2) as usize
+    }
+
+    fn at(&self, row: usize) -> i32 {
+        return row as i32 * 10
+    }
+}
+
+struct Threes {
+}
+
+impl Pool for Threes {
+    fn row_of(&self, e: i32) -> usize? {
+        if e % 3 != 0 {
+            return none
+        }
+        return (e / 3) as usize
+    }
+
+    fn at(&self, row: usize) -> i32 {
+        return row as i32 * 100
+    }
+}
+
+fn sum(xs: ..i32) -> i32 {
+    let mut t = 0
+    for x in xs {
+        t += x
+    }
+    return t
+}
+
+struct Lookup<..A: Pool> {
+    pub pools: (..A)
+    // One `usize` for each type of `A`.
+    pub rows:  (..usize per A)
+
+    // Every pool's row for `e`, or false at the first pool without it.
+    pub fn find(&mut self, e: i32) -> bool {
+        rows = (..pools.row_of(e) or return false,)
+        return true
+    }
+
+    // Each pool read at its own row: two tuples of one pack, walked together.
+    pub fn value(&self) -> i32 {
+        return sum(..pools.at(rows))
+    }
+}
+
+fn main() {
+    let mut q = Lookup<Evens, Threes>{ pools: (Evens{}, Threes{}) }
+    for e in [4, 6] {
+        if q.find(e) {
+            println!("{}: {}", e, q.value())
+        } else {
+            println!("{}: missing", e)
+        }
+    }
+}
+```
+
+```text
+4: missing
+6: 230
+```
+
+A pack parameter may be written the same way, `xs: ..T?`: one `T?` for each type of `T`, which the call's arguments decide.
+
 ## Traits: static or dynamic dispatch
 
 A trait is an interface. A bound (`<T: Shape>`) dispatches statically; `&Shape` or `^Shape` is a fat pointer, the object plus its implementation's table, so the object itself carries no extra bytes.
