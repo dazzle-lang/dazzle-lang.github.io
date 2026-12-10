@@ -1,0 +1,268 @@
+---
+// One frame of a game, on one thread and then on every core, in Dazzle and in Rust. What
+// changes between the two is marked. Both programs these excerpts come from were compiled
+// and run (dz 0.4, rustc with rayon 1), with the same output; the Rust one with `Rc` left
+// in is refused: `Rc<Texture>` cannot be shared between threads safely (E0277).
+// `[[…]]` marks what going parallel changed.
+
+const dazzle = {
+	seq: `struct Sprite {
+    pub texture: Rc<Texture>
+    pub x:       i32
+}
+let mut atlas = Rc<Atlas>(Atlas{ pages: 0 })
+
+// every frame
+for &mut e in enemies {
+    e.think()
+}
+draw(&sprites)
+draw(&hud)
+grow(&mut atlas)`,
+	par: `struct Sprite {
+    pub texture: Rc<Texture>
+    pub x:       i32
+}
+let mut atlas = Rc<Atlas>(Atlas{ pages: 0 })
+
+// every frame
+[[parallel]] for &mut e in enemies {
+    e.think()
+}
+[[parallel {]]
+    draw(&sprites)
+    draw(&hud)
+    grow(&mut atlas)
+[[}]]`,
+};
+
+const rust = {
+	seq: `use std::{cell::RefCell, rc::Rc};
+
+struct Sprite {
+    texture: Rc<Texture>,
+    x: i32,
+}
+let atlas = Rc::new(RefCell::new(Atlas { pages: 0 }));
+
+// every frame
+for e in enemies.iter_mut() {
+    e.think();
+}
+draw(&sprites);
+draw(&hud);
+grow(&mut atlas.borrow_mut());`,
+	par: `[[use rayon::prelude::*;]]
+use std::[[sync::{Arc, Mutex}]];
+
+struct Sprite {
+    texture: [[Arc]]<Texture>,
+    x: i32,
+}
+let atlas = [[Arc]]::new([[Mutex]]::new(Atlas { pages: 0 }));
+
+// every frame
+enemies.[[par_iter_mut().for_each(|e| e.think());]]
+[[rayon::scope(|s| {]]
+    [[s.spawn(|_|]] draw(&sprites)[[)]];
+    [[s.spawn(|_|]] draw(&hud)[[)]];
+    [[s.spawn(|_|]] grow(&mut atlas.[[lock().unwrap()]])[[)]];
+[[});]]`,
+};
+
+const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const render = (s: string) => escape(s).replace(/\[\[(.*?)\]\]/g, '<mark>$1</mark>');
+const plain = (s: string) => escape(s.replace(/\[\[|\]\]/g, ''));
+---
+
+<figure class="pc not-content" data-mode="par">
+	<div class="pc-toggle" role="group" aria-label="Show the code">
+		<button type="button" data-show="seq" aria-pressed="false">One thread</button>
+		<button type="button" data-show="par" aria-pressed="true">Every core</button>
+	</div>
+	<div class="pc-grid">
+		<section class="pc-panel pc-dz" aria-label="Dazzle">
+			<header>
+				<span class="pc-lang">Dazzle</span>
+				<span class="pc-cost">2 keywords added. Types unchanged.</span>
+			</header>
+			<div class="pc-code">
+				<pre class="pc-seq" aria-hidden="true" set:html={plain(dazzle.seq)} />
+				<pre class="pc-par" set:html={render(dazzle.par)} />
+			</div>
+		</section>
+		<section class="pc-panel pc-rs" aria-label="Rust">
+			<header>
+				<span class="pc-lang">Rust</span>
+				<span class="pc-cost">Rc → Arc, RefCell → Mutex, closures, and a new dependency.</span>
+			</header>
+			<div class="pc-code">
+				<pre class="pc-seq" aria-hidden="true" set:html={plain(rust.seq)} />
+				<pre class="pc-par" set:html={render(rust.par)} />
+			</div>
+		</section>
+	</div>
+	<figcaption>
+		Both run on every core. Left as it was, Rust's <code>Rc</code> is refused: it cannot be shared
+		between threads. Dazzle's crosses, and the compiler checks that no call writes what another
+		reads, so nothing is locked.
+	</figcaption>
+</figure>
+
+<script>
+	// Flip between the two versions like an animation while the figure is on screen, until the
+	// reader picks one; never with reduced motion.
+	for (const fig of document.querySelectorAll<HTMLElement>('.pc')) {
+		const buttons = [...fig.querySelectorAll<HTMLButtonElement>('.pc-toggle button')];
+		const show = (mode: string) => {
+			fig.dataset.mode = mode;
+			for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.show === mode));
+			for (const pre of fig.querySelectorAll('pre')) {
+				pre.setAttribute('aria-hidden', String(!pre.classList.contains(`pc-${mode}`)));
+			}
+		};
+		let timer: number | undefined;
+		const stop = () => {
+			clearInterval(timer);
+			timer = undefined;
+		};
+		let picked = false;
+		for (const b of buttons) {
+			b.addEventListener('click', () => {
+				picked = true;
+				stop();
+				show(b.dataset.show!);
+			});
+		}
+		if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			new IntersectionObserver(([entry]) => {
+				if (entry.isIntersecting && !picked && timer === undefined) {
+					show('seq');
+					timer = window.setInterval(
+						() => show(fig.dataset.mode === 'seq' ? 'par' : 'seq'),
+						2600,
+					);
+				} else if (!entry.isIntersecting) {
+					stop();
+					if (!picked) show('par');
+				}
+			}, { threshold: 0.5 }).observe(fig);
+		}
+	}
+</script>
+
+<style>
+	.pc {
+		margin: 1.25rem 0 0;
+	}
+	.pc-toggle {
+		display: inline-flex;
+		padding: 0.2rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+	}
+	.pc-toggle button {
+		padding: 0.3rem 0.9rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.pc-toggle button[aria-pressed='true'] {
+		background: var(--sl-color-accent);
+		color: var(--sl-color-black);
+	}
+	.pc-grid {
+		display: grid;
+		gap: 1rem;
+		margin-top: 0.9rem;
+	}
+	.pc-panel {
+		min-width: 0;
+		margin: 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.8rem;
+		background: var(--sl-color-gray-6);
+		overflow: hidden;
+	}
+	.pc-panel header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.75rem;
+		align-items: baseline;
+		padding: 0.6rem 0.9rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.pc-lang {
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.pc-cost {
+		font-size: 0.8rem;
+		color: var(--sl-color-gray-2);
+		transition: opacity 0.3s;
+	}
+	.pc[data-mode='seq'] .pc-cost {
+		opacity: 0;
+	}
+	/* Both versions sit in one cell, so the panel keeps the taller one's height and the flip
+	   does not move the page. */
+	.pc-code {
+		display: grid;
+		overflow-x: auto;
+	}
+	.pc-code pre {
+		grid-area: 1 / 1;
+		margin: 0;
+		padding: 0.8rem 0.9rem;
+		border: 0;
+		background: transparent;
+		font-family: var(--__sl-font-mono);
+		font-size: 0.8rem;
+		line-height: 1.55;
+		/* The outgoing version fades out before the incoming one fades in: the two never show
+		   at once, which would read as one garbled block. */
+		transition: opacity 0.2s 0.15s;
+	}
+	.pc[data-mode='par'] .pc-seq,
+	.pc[data-mode='seq'] .pc-par {
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			opacity 0.15s,
+			visibility 0s 0.15s;
+	}
+	.pc-code :global(mark) {
+		padding: 0.05em 0.1em;
+		border-radius: 0.2em;
+		color: inherit;
+	}
+	.pc-dz :global(mark) {
+		background: color-mix(in srgb, var(--sl-color-green) 30%, transparent);
+	}
+	.pc-rs :global(mark) {
+		background: color-mix(in srgb, var(--sl-color-orange) 30%, transparent);
+	}
+	.pc figcaption {
+		max-width: 60rem;
+		margin-top: 0.8rem;
+		font-size: 0.9rem;
+		color: var(--sl-color-gray-2);
+	}
+	.pc figcaption code {
+		padding: 0.1em 0.3em;
+		border-radius: 0.25em;
+		background: var(--sl-color-gray-6);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.85em;
+	}
+	@media (min-width: 50rem) {
+		.pc-grid {
+			grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+		}
+	}
+</style>

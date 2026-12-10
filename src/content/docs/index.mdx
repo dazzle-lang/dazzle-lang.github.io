@@ -12,7 +12,7 @@ head:
     content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A light, safe systems language with checked reference validity and automatic memory placement that builds through C or Cranelift and calls C libraries directly.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
 hero:
   title: Memory safety with predictable allocation
-  tagline: Dazzle checks references at compile time, places allocations automatically, and builds fast.
+  tagline: Dazzle checks references at compile time, runs safe code on every core, places allocations automatically, and builds fast.
   actions:
     - text: Try this example
       link: /playground/?example=order-reference
@@ -25,6 +25,13 @@ hero:
 import Gallery from '../../components/Gallery.astro';
 import ProofExample from '../../components/ProofExample.astro';
 import RegionPlayer from '../../components/RegionPlayer.astro';
+import ParallelCompare from '../../components/ParallelCompare.astro';
+
+## Every core, one keyword
+
+Put `parallel` before a loop, or around calls that can run together. Your types stay as they are, `Rc` included, and the compiler proves nothing races. [Threads](/tour/threads/)
+
+<ParallelCompare />
 
 <span id="what-dazzle-is"></span>
 <span id="safe-code-without-a-borrow-checker"></span>
