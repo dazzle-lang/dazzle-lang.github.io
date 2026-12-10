@@ -210,7 +210,7 @@ This is why the promise holds: `&T` is read-only all the way down, so nothing a 
 
 ## `Rc` in parallel code
 
-`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. An `Rc<T>` counts with atomics only when parallel code may reach a `T`'s value, so a texture that never leaves the main thread counts plainly in a program whose physics runs on every core. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
+`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. A call writes through one when its function does, however it came by the handle: a function lent an `Rc` as `&` may clone it and write through the clone, or write through one it keeps in a `#[thread_local]`. The compiler works that out from the function bodies across the whole program, so nothing extra is written in a signature. No pass of a `parallel for` writes through an `Rc`, since every pass would write the same value. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. An `Rc<T>` counts with atomics only when parallel code may reach a `T`'s value, so a texture that never leaves the main thread counts plainly in a program whose physics runs on every core. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
 
 ## Statics and C: `#[main_thread]`
 
@@ -366,7 +366,7 @@ It is checked against the body both ways, and `dz fix` writes it. Only what may 
 
 **Why keywords and not library calls?** A `parallel for` reads as the loop it was, with one word added, and the compiler checks its body where it is written. That needs no closures and no macros.
 
-**The costs:** the stricter rule refuses some programs that would be fine, such as two calls that touch the same list in places that never meet. A function that touches a static is `#[main_thread]` even when nothing else runs. And one call writing through an `Rc` of a type conflicts with every other call that reaches one, even of a different value.
+**The costs:** the stricter rule refuses some programs that would be fine, such as two calls that touch the same list in places that never meet. A function that touches a static is `#[main_thread]` even when nothing else runs. And one call writing through an `Rc` of a type conflicts with every other call that reaches one, even of a different value, including a value the call made itself. Since that is worked out from the function's body, a change inside a function can make a caller's `parallel` block conflict.
 
 ## In the specification
 
