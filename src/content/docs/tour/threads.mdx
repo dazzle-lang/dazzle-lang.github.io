@@ -334,9 +334,9 @@ fn main() {
 
 ## Where memory goes
 
-Dazzle places memory where the code that makes it can see it is safe, often in a region of the function rather than on the heap ([memory placement](/tour/memory-placement/)). A region is used by one thread at a time, so anything another thread may grow goes on the heap. That covers a container lent `&mut` to a call in a `parallel` block, a list whose elements a `parallel for` grows, what a pass makes, and a value given to `spawn`.
+Dazzle places memory where the code that makes it can see it is safe, often in a region of the function rather than on the heap ([memory placement](/tour/memory-placement/)). A region is grown only by the thread that opened it, so anything another thread may grow goes somewhere else. A container lent `&mut` to a call in a `parallel` block, and a list whose elements a `parallel for` grows, go in the function's **shared region**: a second region of the same scope, ended with it, which any thread may grow. Only a scope that lends something has one. What a pass makes and a value given to `spawn` go on the heap.
 
-A function that hands a parameter to such code says so with **`lends`**, so its callers know to put what they give it on the heap:
+A function that hands a parameter to such code says so with **`lends`**, so its callers know to put what they give it in their own shared region:
 
 ```dz
 fn update(enemies: &mut List<Enemy>, dt: f32) kills enemies[*].seen@items lends enemies {
@@ -354,7 +354,7 @@ systems.push(movement)        // loops with `parallel for`
 systems.push(naming)          // an ordinary system
 ```
 
-It is checked against the body both ways, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. Nothing is locked or checked at run time. A program pays for threads only in what it gives them.
+It is checked against the body both ways, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. A shared region takes a lock to allocate; nothing else is locked or checked at run time. A program pays for threads only in what it gives them.
 
 ## What is not built yet
 
