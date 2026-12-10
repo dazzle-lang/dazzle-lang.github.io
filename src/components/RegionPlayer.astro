@@ -381,6 +381,7 @@ const icons = {
 	// How long a step stays: longer when memory changes in it.
 	const QUIET_MS = 650;
 	const BUSY_MS = 1100;
+	const END_MS = 3000;
 	const SPEEDS = [0.5, 1, 2];
 
 	// 16 bytes a cell, 16 cells a row; a region shows the start of its segment, at least 768
@@ -505,13 +506,13 @@ const icons = {
 		function stepMs() {
 			return (all[mode][at].busy ? BUSY_MS : QUIET_MS) / SPEEDS[speed];
 		}
+		// Plays round: the last step holds long enough to read the totals, then it starts over.
 		function tick(delay = stepMs()) {
 			timer = window.setTimeout(() => {
-				if (at >= all[mode].length - 1) return stop();
-				at++;
+				at = at >= all[mode].length - 1 ? 0 : at + 1;
 				render();
 				shownAt = performance.now();
-				tick();
+				tick(at === all[mode].length - 1 ? END_MS / SPEEDS[speed] : stepMs());
 			}, delay);
 		}
 		const start = () => {
@@ -545,18 +546,27 @@ const icons = {
 		play.addEventListener('click', () => (timer === undefined ? start() : stop()));
 		slider.addEventListener('input', () => go(Number(slider.value)));
 		render();
-		// Starts on its own once it is in view, unless the reader asked for less motion.
+		// Starts on its own once it is in view, unless the reader asked for less motion, and
+		// since it plays round, waits while scrolled away and goes on when back.
 		if (!reduced && 'IntersectionObserver' in window) {
-			const seen = new IntersectionObserver(
+			let started = false;
+			let away = false;
+			new IntersectionObserver(
 				(entries) => {
-					if (entries.some((e) => e.isIntersecting)) {
-						seen.disconnect();
+					const visible = entries.some((e) => e.isIntersecting);
+					if (visible && !started) {
+						started = true;
 						if (at === 0 && timer === undefined) start();
+					} else if (visible && away) {
+						away = false;
+						start();
+					} else if (!visible && timer !== undefined) {
+						away = true;
+						stop();
 					}
 				},
 				{ threshold: 0.5 },
-			);
-			seen.observe(root);
+			).observe(root);
 		}
 	}
 </script>
