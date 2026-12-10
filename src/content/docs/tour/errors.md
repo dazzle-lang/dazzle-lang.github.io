@@ -139,6 +139,20 @@ fn main() {
 
 An optional can be asked about without taking it apart: `hp == none` is whether it is empty, and `hp == 100` whether it holds 100, false when it is empty. That second form is for numbers, `bool`, `char`, enums and text; a struct's value is taken out first, with `or`.
 
+When both outcomes carry on, `if let` takes the value out for one block, with `else` for the other. It takes the patterns `let` does, so a tuple comes apart as it comes out:
+
+```dz
+fn run(line: &String) {
+    if let (name, args) = line.split_once(" ") {
+        println!("{} with [{}]", name, args)
+    } else {
+        println!("{} alone", line)
+    }
+}
+```
+
+`if let` does not take a fallible call: its `else` would have no `Error` to hand over, and the failure would be dropped unseen. That is `or`'s job.
+
 ## Panics are not errors
 
 Most things that go wrong in a game are not recoverable and should not be modelled as errors. `panic!("…")` aborts with a message, the source location and, in debug builds, a stack trace.
