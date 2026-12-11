@@ -60,14 +60,23 @@ Not everything needs a macro. Generic code can branch on a type at compile time 
 
 The flags are the target's, not your machine's: `dz check --target web` checks the program for a browser, with `OS_WEB` on and the desktop's flags off. A web game says `target = "web"` under `[build]` in its `dazzle.toml`, so `dz check` and the editor check it for the browser with nothing typed. `POINTER_32` and `POINTER_64` say how wide a pointer, and so a `usize`, is: exactly one is on, `POINTER_32` on the web.
 
+A file can be put in the program when it is built, a level or a table of creatures as text, an icon as bytes:
+
+```dz
+const BREEDS: &str = #load("../data/breeds.txt")
+const ICON: const &[]u8 = #load_bytes("../art/icon.png")
+```
+
+The path is read from the directory of the source file that names it, a file that is not there is a compile error, and editing the file builds the program again. The bytes are in the program, so they cost nothing when it runs, and a game built for a browser, which has no files of its own, has them too.
+
 ## Why it works this way
 
 **Why declarative?** A macro that runs arbitrary code at compile time can produce anything, which means the editor cannot know what is inside an invocation until it has run it. A declarative macro is a pattern and an expansion, so the language server knows the shape of every invocation, and completion, hover and go to definition keep working inside it.
 
 **Why make a state machine a macro, not a feature?** Every language feature is something every user has to learn, and every tool has to support. When a library-level macro can express an idea as well, with the same editor support, the language stays smaller and the idea stays changeable.
 
-**The cost:** declarative macros cannot do everything a procedural macro can; there is no running code at compile time. Generic code covers type-driven variation, and `#if` covers build configuration.
+**The cost:** declarative macros cannot do everything a procedural macro can; there is no running code at compile time. Generic code covers type-driven variation, `#if` covers build configuration, and `#load` brings in data.
 
 ## In the specification
 
-[§12 Metaprogramming](/spec/12-metaprogramming/): fragment kinds, repetition, hygiene, attributes, format strings and compile-time conditionals.
+[§12 Metaprogramming](/spec/12-metaprogramming/): fragment kinds, repetition, hygiene, attributes, format strings, compile-time conditionals and files loaded at build time.
