@@ -1,216 +1,174 @@
 ---
-title: Reference safety
-description: Follow a reference into a queue of orders and see how Dazzle catches invalid references at compile time.
+title: Safety
+description: What Dazzle means by "no undefined behaviour", the rules that keep that promise, and where the promise ends.
 ---
 
-import Terminal from '../../../components/Terminal.astro';
-import ProofExample from '../../../components/ProofExample.astro';
+Dazzle makes one promise about safety: **a program with no `unsafe` code has no undefined behaviour.** This page explains what that means and the rules that keep it.
 
-Dazzle’s specification requires **defined behaviour for safe code**, on one thread and across threads: no data races, checked at compile time ([Threads](/tour/threads/)). The rules cover access to memory, union payloads, arithmetic, and other operations. The [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md) tracks known gaps in the implementation.
+In short:
 
-## A reference to an order number
+- In C++, some mistakes have no defined result: reading past the end of an array, a signed number overflowing, using a null pointer. The compiler may assume they never happen, and the program may then do anything. In Dazzle each of these is a compile error, a panic, or has one defined result.
+- A few checks happen while the program runs, such as checking an index against the length, and they stay in release builds.
+- Code that only a person can vouch for, such as code using raw pointers, is marked `unsafe`, so you can find every place the promise depends on someone being careful.
+- Rust makes the same promise. Dazzle keeps it with different rules for references, and its arithmetic wraps on overflow in every build, where Rust's panics in debug builds.
 
-`List<Order>()` starts an empty queue. The first `push` allocates storage for its orders. `&orders[0].number` takes a reference to the first order’s number. Updating the total leaves that number in place, so you can still read it.
+## What the earlier pages covered
 
-<ProofExample name="order-reference" />
+Most bugs that break memory in C++ are about references and ownership, and earlier pages showed Dazzle's rules for them. [Ownership](/tour/ownership/) showed that a value can't be used after it has moved, and is never freed twice. [References](/tour/references/) showed that a reference can't be used after a call that may free or move its memory, and that a function's `kills` clause says which calls those are. [Threads](/tour/threads/) showed that code running at the same time never writes memory that other code running then is using.
 
-A second `push` may move the list’s backing array to make room for the next order. `push` declares that it can invalidate references into the array. Move the call before `println!` and Dazzle reports that `number` is no longer valid.
+The rest of this page covers everything else.
 
-<details>
-<summary>See the list grow and the diagnostic</summary>
+## Every value starts with a value
 
-<ProofExample name="stale-reference" />
-
-</details>
-
-## The rules that keep it
-
-Each part of the promise is a rule of the language, checked by the compiler or, where only the running program knows, in every build:
-
-| What could go wrong | The rule | |
-|---|---|---|
-| Using a value after it moved, dropping it twice | A moved value cannot be used again (`DZ0401`), and a move leaves the source at its defaults, so its `drop` frees nothing | [§6.4](/spec/06-value-semantics-ownership-copy/#64-move-semantics) |
-| A reference into memory a call freed or moved | Every function names what it may end in a `kills` clause, and a reference used after such a call is an error (`DZ0413`) | [§6.7](/spec/06-value-semantics-ownership-copy/#67-ties-and-kills-clauses) |
-| A call that frees what another argument points into | A call may reach what it kills through one argument only (`DZ0420`) | [§6.7](/spec/06-value-semantics-ownership-copy/#67-ties-and-kills-clauses) |
-| A null or dangling raw pointer | Reading or writing through a `^T` happens only inside `unsafe` (`DZ0528`). A pointer is turned into a reference with `or`, which handles null, and only a pointer the compiler can tie to its owner converts outside `unsafe` | [§5.2](/spec/05-types/#52-pointers-and-references) |
-| Uninitialised memory | Every value starts at its type's zero or its declared default | [§6.2](/spec/06-value-semantics-ownership-copy/#62-default-initialisation) |
-| An index past the end | Checked in every build, release included | [§5.3](/spec/05-types/#53-arrays-slices-and-strings) |
-| Arithmetic C++ leaves undefined | Defined: see [below](#arithmetic-is-defined) | [§5.1](/spec/05-types/#51-primitives) |
-| `x or unreachable` that is reached | It panics, in every build | [§9.4](/spec/09-errors-and-absence/#94-the-or-clause) |
-| Running out of stack, which C++ does not define | A panic, `panic: stack overflow`, on the main thread and any thread `spawn` starts. A frame larger than the guard page is touched a page at a time, so it cannot write past the stack's end, with GCC and clang on Linux and with MSVC | [§1.1](/spec/01-design-principles/#11-non-goals), [§9.8](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics) |
-| A static changed under a reference into it | A static is checked as a parameter is, and dropped at exit in an order a `drop` can rely on | [§7.7](/spec/07-declarations/#77-statics) |
-| C keeping a pointer to Dazzle memory | A C or C++ function that can be handed a pointer is vouched for in its library's recipe, and one that keeps the pointer is `unsafe` to call | [§15.2](/spec/15-c-interoperability/#152-what-maps-and-how) |
-
-Most of these are checked at compile time. What only the running program knows, an index, a divisor or a float's value, costs a comparison or two where it happens.
-
-## Ties and `kills` clauses
-
-The bug C++ code actually has is a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, and every function says in its signature which ties a call may end:
+C++ lets you declare a variable without giving it a value, and then reading it is undefined. In Dazzle every value is set when it is made. A number starts at 0, and a struct field starts at its declared default, or at its type's zero if it has none:
 
 ```dz
-// in std's List
-pub fn push(&mut self, v: T) kills self@items      // may move the array
-pub fn len(&self) -> usize                         // no clause: kills nothing
-```
-
-A call ends every reference into what it kills, so keeping one across it is an error that names the call:
-
-<Terminal snippet="invalidated" />
-
-The compiler checks each clause against its function's body: a body that kills more than its clause says is `DZ0415`, and `dz fix` writes the clause it needs. A clause is the most a function may kill, so it may say more than the body does: a `pub` function can promise `kills self` and keep room to change, and a caller keeps no reference across the call into anything the clause names. `dz fix` uses that room itself. It writes the paths that die while there are fewer than four under one parameter, and from four it writes the parameter, `kills self`, so a signature does not list most of a type's fields or change when the type gains one. If a reference of yours then dies at a call whose body never touches its memory, the error names the narrower clause to write on that function, and the editor offers the edit. Beside a clause that says more than its body kills, the editor also shows what the body does kill. A clause is part of the signature, so a caller's check reads only the signature, and changing a body never changes what its callers may do without the signature changing too.
-
-Ties also name memory a struct keeps private. A `Level` that keeps its enemies in a private `List` can still say which of its methods move them:
-
-```dz
-struct Level {
-    m_enemies: List<Enemy>
-    tie @enemies = m_enemies@items        // a public name for private memory
-
-    pub fn spawn(&mut self, e: Enemy) kills self@enemies { … }
-    pub fn first(&self) -> (&Enemy)? in self@enemies { … }   // where the result points
+struct Player {
+    pub hp: i32 = 100
+    pub name: String
+    pub level: i32
 }
 ```
 
-Every result that points says where with `in`: leaving it out is an error, and `dz fix` writes the narrowest place the body returns from. A result's `in` names that place's own bytes, not what it owns behind a pointer. So a change made through a result does not end it, and only references into what the change moves die:
-
 ```dz
-fn hero_of(w: &mut World) -> &mut Actor in w.hero { return &mut w.hero }
-
-let h = hero_of(&mut w)
-h.pack.push(5)          // moves the pack's array, not the `Actor` that `h` is
-h.hp = 3                // fine
+let n: i32
+let p: Player
+println!("{}", n)                              // prints 0
+println!("{} {} '{}'", p.hp, p.level, p.name)  // prints 100 0 ''
 ```
 
-The body is held to it: returning an element of `w.hero.pack` there is an error, and the result says `in w.hero.pack@items`. A trait method has no body to say more, so it says `in self@*`, anywhere under `self`, and a `pub` function may too, to keep room to change. So does a function type, naming its parameter, `fn(w: &World) -> &Actor in w@*`, and every function stored in it is held to that.
+## Every index is checked
 
-A struct that keeps a reference, such as an iterator or a guard, is a `view struct`, and names a tie for each thing it views. Its constructor says which tie each argument fills with `into`, and the struct is tied to those arguments and nothing else:
-
-```dz
-view struct Cursor {
-    m_text: &str
-    m_pos: usize = 0
-    tie @text = m_text
-
-    pub Cursor(text: &str into @text, opts: &Options) {
-        m_text = text                   // kept: `text` fills `@text`
-        m_pos = opts.start              // only read
-    }
-}
-
-let c = Cursor(src.as_str(), &opts)
-opts.start = 5                          // fine: `c` is tied to `src`, not to `opts`
-```
-
-Keeping an argument with no `into` in a field is an error, and `dz fix` writes the `into`, adding the `tie` when the struct has none.
-
-### Statics are checked the same way
-
-A static is one place for the whole program, so it is checked as a parameter is. A function that may move a static's memory names the static in its clause, and so does every caller, up to `main`:
+Reading past the end of an array or a list stops the program with a **panic**: a message saying what went wrong, and where. This happens in every build, release included:
 
 ```dz
-struct Board {
-    pub scores: List<i32> = List<i32>()
-}
-
-static BOARD: Board = Board{}
-
-fn record(v: i32) kills BOARD.scores@items {   // may move the list's array
-    BOARD.scores.push(v)
-}
-
-fn main() {
-    record(10)
-    let best = &BOARD.scores[0]     // a reference into the static
-    println!("{}", best)
-    record(20)                       // ends `best`
-    println!("{} scores", BOARD.scores.len())
+let numbers = [1, 2, 3]
+for i in 0..4 {
+    println!("{}", numbers[i])
 }
 ```
-
-Read `best` after the second `record`, and the error names the call:
 
 ```text
-error[DZ0413]: used after the memory it points into was killed: `BOARD.scores@items`
-   ┌─ src/main.dz:16:20
-   │
-15 │     record(20)                       // ends `best`
-   │     ---------- this call kills `BOARD.scores@items`
-16 │     println!("{}", best)
-   │                    ^^^^ points into `BOARD.scores@items`
-   │
-   = help: a call, write, move or drop that can move or free memory ends every reference into it: use this before that happens, or get it again after (spec §6.7)
+panic: index 3 is out of bounds for length 3
+  at src/main.dz:4:24
 ```
 
-A write that kills nothing, such as `FRAMES += 1`, needs no clause and no `unsafe`.
-
-## Nothing, raw pointers and `unsafe`
-
-A lookup that may find nothing returns a reference or nothing, `(&T)?`: an optional, like any other. What it holds cannot be reached until the nothing is handled, where C++'s `find` hands back a `nullptr` that crashes when it is read:
-
-<Terminal snippet="null" />
-
-The safe way is to take the reference out once, with an `or` clause that handles nothing where it can happen: `let p = find(&players, "eve") or return`. The result is tied to `players` (`in players`), so `p` is checked like any reference into them.
-
-`^T` is C's pointer: it may be null, and nothing ties it to what it points at. Reading or writing through one happens inside `unsafe`. A pointer the compiler can tie, one a safe call returned under `in`, turns into a reference with `or`; one it cannot, a cast or one C returned, converts only inside `unsafe`.
-
-`unsafe` is a block, or an `unsafe fn`'s body. It vouches for what it does, so a reader, or `grep`, finds every place the promise depends on a person rather than the compiler.
+A panic ends the program. Dazzle has no exceptions, so nothing can catch it and carry on with broken data. (For errors a program should handle, such as a missing file, see [Errors](/tour/errors/).)
 
 ## Arithmetic is defined
 
-Arithmetic that C++ leaves undefined has one meaning in Dazzle, the same in every build and on every compiler:
+In C++, an `int` that overflows is undefined, and so are some shifts and divisions. In Dazzle every operation on numbers has one result, the same in every build and with every C compiler:
 
 | Operation | In Dazzle |
 |---|---|
-| Integer overflow, signed included | wraps |
-| Integer `/` or `%` by zero | panics, naming the line; a divisor that is a constant zero is a compile error (`DZ0580`) |
+| Integer overflow, signed included | wraps around, as unsigned numbers do in C |
+| Integer `/` or `%` by zero | panics; dividing by a constant `0` is a compile error |
 | `MIN / -1` | wraps to `MIN`, and `MIN % -1` is 0 |
-| A shift by the width or more | the count is taken modulo the width: `1 << 40` on an `i32` is `1 << 8` |
-| A float converted to an integer | saturates at the type's `MIN` or `MAX`, and NaN becomes 0 |
-| A float divided by zero | an infinity or NaN, as IEEE 754 says |
+| A shift by the number's width or more | the count wraps too: `1 << 40` on an `i32` is `1 << 8`, which is 256 |
+| A float converted to an integer | stops at the integer's smallest or largest value, and NaN becomes 0 |
+| A float divided by zero | infinity or NaN, as in C |
 
-<Terminal snippet="divide" />
+So adding one to the largest `i32` gives the smallest:
 
-The integer methods ask for anything else explicitly: `a.checked_add(b)` gives an optional, `n.saturating_sub(1)` stops at zero.
+```dz
+let mut big: i32 = 2147483647
+big += 1
+println!("{}", big)               // prints -2147483648
+```
+
+Wrapping is right for hashes and random numbers, and it is what C++ programmers already expect from unsigned numbers. When you want something else, ask for it. `checked_add` gives nothing on overflow, and `saturating_sub` stops at the limit:
+
+```dz
+let a: i32 = 2147483647
+let sum = a.checked_add(1) or -1
+println!("{}", sum)                       // prints -1
+let small: u32 = 0
+println!("{}", small.saturating_sub(1))   // prints 0
+```
+
+## No null references
+
+A reference in Dazzle always points at something. A lookup that may find nothing returns an **optional**: a reference, or nothing. In C++ a `find` might hand back a null pointer, which crashes when it is read. In Dazzle you can't use what an optional holds until you have dealt with the nothing. A list's `get` is such a lookup:
+
+```dz
+let n = numbers.get(5)
+println!("{}", n + 1)             // error: `+` cannot be applied to `(&i32)?`
+```
+
+`if let` runs code only when there is something, and `or` says what to do when there is nothing:
+
+```dz
+if let n = numbers.get(1) {
+    println!("found {}", n)       // prints found 8
+}
+let n = numbers.get(5) or {
+    println!("nothing at 5")
+    return
+}
+```
+
+When you know a lookup can't fail, `or unreachable` says so. If you were wrong, it panics, in every build, instead of reading nothing.
+
+## Raw pointers and `unsafe`
+
+Sometimes you need a C-style pointer: to talk to a C library, or to build a data structure that references can't describe. Dazzle has them, written `^T` (and `^mut T` for one you can write through). A raw pointer may be null, and nothing checks that what it points at is still alive. So reading or writing through one is only allowed inside an `unsafe` block:
+
+```dz
+let p: ^mut i32 = &mut hp
+unsafe {
+    p[0] = 70
+}
+```
+
+Outside `unsafe`, the same write is an error:
+
+```text
+error[DZ0528]: indexing a `^T` is unsafe
+```
+
+`unsafe` means "a person checked this, not the compiler". It doesn't turn off any other check. Its point is that you, or `grep`, can find every place where the promise depends on someone being careful. The standard library's own containers are written this way, over raw pointers, so that your code doesn't have to be.
+
+## Running out of stack
+
+A recursion that goes too deep runs out of stack. In C++ that is undefined: often a crash, but sometimes a write into whatever memory lies past the stack's end. In Dazzle it is a panic, on the main thread and on any thread `spawn` starts:
+
+```dz
+fn depth(n: i64) -> i64 {
+    if n == 0 {
+        return 0
+    }
+    return depth(n - 1) + 1
+}
+```
+
+`depth(1000)` returns 1000. `depth(100000000)` stops the program with:
+
+```text
+panic: stack overflow
+```
 
 ## C libraries
 
-A function from an imported header that takes only values (numbers, enums, a C string, a callback, a struct with no pointer inside) is safe to call: it cannot be handed a pointer to Dazzle memory to keep. Most of raylib is like this.
-
-One that takes a pointer is `unsafe` to call until the library's recipe vouches for it. `keeps` lists the functions that keep a pointer past the call, which stay `unsafe`; everything else becomes safe:
-
-```toml
-[cpp.libs.miniaudio]
-header = "miniaudio.h"
-import = ["miniaudio.h"]
-keeps  = ["ma_device_init"]       # the audio thread keeps the device it is given
-```
-
-The claim is made once, in the manifest, where it can be reviewed, rather than at every call.
-
-What C cannot promise is asked for where it is used. A C union does not record which member was written last, so reading a `bool`, enum or pointer member needs `unsafe`. A function pointer may be null, so it is an optional, called through `or`. A result pointing into a raw pointer argument needs `unsafe`, since the pointer may be freed while the result is held. A callback may be called on a thread the library starts, so a `#[main_thread]` function is not given as one unless the recipe's `same_thread` says the library calls it only on the calling thread. [C and C++ libraries](/tour/cpp-interop/#which-calls-are-safe) has the rest, and what `frees` and `spans` add.
+Dazzle calls C libraries directly, and C makes no promises. So Dazzle asks for a promise where it matters. A C function that takes only plain values, such as numbers and strings, is safe to call, and most of a library like raylib is like that. A function that takes a pointer to your memory is `unsafe` to call until the library's entry in the project's manifest vouches for it, and one that keeps the pointer after the call stays `unsafe`. [C and C++ libraries](/tour/cpp-interop/) explains how.
 
 ## Where the promise ends
 
-It ends where these rules do, and that is where to look for a bug:
+The promise holds only as far as these rules reach. Past them, the compiler trusts a person, so these are the places to look for a bug:
 
-- **`unsafe`**, a block or an `unsafe fn`'s body, which vouches for what it does.
-- **The standard library's trusted code.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. Debug builds check those clauses at run time, and `[build] check_trusted = true` checks their elements too.
-- **The C a program calls**, and the `keeps` list its recipe vouches for.
-- **The standard library's synchronising types**: `Mutex<T>`, the atomics, `Once<T>` and channels are shared between threads by code written in `unsafe`.
-- **A frame larger than the stack's guard page, built by TCC or Apple's clang.** Neither can touch such a frame a page at a time, so its first write past the stack's end may land in other memory instead of being caught as an overflow.
+- **`unsafe` code**, which vouches for what it does.
+- **The standard library's hand-written rules.** Its containers are written over raw pointers, and their `kills` clauses are written by hand. The compiler trusts them, and debug builds check them while the program runs.
+- **The C code a program calls**, and what the manifest says about it.
+- **The types made for threads.** `Mutex`, the atomics, `Once` and channels are written with `unsafe` code inside.
+- **Very large stack frames, with two C compilers.** The end of the stack is marked by a guard page, memory that stops the program when it is touched. A function with a huge local array can step right over it. GCC and clang on Linux, and MSVC, still catch the overflow. TCC and Apple's clang can't, so with them its first write may land past the end of the stack.
 
-The compiler's own test suite builds every test program under AddressSanitizer and UndefinedBehaviorSanitizer, so a hole in these rules shows up there.
+A memory leak is not covered either, as in Rust: two `Rc`s that point at each other are never freed. That wastes memory but never reads freed memory, and a debug build reports it.
 
-## Why it works this way
+Why the reference rules are enough is written down in [the soundness argument](https://github.com/dazzle-lang/Dazzle/blob/master/docs/soundness-ties.md). It is a proof sketch, not a machine-checked proof, and it lists what it assumes. The compiler's own tests also run every test program under AddressSanitizer and UndefinedBehaviorSanitizer, tools that catch bad memory use while a program runs, so a hole in the rules shows up there.
 
-On one thread, several references can point into the same value. The compiler follows what each reference points into and checks the moves, drops, writes, and calls that can invalidate it.
+## What this costs
 
-**Why in the signature?** A `kills` clause is where a reader looks first, and it lets the compiler check each function on its own: a call is checked against its callee's signature, never its body, so checking stays fast and errors stay at the line that has them.
+- **Checks at run time.** An index costs a comparison, and so does a division. They stay in release builds. When you are sure, `unsafe { x or unreachable }` is checked in debug builds and free in release.
+- **Wrapping arithmetic.** The C compiler can't assume a signed number never overflows, an assumption it sometimes uses to make loops faster.
+- **A panic is the end.** An index out of range stops the whole program, where a C++ program might have carried on with a wrong value and failed later, somewhere harder to find.
 
-**The cost:** a function that may move memory says so, and every caller up the chain names the same kill. `dz fix` and the editor write those clauses, and a long one is written as the whole parameter. Code that runs at the same time follows a stricter rule, but only there ([Threads](/tour/threads/)).
-
-[Continue to automatic memory placement](/tour/memory-placement/) to see how the compiler also checks where a value can safely live.
-
-## In the specification
-
-[§1.1](/spec/01-design-principles/#11-non-goals) has the promise and its edges, [§6.7](/spec/06-value-semantics-ownership-copy/#67-ties-and-kills-clauses) ties and `kills` clauses.
+The promise and its edges are in [§1.1](/spec/01-design-principles/#11-non-goals), arithmetic in [§5.1](/spec/05-types/#51-primitives), indexing in [§5.3](/spec/05-types/#53-arrays-slices-and-strings) and panics in [§9.8](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics). Next: [Errors](/tour/errors/).

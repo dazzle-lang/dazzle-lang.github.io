@@ -1,85 +1,91 @@
 ---
 title: Tooling and error messages
-description: Dazzle's compiler is built to teach. Stable diagnostic codes with help lines, dz explain, dz fix, JSON output, a language server and VS Code extension, a formatter, and built-in tests and benchmarks.
+description: The one dz command that checks, fixes, explains, formats, tests, benchmarks and profiles Dazzle code, the language server behind the editor, and error messages that say what to write.
 ---
 
-import Terminal from "../../../components/Terminal.astro";
+Dazzle comes with one tool, `dz`. It builds and runs programs, and it also checks, fixes, formats, tests, benchmarks and profiles them, and it is the language server your editor talks to.
 
-Dazzle’s diagnostics point to the code, explain the rule, and can include the edit to make. The same information is available in the editor, in the terminal, and as JSON for scripts and coding agents.
+In short:
 
-## Diagnostics that say what to do
+- Every error has a stable code, points at your code, and usually ends with a `help:` line that says what to write.
+- `dz fix` makes the fixes the compiler is sure of. `dz explain` prints the rule behind an error code.
+- Formatting, tests, benchmarks and a profiler are built in, so there is nothing else to install.
+- The language server is the compiler itself, so the editor and the command line always agree.
 
-- **Every diagnostic has a stable code**, like `DZ0510`. Codes are never reused, so you can search for one.
-- **It points at your code**, never at generated C.
-- **It nearly always ends with `help:`**, saying what to write instead and which section of the [specification](/spec/) explains why.
-- **One mistake, one error.** The parser suppresses cascades, so a typo does not produce four restatements of itself.
-- **It knows the habits of Rust and C++.** `Result<T, E>`, `Option<T>`, `x?`, `match`, `try`/`catch`, `use`, `#include`, `nullptr`, `auto`, `Foo::new()`, `p->x`, `^` for xor and the closure `|p| …` are each named, with the Dazzle spelling, and `dz fix` makes the ones that are only a respelling: `auto` to `let`, `?` to `or return`, `->` to `.`, `^` to `^^`, `|a, b| a < b` to `fn(a, b) { return a < b }`.
+## Error messages that point at your code
+
+An error message has three parts. The first line names the mistake and gives it a code, like `DZ0201`. The label under the code says what is wrong at that exact spot. The `help:` line says what to do about it, and which section of the [specification](/spec/) has the rule.
+
+The compiler also knows the habits people bring from C++ and Rust. Writing C++'s `->` gets this:
 
 ```text
-error[DZ0510]: fallible call not consumed
-  ┌─ src/main.dz:9:17
+error[DZ0201]: `->` is C++'s; in Dazzle `.` reads a field through a pointer too
   │
-9 │     let level = load("level1.dat")
-  │                 ^^^^^^^^^^^^^^^^^^ a failure cannot be stored, only handled
+6 │     return p->hp
+  │             ^^ C++'s `->`
   │
-  = help: add an `or` clause: `let v = f() or return`, or `let v = f() or <fallback>` (spec §9.7)
+  = help: write `p.x`: `.` reaches a field or a method through a reference or a pointer as it does on a value (spec §3.3)
 ```
+
+`auto`, `nullptr`, `#include`, `try`/`catch`, Rust's `Result<T, E>` and `x?`, and others are recognised the same way, each with the Dazzle spelling.
+
+Errors always point at your `.dz` code, never at the C that Dazzle generates. A C compiler error in generated code is a bug in `dz`, not in your program. The parser also keeps a single typo from turning into a cascade of errors.
+
+Codes are never reused, so you can search for one, and tests and scripts can rely on them while the wording of messages keeps improving.
 
 ## `dz explain`
 
-```bash
-dz explain DZ0510
+`dz explain` followed by a code prints the rule behind it, why the rule exists, and a wrong and a corrected program. It starts like this:
+
+```text
+$ dz explain DZ0510
+DZ0510: unused result
+
+A `!T` whose result is neither handled nor propagated (spec §9.7).
 ```
 
-prints the rule behind a diagnostic, why the rule exists, and a wrong and a corrected program.
+`dz explain` with no code lists every code, one line each.
 
-## Errors you can apply
+## Fixes you can apply
 
-A diagnostic can carry the exact edit that fixes it. In the editor it is a quick fix: fill a `switch`'s missing arms, or implement a trait method an `impl` left out. On the command line, `dz fix` applies every fix the compiler is certain of (`--dry-run` lists them), and `dz check --format=json` gives every diagnostic, with its fixes, as JSON for scripts and AI agents.
+Many errors carry the exact edit that fixes them. `dz fix --dry-run` lists the ones the compiler is sure of:
 
-## Fix a missing transfer clause
-
-Start with the [checkout example](/tour/memory-placement/#when-the-receipt-leaves-checkout). Remove `sends receipt to register` from `file_receipt`, then run `dz check .`. The compiler points to the move that gives the register ownership of the receipt.
-
-<Terminal snippet="receipt-transfer" captureKind="missingSend" title="Missing ownership transfer" compact />
-
-Run `dz explain DZ0421` to see the rule and a corrected example. Run `dz fix .` to add the clause back, then `dz check .` to verify the result.
-
-<Terminal snippet="receipt-transfer" captureKind="fixedSend" title="The compiler’s edit" compact />
-
-A script or coding agent can use `dz check --format=json .` to read the same diagnostic code, source spans, and available edits, then recheck the project after applying a fix.
-
-## The language server and VS Code
-
-`dz lsp` is a language server with diagnostics as you type, hover, go to definition, find references, rename, completion (including inside macro invocations and generic bodies), signature help, inlay hints and the outline. It keeps answering around syntax errors, because the lexer and parser never give up on half-typed code.
-
-The VS Code extension adds highlighting, run and debug buttons, and debugger visualisers for Dazzle's types. See [Install](/start/install/#the-vs-code-extension).
-
-## Asking the compiler from the command line
-
-What the language server knows can be asked from a shell, which is how a [coding agent](/start/agents/) works:
-
-```bash
-dz api search split           # signatures and comments: std, dependencies, the project
-dz query references Player::health   # every use, and the function each is in
-dz rename Player::health hp   # checked first: nothing is written that would add an error
-dz doc §6.7                   # the specification, built into dz
-dz test --format=json         # exit 1: did not build; 2: a test failed
+```text
+$ dz fix --dry-run
+src/main.dz:6:13: DZ0201 would write `.`
+src/main.dz:10:5: DZ0201 would write `let`
+would apply 2 fixes; 0 diagnostics not fixed
 ```
+
+and `dz fix` makes them. Here it turned `p->hp` into `p.hp`, and `auto p = …` into `let p = …`:
+
+```dz
+fn hp_of(p: &Player) -> i32 {
+    return p.hp
+}
+```
+
+`dz fix` also writes the clauses Dazzle asks for in a function's signature, such as a missing `kills` clause ([References](/tour/references/) shows one). In the editor, the same fixes are quick fixes, next to edits such as filling in a `switch`'s missing cases or a trait's missing methods.
+
+For scripts and coding agents, `dz check --format=json` prints every error as JSON: its code, its spans, its help and its fix.
 
 ## One format
 
-`dz fmt` has one canonical format. It only ever changes layout, and it refuses to touch a file with syntax errors rather than silently dropping the broken parts. A `switch` arm whose body is one value stays on its line, `case 0 { Kind::Rat }`, so a table reads as a table; an arm that calls something or returns keeps its own lines. A project may say two things in `dazzle.toml`, and nothing else:
+`dz fmt` formats a project in one style. It only ever changes layout, never what the code means, and it refuses to touch a file with syntax errors rather than risk dropping the broken part.
+
+A project can choose two things, in `dazzle.toml`, and nothing else:
 
 ```toml
 [fmt]
-max_width    = 100      # where lists, literals and arrays break
-compact_arms = true     # a one-value arm on its `case` line
+max_width    = 100      # where long lists and literals break
+compact_arms = true     # a `switch` case whose body is one value stays on one line
 ```
 
-The editor formats with the same project's settings, so saving and `dz fmt` agree.
+So every Dazzle project reads alike. The editor formats with the same settings, so saving a file and running `dz fmt` agree.
 
-## Tests and benchmarks in the language
+## Tests and benchmarks
+
+A test is a function marked `#[test]`, written beside the code it checks. It passes by returning and fails by panicking:
 
 ```dz
 #[test]
@@ -89,35 +95,82 @@ fn clamp_keeps_values_in_range() {
 }
 ```
 
-`dz test` runs each test in its own process, so one crash does not hide the rest, and prints each failing test's own panic message. `#[bench]` functions are timed by `dz bench`, which builds in release mode and reports the fastest of five calibrated batches. The repository compares Dazzle against hand-written C++ this way: bounds-checked indexing, `drop` against a destructor, and `virtual` dispatch against C++'s own.
+`dz test` runs each test in its own process, so one crash can't hide the others, and it shows where each failing test stopped:
+
+```text
+running 2 tests
+  ok    tooltest::clamp_keeps_values_in_range
+  FAIL  tooltest::clamp_is_wrong_on_purpose
+          panic: assertion failed: five stays five
+            at src/main.dz:19:5
+
+1 passed, 1 failed:
+  tooltest::clamp_is_wrong_on_purpose
+```
+
+A function marked `#[bench]` is a benchmark. `dz bench` builds it optimised, since timing an unoptimised build measures nothing anyone ships, and runs it as many times as it takes to measure:
+
+```text
+running 1 benchmark
+  tooltest::clamp_many                           741.07 ns/iter  (65536 iterations)
+```
+
+A normal build leaves tests and benchmarks out. `dz new` starts every project with one test.
+
+## The editor
+
+`dz lsp` is a language server. It gives any editor that speaks the protocol errors as you type, hover, go to definition, find references, rename, completion, signature help and inlay hints. It is not a second implementation: it runs the same code as `dz check`, so it never disagrees with the compiler. It keeps working on half-typed code, because Dazzle's parser never gives up on a file.
+
+The VS Code extension adds syntax highlighting, run and debug buttons, and debugger views of Dazzle's types. [Install](/start/install/) shows how to set it up.
+
+What the language server knows can also be asked from a shell, which is how a [coding agent](/start/agents/) works with Dazzle:
+
+```bash
+dz api search split                  # find a function in std, a dependency or the project
+dz query references Player::hp       # every use of a name
+dz rename Player::hp health          # rename it everywhere, checked before anything is written
+dz doc §6.7                          # the specification, built into dz
+```
 
 ## Where the memory went
 
-The compiler chooses where each allocation goes: the region of the scope that owns the value, wherever the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)). The editor shows the choice when you hover an allocation or the variable it initialises, and which by-value parameters stay in the call when you hover a function, and `dz placements` lists every one with its reason, as text or with `--format=json`. `dz placements --heap` lists only what goes on the heap or in a shared region, the placements that cost more than a region, each with its reason and the line of the use that decided it. A project that wants every value on the heap says `[build] regions = false` in its manifest.
+The compiler decides where each allocation lives: in a region that belongs to a scope, or on the heap ([Memory placement](/tour/memory-placement/) explains how). `dz placements` lists every choice and the reason for it:
+
+```text
+$ dz placements
+src/main.dz:2:21: List<String>  region: `main`
+src/main.dz:4:20: String  heap: stored in `words` on every pass of a loop
+2 allocations, 1 in a region
+```
+
+`dz placements --heap` lists only the ones that went to the heap. The editor shows the same choice when you hover over an allocation.
 
 ## Profiling
 
-`--profile` builds a program that times itself, with no other tool: `dz run --profile`, or `dz run --release --profile` for the optimised build you would ship. Every function is timed but the small ones the C compiler inlines, whose time is their caller's, and as the program ends, or panics, it writes `build/profile/<name>.json`: the run's wall time, peak memory and page faults, and each function's calls, own time and time with what it calls, over every thread, by its Dazzle name and line. `dz` writes it as text beside it and prints the top of it, so you, or an agent, see where the time went in one command:
+`dz run --profile` builds a program that times itself, with no other tool needed. Add `--release` to profile the optimised build you would ship. When the program ends, it prints where the time went, by Dazzle function name and line:
 
 ```text
-profile of json: 242.11 ms wall, about 110.32 ms without the profiler; 1 thread, peak memory 159.2 MiB, 2952 page faults
+profile of words: 376.47 ms wall, about 330.02 ms without the profiler; 1 thread, peak memory 10.2 MiB, 2661 page faults
 
 by own time:
          own      %      total      %       calls  function
-    22.15 ms  20.1%   29.60 ms  26.8%     1274489  json::Writer::write  src/main.dz:638
-    10.74 ms   9.7%   11.10 ms  10.1%     1331920  json::Parser::string  src/main.dz:275
+   177.09 ms  53.7%  241.91 ms  73.3%       28707  std::List::partition_branchless  <std>/collections/list.dz:423
+    79.14 ms  24.0%   79.14 ms  24.0%     6248568  std::compare_bytes  <std>/collections/sort.dz:50
+    26.80 ms   8.1%  329.92 ms 100.0%           1  words::main  src/main.dz:1
 ```
 
-Timing a call costs its caller a few nanoseconds, which is measured as the report is written and left out of every time. `dz test --profile` adds up the profile of every test, `dz profile <file.json>` prints one again, and `#if std::PROFILE` is on in a profiled build ([§16.7](/spec/16-code-generation/#167-the-profiler)).
+This program built a list of 300,000 strings and sorted it, so most of its time went into the sort. The full report, as text and as JSON, is written to `build/profile/`, and `dz test --profile` adds up the profiles of every test. The profiler measures what timing a call costs and leaves it out of every number.
 
-## Debugging the output
+## Debugging and release builds
 
-The generated C carries `#line` directives back to your `.dz` files, so gdb, LLDB, the Visual Studio debugger and profilers show your source. `--track-memory` records every allocation and reports leaks, double frees and mismatched frees with the line that caused them. `[build] check_trusted = true` in the manifest adds a run-time check of the standard library's hand-written `kills` clauses, for test runs. `dz expand` shows exactly what a macro wrote.
+The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
 
-## Optimised builds
+`--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
 
-`--release` builds at `-O2` with link-time optimisation, so the C compiler inlines across modules where it judges a call worth it. `#[inline]` on a function makes its body visible to every module that calls it, and in an optimised build every call to it is inlined, as Rust's `#[inline(always)]` is; a function that can reach itself through `#[inline]` calls is left to the C compiler. The standard library marks its small, hot functions this way, and so should a library's iterator or accessor called in a tight loop: `ecs`'s queries, marked `#[inline]`, ran in 130 ms where they had taken 212 with clang ([§12.8](/spec/12-metaprogramming/#128-attributes)).
+## What this costs
 
-## In the specification
+- **`dz fix` only does what is certain.** If a fix leads to a new error, that one is yours. Turning `auto p` into `let p` is safe, but if the code then changes `p`, the compiler asks for `let mut p`, and `dz fix` leaves that choice to you.
+- **The format is not yours to tune.** Two settings is all a project gets. That is the point, but a team with a house style has to give it up.
+- **The profiler doesn't see small functions.** A function of under 40 expressions, or one marked `#[inline]`, is counted in its caller's time, so a hot little helper shows up as its caller.
 
-[§17 Compiler architecture and toolchain](/spec/17-compiler-architecture-and-toolchain/).
+The toolchain is described in [§17](/spec/17-compiler-architecture-and-toolchain/) of the specification. This is the last page of the tour; the [specification](/spec/) has the rest.

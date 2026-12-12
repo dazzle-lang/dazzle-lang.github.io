@@ -5,7 +5,7 @@ description: How Dazzle combines checked reference validity, automatic memory pl
 
 Dazzle is a systems language for code where you care when memory is allocated and released. It checks when references can become invalid and places allocations in scope regions when it can prove they will stay valid there. The region’s storage is reclaimed at scope exit, so ordinary code can use it without passing an allocator or waiting for a garbage collector. [See how two calls put strings in different regions](/tour/memory-placement/).
 
-The same model works across calls. A helper can push a string into a caller’s list and build its text directly in that list’s region. When a function hands ownership to somewhere longer-lived, its signature tells the compiler what it must account for at the allocation site. Moves preserve the existing allocation. [Follow a receipt after checkout](/tour/memory-placement/#when-the-receipt-leaves-checkout).
+The same model works across calls. A helper can push a string into a caller’s list and build its text directly in that list’s region. When a function hands ownership to somewhere longer-lived, its signature tells the compiler what it must account for at the allocation site. Moves preserve the existing allocation. [See how a function says what it keeps](/tour/memory-placement/#functions-that-keep-what-they-are-given).
 
 <span id="why-compile-to-c"></span>
 
@@ -60,7 +60,7 @@ The safety guarantee applies to Dazzle code outside `unsafe`, threads included: 
 
 ## Designed to be learned from the compiler
 
-A diagnostic has a stable code and can carry a concrete edit. Use `dz explain` for the rule and a corrected example. Use `dz fix` to apply the compiler’s available edits. `dz check --format=json` exposes the same diagnostics and edits to scripts and coding agents. [Try a diagnostic and its fix](/tour/tooling/#fix-a-missing-transfer-clause).
+A diagnostic has a stable code and can carry a concrete edit. Use `dz explain` for the rule and a corrected example. Use `dz fix` to apply the compiler’s available edits. `dz check --format=json` exposes the same diagnostics and edits to scripts and coding agents. [See a diagnostic and its fix](/tour/tooling/#fixes-you-can-apply).
 
 ## Next
 
