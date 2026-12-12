@@ -1,9 +1,9 @@
 ---
 title: Where Dazzle stands
-description: The status of the Dazzle programming language. What 0.4 brought, what comes next, supported platforms and compilers, and how Dazzle is made.
+description: The status of the Dazzle programming language. What 0.4 and 0.4.1 brought, what comes next, supported platforms and compilers, and how Dazzle is made.
 ---
 
-Dazzle 0.4 was released on 7 December 2026. This page says what works today, what comes next, and what it runs on.
+Dazzle 0.4.1 was released on 12 December 2026, after 0.4 on 7 December. This page says what works today, what comes next, and what it runs on.
 
 In short:
 
@@ -11,8 +11,8 @@ In short:
 - **It is young.** The language still changes, the standard library is still growing, and the editor lacks some code actions.
 - **Next is 0.5**: games built for a web browser from the same source.
 
-:::note[0.4 is out]
-Every change to the language is a row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) has its notes and the downloads, and [What's new](/project/whats-new/) lists what has changed since.
+:::note[0.4.1 is out]
+Every change to the language is a row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.1) has its notes and the downloads, and [What's new](/project/whats-new/) lists what has changed since.
 :::
 
 ## What you can build today
@@ -27,9 +27,18 @@ The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) inclu
 
 The [release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) have the rest, and what a 0.3 program may notice first.
 
+## What 0.4.1 brought
+
+- **Safe code that was wrong, fixed**: a function that indexes its own array is held to its `kills` clause, the standard library's clauses are checked against its bodies, and a closure's captures are checked where it runs at the same time.
+- **Smaller additions to the language**: `#load` and `#load_bytes` put a file in the program, `if let` takes the patterns `let` does, the bitwise operators assign (`^^=`, `<<=`, …), and a bare number takes the type its first use wants.
+- **No program names an allocator**: the compiler places a program's values.
+- **A specification rewritten to be read**, every rule before its example.
+
+[Its release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.1) have the rest, and what a 0.4 program may notice.
+
 ## Next: 0.5
 
-**Games in a browser.** `dz build --target web` will build a game written for the desktop into a web page, through Emscripten, from the same source: Breakout first, then the roguelike. Alongside it: the roguelike finished at ten thousand lines, fixes for safe code that the compiler accepts and that does the wrong thing, what 0.4 decided and did not build, and speed. [The roadmap](/project/roadmap/) shows each part and where it stands.
+**Games in a browser.** `dz build --target web` will build a game written for the desktop into a web page, through Emscripten, from the same source: Breakout first, then the roguelike. Alongside it: the roguelike finished at ten thousand lines, what the specification's rewrite found and what keeps it and the compiler in step, fixes for safe code that the compiler accepts and that does the wrong thing, what 0.4 decided and did not build, and speed. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
