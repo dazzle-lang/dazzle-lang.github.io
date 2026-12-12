@@ -40,7 +40,11 @@ function linksUnderBase() {
  */
 function projectLinksToNext() {
 	const next = (tag) => tag.replace(/(\shref)="(\/(?:tour|spec|start|compare|playground)\/[^"]*)"/g, '$1="/next$2"');
+	// The roadmap is the plan for the next release, written on the development docs alone, so
+	// a link to it from any page of a release's site goes there.
+	const roadmap = (html) => html.replace(/(\shref)="(\/project\/roadmap\/[^"]*)"/g, '$1="/next$2"');
 	return eachPage((html, page) => {
+		html = roadmap(html);
 		if (!page.startsWith('project/')) return html;
 		// The page's own text: after Starlight's header and sidebar, before its footer.
 		const from = html.indexOf('sl-markdown-content');
@@ -140,17 +144,18 @@ export default defineConfig({
 					label: 'Tour',
 					items: pages([
 						'tour/overview',
-						'tour/safety',
-						'tour/memory-placement',
 						'tour/ownership',
+						'tour/references',
+						'tour/memory-placement',
 						'tour/threads',
+						'tour/safety',
 						'tour/errors',
-						'tour/cpp-interop',
-						'tour/tooling',
-						'tour/modules',
 						'tour/types-and-generics',
+						'tour/modules',
+						'tour/cpp-interop',
 						'tour/macros',
 						'tour/standard-library',
+						'tour/tooling',
 					]),
 				},
 				{

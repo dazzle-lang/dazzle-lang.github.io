@@ -1,220 +1,152 @@
 ---
 title: Threads
-description: How Dazzle runs code at the same time without data races. A parallel for loop on every core, a parallel block for systems side by side, Send and Share, #[main_thread], atomics, a mutex, Once, channels and threads of their own, checked at compile time.
+description: How Dazzle runs code on several cores at once, and checks at compile time that no two threads ever write the same memory at the same time.
 ---
 
 {/* The rows of docs/roadmap.md's Threads part still open, written by scripts/sync.mjs. */}
 import { Content as NotBuilt } from '../../../../generated/open/threads.md';
 
-Dazzle keeps its promise when code runs at the same time: **a program with no `unsafe` has no data race**, checked at compile time. Code that runs on one thread is not changed by any of it. A `&mut` beside a `&` is still allowed there, and the stricter rules apply only where code runs at the same time.
+Dazzle can run code on every core of the machine at once. It promises that a program with no `unsafe` code has no data race, and it checks that at compile time.
 
-The model is a game engine's job system, as Unity's ECS and EnTT have it: **a loop whose passes run on every core**, and **systems that do not interfere run side by side**. Making a single-threaded program parallel means writing those two things where you want them. Its types stay as they are.
+In short:
 
-:::note[New in 0.3]
-Threads came with 0.3, and 0.4 added closures, results from a `parallel` block, `Once` and channels. [What is not built yet](#what-is-not-built-yet) lists what is still planned.
-:::
+- On one thread, a `&` and a `&mut` to the same value are fine, as [References](/tour/references/) showed. Code that runs at the same time gets a stricter rule: while one part writes a value, nothing else running then may touch it.
+- Two keywords do most of the work. `parallel for` runs a loop's passes on every core, and `parallel { }` runs a few calls side by side.
+- C++ compiles a data race and leaves the result undefined. Rust holds all code, threaded or not, to its strict rule. Dazzle holds only the code that runs at the same time to it.
+- Nothing is locked or checked while the program runs, unless you ask for it with an atomic or a mutex.
+
+## One writer at a time
+
+A **data race** is two threads using the same memory at the same moment, at least one of them writing. One thread may read a number half-written by the other, or two additions may both start from the old value, so one of them is lost. The bug depends on timing, so it may show up once in a thousand runs.
+
+On one thread this cannot happen, because only one line runs at a time. That is why Dazzle lets a `&` and a `&mut` point at the same value there. Between threads it is not safe, so code that runs at the same time follows one rule: **a place one of them writes, no other touches.** Several may read the same place, as long as none writes it.
+
+The compiler checks this rule wherever code runs at the same time. Single-threaded code never meets it.
 
 ## A loop on every core: `parallel for`
 
-Put `parallel` in front of a `for`, and its passes run on every core. Each pass is given an element no other pass is given:
+Put `parallel` in front of a `for`, and its passes run on every core at once. Each pass gets its own element, and no other pass gets that one, so it may change it freely. Here `numbers` holds the numbers 0 to 999:
 
 ```dz
-struct Particle {
-    pub x:     f32
-    pub speed: f32
-    pub trail: List<f32>
+let scale = 10
+parallel for &mut n in numbers {
+    n *= scale
 }
+println!("{}", numbers[999])      // prints 9990
+```
 
-fn main() {
-    let mut particles = List<Particle>()
-    for i in 0..10000 {
-        particles.push(Particle{ x: 0.0, speed: i as f32 * 0.01, trail: List<f32>() })
-    }
-    let dt: f32 = 0.5
-    for _ in 0..3 {
-        parallel for &mut p in particles {
-            p.x += p.speed * dt
-            p.trail.push(p.x)
-        }
-    }
-    let last = &particles[9999]
-    println!("{} after {} steps", last.x, last.trail.len())
+The loop ends when every pass has finished, so the line after it sees every change.
+
+The body may read anything from outside the loop, like `scale` above. It may not write it, because every pass would write it at once:
+
+```dz
+let mut total = 0
+parallel for &mut n in numbers {
+    n *= 10
+    total += n                    // error
 }
 ```
 
 ```text
-149.985 after 3 steps
-```
-
-The head is a `for`'s, bindings and all: `&mut p`, `&p`, a copy, the element itself out of an array the function owns, which each pass then owns and drops on its own thread, a tuple taken apart, or a pass count from `indexed()`, which counts the element's place in the whole loop over a range, an array, a slice or a `List`; over an iterator that skips, such as a query, each pass's count is still its own, with gaps. It loops over a range, an array, a slice or a `List`, and over any container whose iterator implements `std`'s `ParallelIterate`. The passes are split into one range per core, and the loop ends when every pass has, so what follows sees every pass's writes.
-
-Since the passes run at once, the compiler holds the body to four rules:
-
-- **A pass writes only its own element.** Anything else the body uses from outside the loop is shared by every pass, so it may be read and never written.
-- **A pass reads the container it loops over only through its element**, when the passes write their elements: another pass may be writing the rest.
-- **A pass ends at the end of the body, or by `continue`.** `break`, `return` and `or return` cannot stop the other passes, so they are errors. A loop inside the body may still `break` out of itself.
-- **What a pass reads from outside the loop is `Share`**, and the element is `Send` (see [below](#what-may-cross-send-and-share)).
-
-Keeping the best score in a local breaks the first rule, since every pass would write it at once:
-
-```dz
-fn main() {
-    let mut scores = [3, 1, 4, 1, 5, 9]
-    let mut best = 0
-    parallel for &mut s in scores {
-        s *= 2
-        if s > best {
-            best = s
-        }
-    }
-    println!("{}", best)
-}
-```
-
-```text
-error[DZ0430]: a pass of `parallel for` writes `best`, which every pass shares
-  ┌─ src/main.dz:7:13
+error[DZ0430]: a pass of `parallel for` writes `total`, which every pass shares
   │
-7 │             best = s
-  │             ^^^^ written by every pass at once
-  │
-  = help: the passes run at the same time, so each writes only the element it is given; change what the loop needs before or after it, or keep it in the element (spec §22.3)
+6 │         total += n
+  │         ^^^^^ written by every pass at once
 ```
 
-Work out the best after the loop, or keep it in an [atomic](#threads-of-their-own-atomics-and-a-mutex).
+Add up the total after the loop instead, or keep it in an [atomic](#threads-of-their-own-atomics-and-a-mutex).
 
-## Systems side by side: `parallel { … }`
+Two more rules follow from the passes running at once. A pass can't stop the others, so `break` and `return` are errors in the body (`continue` is fine: it ends that pass). And a pass may reach the list it loops over only through its own element, since other passes are writing the rest.
 
-A `parallel` block runs a few calls at the same time and ends when every one has:
+The threads that run the passes are started by the first parallel loop or block, one per core, and kept for the rest of the program, so a loop run every frame starts no new thread.
+
+## Calls side by side: `parallel { }`
+
+A `parallel` block runs a few calls at the same time, and ends when all of them have finished. Each line of the block is one call:
 
 ```dz
-struct World {
-    pub positions: List<f32>
-    pub speeds:    List<f32>
-    pub names:     List<String>
-}
-
-fn physics(positions: &mut List<f32>, speeds: &List<f32>, dt: f32) {
-    for i, &mut p in positions.indexed() {
-        p += speeds[i] * dt
-    }
-}
-
-fn label(names: &mut List<String>, count: usize) kills names@items {
-    for i in 0..count {
-        names.push(format!("unit {}", i))
-    }
-}
-
-fn main() {
-    let mut w = World{ positions: List<f32>(), speeds: List<f32>(), names: List<String>() }
-    for i in 0..100 {
-        w.positions.push(0.0)
-        w.speeds.push(i as f32)
-    }
-    parallel {
-        physics(&mut w.positions, &w.speeds, 0.5)
-        label(&mut w.names, 100)
-    }
-    println!("{} {}", w.positions[99], w.names[99])
+parallel {
+    double_all(&mut a)
+    double_all(&mut b)
 }
 ```
 
-```text
-49.5 unit 99
-```
+This is how a game runs two systems at once, physics and animation say, when they work on different data.
 
-Each line is one call, or a `let` of one. Every argument is evaluated first, on the block's thread; then the first call runs there and the others on a pool of workers. **A place one call writes is touched by no other call.** Two calls may read the same place, and two fields of one value are apart, so `physics` and `label` above share `w` without conflict. A call that reads what another writes is refused, naming both:
-
-```text
-error[DZ0424]: `physics` writes `w.positions`, which `report` reads at the same time
-   ┌─ src/main.dz:39:16
-   │
-38 │         physics(&mut w.positions, &w.speeds, 0.5)
-   │                 ---------------- `physics` writes `w.positions`
-39 │         report(&w.positions)
-   │                ^^^^^^^^^^^^ `report` reads `w.positions`
-   │
-   = help: the calls in `parallel` run at the same time, so a place one of them writes is touched by no other: give each call memory of its own, or call these two one after the other (spec §22.3)
-```
-
-Two systems that need the same data run one after the other, or one reads last frame's copy.
-
-### Results
-
-A `let` line binds what its call returns, and the name is there after the block. No line can use another's result, since every call starts before any has finished. A fallible call's `let` takes its `or` as anywhere; the clauses run after every call has finished, on the block's thread, in the order written, so `or return` passes on the first line's failure, and what the other lines made is dropped:
+A call that returns something is written with `let`, and the name can be used after the block. Two fields of one struct count as two places, so one call may change a player's `hp` while another reads its `scores`:
 
 ```dz
-fn total(xs: &List<f32>) -> f32 {
-    let mut sum: f32 = 0.0
-    for &x in xs {
-        sum += x
-    }
-    return sum
+parallel {
+    heal(&mut player.hp)
+    let sum = total(&player.scores)
 }
+println!("{} {}", player.hp, sum)    // prints 60 7
+```
 
-fn fastest(xs: &List<f32>) -> &f32 in xs@items {
-    let mut best: usize = 0
-    for i, &x in xs.indexed() {
-        if x > xs[best] {
-            best = i
-        }
-    }
-    return &xs[best]
-}
+Two calls that touch the same place, when one of them writes it, are refused, and the error names both:
 
-fn load_count(text: &str) !-> i32 {
-    let n = text.parse_i64() or return error("not a number: {}", text)
-    return n as i32
-}
-
-fn frame(speeds: &List<f32>) !-> f32 {
-    parallel {
-        let sum = total(speeds)
-        let top = fastest(speeds)
-        let wave = load_count("12") or 1
-        let count = load_count("8") or return
-    }
-    return sum + top + (wave + count) as f32
-}
-
-fn main() {
-    let mut speeds = List<f32>()
-    for i in 0..100 {
-        speeds.push(i as f32)
-    }
-    let r = frame(&speeds) or { e ->
-        println!("{}", e.message)
-        -1.0
-    }
-    println!("{}", r)
+```dz
+parallel {
+    double_all(&mut a)
+    let t = total(&a)             // error
 }
 ```
 
 ```text
-5069
+error[DZ0424]: `double_all` writes `a`, which `total` reads at the same time
+   │
+19 │         double_all(&mut a)
+   │                    ------ `double_all` writes `a`
+20 │         let t = total(&a)
+   │                       ^^ `total` reads `a`
 ```
 
-A result is made on another thread and handed back, so its type is `Send`, and a view a call returns, `fastest`'s `&f32 in xs`, is tied to `speeds` as after any call. A call whose result no `let` binds must return nothing.
+Run those two one after the other, or give each call memory of its own.
+
+The check needs nothing but the arguments. `&mut a` means the call may write `a`, and `&a` means it only reads it. That is why the call is written in the block itself, and not hidden in a closure handed to a library function.
 
 ## What may cross: `Send` and `Share`
 
-Two traits say what may reach another thread. The compiler works both out from a type's fields, as it works out whether a type is plain data:
+Some values must never reach another thread. Two traits (a **trait** is a set of methods a type provides, like an interface) say which may:
 
-- **`Send`**: a value may move to another thread, or be lent to it as `&mut`.
-- **`Share`**: a value may be read through `&` by several threads at once.
+- **`Send`**: the value may move to another thread, or be lent to it with `&mut`.
+- **`Share`**: several threads may read the value through `&` at the same time.
 
-Numbers, `bool`, plain structs and arrays of them are both, and so are `List`, `String`, `HashMap` and the other containers when their elements are. A raw pointer that is not `own` makes a type neither, since what it points at may be anyone's. So does a view. An `Rc` or a `Weak` has [rules of its own](#rc-in-parallel-code). Only `std` implements either trait by hand, for the types that synchronise. An error names the field that stops a type: "its field `m_header` holds a raw pointer".
+You never write these yourself. The compiler works them out from a type's fields: a type is `Send` when all its fields are, and the same for `Share`. Numbers, strings, lists and your own structs of them are both. A raw pointer (a C-style pointer, covered on the [next page](/tour/safety/)) is neither, since what it points at might be anyone's. When a value can't cross, the error says which field stops it:
 
-This is why the promise holds: `&T` is read-only all the way down, so nothing a `Share` value reaches through `&` is written outside `unsafe`.
+```text
+error[DZ0531]: `Rc<i32>` does not implement `Send`
+```
+
+This works because a `&` in Dazzle is read-only all the way down. Nothing reached through a `&` can be written, so several threads reading through one is safe.
 
 ## `Rc` in parallel code
 
-`Rc<T>` and `Weak<T>` cross into a `parallel for` and a `parallel` block, checked by type: every `Rc<T>` of one `T` is one place. Calls that only read through `Rc<Texture>` run side by side, and a call that writes through any `Rc<Texture>` conflicts with every other call that reaches one. The passes of a loop that writes its elements are given no handle, since two elements may hold one value. An `Rc<T>` counts with atomics only when parallel code may reach a `T`'s value, so a texture that never leaves the main thread counts plainly in a program whose physics runs on every core. `spawn` takes no `Rc`. [§22.4](/spec/22-threads/#224-rc-across-threads) has the rules.
+An `Rc<T>` is a value with several owners, which counts them and frees the value when the last one goes. Rust needs a second type, `Arc`, to share one between threads. Dazzle has only `Rc`, and lets it into a `parallel for` and a `parallel` block.
+
+The compiler treats every `Rc` made by one `Rc<T>(…)` line as one place, since any of them may hold the same value. Then the usual rule applies: calls that only read through `Rc`s run side by side, and a call that writes through one may not run beside another call that reaches the same place. Here `heal` writes a player's `hp` through an `Rc`, and `hp_of` reads it:
+
+```dz
+let mut hero = Rc<Player>(Player{ hp: 50 })
+let enemy = Rc<Player>(Player{ hp: 20 })
+let hero_again = hero.clone()
+parallel {
+    heal(&mut hero)
+    let c = hp_of(&enemy)         // fine: `enemy` was made apart from `hero`
+}
+```
+
+Give `hp_of` the clone `&hero_again` instead, and the block is refused, because both calls reach the same player:
+
+```text
+error[DZ0424]: `heal` writes through an `Rc<Player>`, which `hp_of` reads at the same time
+```
+
+The compiler works out which functions write through an `Rc` by reading their bodies, so a signature says nothing extra. And an `Rc` counts its owners with atomic instructions only when code running at the same time can reach it, so the rest of the program pays nothing for this. `spawn`, below, takes no `Rc` at all.
 
 ## Statics and C: `#[main_thread]`
 
-A static is reached by name, not through an argument, so the rules between calls cannot see it. A function that touches a plain static, or calls C that its library's recipe does not mark `thread_safe`, says so with `#[main_thread]`, and so does every function that calls one. Such a function never runs in a parallel loop, a `parallel` block or a thread of its own:
+A **static** is a global variable. A function reaches it by name, not through an argument, so the check between calls can't see it. Instead, a function that changes a plain static is marked `#[main_thread]`, and so is every function that calls one:
 
 ```dz
 static FRAMES: u64 = 0
@@ -223,151 +155,85 @@ static FRAMES: u64 = 0
 fn tick() {
     FRAMES += 1
 }
-
-fn main() {
-    let mut speeds = [1.0, 2.0, 3.0]
-    parallel for &mut s in speeds {
-        s *= 0.5
-        tick()
-    }
-}
 ```
+
+A `#[main_thread]` function never runs in a parallel loop, a `parallel` block or a thread of its own:
 
 ```text
 error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs the main thread
-   ┌─ src/main.dz:12:9
    │
 12 │         tick()
    │         ^^^^^^ calls `tick`, which runs on the main thread only
-   │
-   = help: the passes run on several threads at once, so none may touch a plain static or call C that needs the main thread; do it before or after the loop (spec §22.3, §22.5)
 ```
 
-The attribute is checked against the body both ways, and `dz fix` writes it. raylib and SDL need the main thread, so a game's drawing code says `#[main_thread]` and its update code does not. A `drop` may be `#[main_thread]` too, for a type that gives back what a GPU or a window made, and a value of such a type then never leaves the main thread. A static needs nothing when its type synchronises (an atomic, a `Mutex` or a `Once`), and nor does one that is `#[thread_local]`.
+The same goes for C libraries. A C function is main-thread only unless its library is marked thread-safe in the project's manifest. raylib and SDL must be called from the main thread, so a game's drawing code is `#[main_thread]` and its update code is not. You don't have to add the attribute by hand: the compiler says where it is missing, and `dz fix` writes it.
 
-A callback handed to a C library may be called on a thread the library starts, as an audio library's is, so a `#[main_thread]` function cannot be given as one. The recipe's `same_thread` names the callbacks a library calls only on the thread that called it, such as a window library's key callback, and those may be `#[main_thread]`.
+A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy.
 
 ## Threads of their own, atomics and a mutex
 
-`spawn(entry, args…)` runs `entry(args…)` on a new thread and returns a `Thread`, whose `join()` waits for it. It takes any number of arguments, each of its own type, through a [type parameter pack](/tour/types-and-generics/#any-number-of-types-packs); they move to the thread, so each must be `Send`. A thread shares what it finds through an **`Atomic<T>`**, for a `bool` or an integer, or a **`Mutex<T>`**, whose `lock()` returns a guard that unlocks when it is dropped:
+`spawn` starts a thread of its own, running a function with the arguments you give it. It returns a `Thread`, whose `join()` waits for the thread to finish:
 
 ```dz
-static DONE: Atomic<u32> = Atomic<u32>(0)
-
-static TOTAL: Mutex<u64> = Mutex<u64>(0)
-
-fn sum_range(first: u64, last: u64) {
-    let mut sum: u64 = 0
-    for n in first..last {
-        sum += n
-    }
-    let mut held = TOTAL.lock()
-    let total = held.get_mut()
-    total += sum
-    DONE.add(1)
-}
-
-fn main() {
-    let mut low = spawn(sum_range, 0, 500000)
-    let mut high = spawn(sum_range, 500000, 1000000)
-    low.join()
-    high.join()
-    let held = TOTAL.lock()
-    println!("{} jobs, total {}", DONE.load(), held.get())
-}
+let mut low = spawn(add_up, 0, 500)
+let mut high = spawn(add_up, 500, 1000)
+low.join()
+high.join()
 ```
 
-```text
-2 jobs, total 499999500000
-```
+The arguments move to the new thread, so they must be `Send`. A spawned thread can't borrow anything from the code that started it, since nothing makes that code wait for it. It shares what it makes through a type built for threads:
 
-- **`Atomic<T>`** has `load`, `store`, `swap`, `compare_exchange`, and `add` and `sub` for integers. Every operation is sequentially consistent.
-- **`Mutex<T>`**: `get()` and `get_mut()` on the guard are tied to it, so a reference into the value cannot outlive the lock. There is no poisoned state, since a panic on any thread ends the program, and a mutex is not reentrant.
-- **A `Thread` dropped without `join()` detaches**: the thread runs on, and ends with the program.
+- **`Atomic<T>`** holds a `bool` or an integer that any thread may read and change. `COUNT.add(1)` adds one, safely, even when two threads do it at the same moment.
+- **`Mutex<T>`** holds any value, and lets one thread at a time reach it. `lock()` waits for its turn, and the lock is released when the value it returns goes out of scope.
 
-## A value built once, and channels
-
-A **`Once<T>`** is a value built the first time any thread asks for it, by the function it was made with, and read by every thread after without a lock. A static may start as one:
+Each `add_up` adds up its numbers, then adds its sum to a shared total and counts itself:
 
 ```dz
-static SQUARES: Once<List<i32>> = Once<List<i32>>(squares)
-
-fn squares() -> List<i32> {
-    let mut xs = List<i32>()
-    for i in 0..10 {
-        xs.push(i * i)
-    }
-    return xs
-}
+let mut held = TOTAL.lock()
+let total = held.get_mut()
+total += sum
+COUNT.add(1)
 ```
 
-`SQUARES.get()[3]` builds the list on its first call, on whichever thread makes it, and other threads that ask meanwhile wait for it.
+Back in `main`, after both joins, `COUNT.load()` is 2 and the total is 499500.
 
-A **channel** carries values from any number of threads to one. `channel<T>()` gives a `Sender<T>`, cloned for each thread that sends, and a `Receiver<T>`, whose `recv()` waits for the next value and gives `none` once every sender is gone:
+A reference into a mutex's value can't outlive the lock, by the same rule that stops a reference outliving a list's memory. A mutex can't be "poisoned" as in Rust, because a panic on any thread ends the whole program.
+
+Two more types are built for threads. A **`Once<T>`** is a value built the first time any thread asks for it, and only read after that. A **channel** carries values from any number of threads to one:
 
 ```dz
-fn produce(out: Sender<i32>, from: i32) {
-    for i in from..from + 3 {
-        out.send(i)
-    }
-}
-
-fn main() {
-    let (tx, rx) = channel<i32>()
-    let mut worker = spawn(produce, tx.clone(), 10)
-    produce(tx, 0)
-    let mut total = 0
-    loop {
-        let n = rx.recv() or break
-        total += n
-    }
-    worker.join()
-    println!("{}", total)
-}
+let (tx, rx) = channel<i32>()
+let mut worker = spawn(produce, tx.clone(), 10)
+produce(tx, 0)
 ```
 
-```text
-36
-```
+Here two threads send numbers through `tx`, and `rx.recv()` takes them out one at a time.
 
-`send` never waits, and gives `false` once the receiver is gone; `try_recv()` gives `none` when nothing is there yet, without waiting. A spawned thread can borrow nothing, so a channel, a `Mutex` or an atomic is how it hands back what it made.
+## Where memory goes: `lends`
 
-## Where memory goes
+[Memory placement](/tour/memory-placement/) showed that Dazzle puts much of a function's memory in a **region** of its own instead of on the heap. A region is grown by one thread only, so it needs no lock. When parallel code may grow a list, by pushing to it, the compiler puts that list in a **shared region** instead: a second region of the same function that any thread may grow, taking a lock for each allocation.
 
-Dazzle places memory where the code that makes it can see it is safe, often in a region of the function rather than on the heap ([memory placement](/tour/memory-placement/)). A region is used by one thread at a time, so anything another thread may grow goes on the heap. That covers a container lent `&mut` to a call in a `parallel` block, a list whose elements a `parallel for` grows, what a pass makes, and a value given to `spawn`.
-
-A function that hands a parameter to such code says so with **`lends`**, so its callers know to put what they give it on the heap:
+When the list comes from a caller, the caller decides where it lives, so it has to know. A function that hands a parameter to parallel code says so with **`lends`**:
 
 ```dz
-fn update(enemies: &mut List<Enemy>, dt: f32) kills enemies[*].seen@items lends enemies {
-    parallel for &mut e in enemies {
-        think(e, dt)          // grows `e.seen`, on whichever thread the pass runs
+fn add_zero_to_each(lists: &mut List<List<i32>>) kills lists[*]@items lends lists {
+    parallel for &mut l in lists {
+        l.push(0)
     }
 }
 ```
 
-A function type says it too, `fn(w: &mut World) kills w lends w`, so an ECS can keep systems in a list and some of them can split their loops. A function that lends nothing fits the same list:
-
-```dz
-let mut systems = List<fn(w: &mut World) kills w lends w>()
-systems.push(movement)        // loops with `parallel for`
-systems.push(naming)          // an ordinary system
-```
-
-It is checked against the body both ways, and `dz fix` writes it. Only what may own memory counts: lending a list of `f32` to a loop that only writes numbers needs no `lends`. Nothing is locked or checked at run time. A program pays for threads only in what it gives them.
+(`kills lists[*]@items` says the items of every inner list may move, as on [References](/tour/references/).) Like `kills`, the compiler checks `lends` against the body, and `dz fix` writes it. Only memory that parallel code may grow is placed this way, so a program pays for threads only where it uses them.
 
 ## What is not built yet
 
 <NotBuilt />
 
-## Why it works this way
+## What this costs
 
-**Why not Rust's rule everywhere?** Rust keeps memory shared or changed, never both, on every thread. Dazzle allows a `&mut` beside a `&` on one thread, which game code leans on, and that is sound only on one thread. So the stricter rule applies only between code that runs at once, where it is needed, and single-threaded code keeps how it works.
+- **Some safe programs are refused.** The check reads arguments, not what a call does with them. Two calls that work on different halves of one list are refused, because each is given the whole list.
+- **One `Rc` written means all of them.** A call that writes through an `Rc<Player>` conflicts with any call that may reach the same player, even when at run time they never would. Since this is worked out from function bodies, changing a function's body can make a caller's `parallel` block conflict.
+- **Statics mean the main thread.** A function that changes a plain static is `#[main_thread]`, even in a program that never starts a thread.
+- **Locks only where you ask for them.** In return, the checks cost nothing at run time. The only locks are a mutex you take, and the allocation in a shared region.
 
-**Why keywords and not library calls?** A `parallel for` reads as the loop it was, with one word added, and the compiler checks its body where it is written. That needs no closures and no macros.
-
-**The costs:** the stricter rule refuses some programs that would be fine, such as two calls that touch the same list in places that never meet. A function that touches a static is `#[main_thread]` even when nothing else runs. And one call writing through an `Rc` of a type conflicts with every other call that reaches one, even of a different value.
-
-## In the specification
-
-[§22 Threads](/spec/22-threads/) has the rules: [what may cross](/spec/22-threads/#222-send-and-share), [running at the same time](/spec/22-threads/#223-running-at-the-same-time), [`#[main_thread]`](/spec/22-threads/#225-statics-and-c-main_thread), [placement](/spec/22-threads/#226-placement) and [`lends`](/spec/22-threads/#2212-lending-to-a-block-lends).
+The rules are in [§22 Threads](/spec/22-threads/). Next: [Safety](/tour/safety/), the rest of what "no undefined behaviour" means.

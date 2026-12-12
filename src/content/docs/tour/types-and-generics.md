@@ -1,326 +1,298 @@
 ---
 title: Types, generics and traits
-description: Dazzle's type system. Generics checked at the definition and monomorphized by Dazzle, traits with static or dynamic dispatch, tagged unions with exhaustive switch, inheritance and reflection.
+description: Dazzle's types, from numbers and structs to unions, traits, generics, packs, reflection and closures, and the decisions behind each.
 ---
 
-## Generics checked where they are written
+Dazzle's types will look familiar if you know C++ or Rust: numbers, structs with methods, interfaces and generics. What differs is a handful of rules around them.
 
-A generic function's body is checked **once, against its bounds**, not at every instantiation. Then Dazzle monomorphizes it itself, rather than handing a template to the C++ compiler.
+In short:
+
+- Numbers never convert on their own, and every variable starts out with a value.
+- A struct's fields are private unless marked `pub`, and the compiler enforces it.
+- A generic function says what its type parameter can do, and is checked once, where it is written. A mistake is reported in your code, not at some use of it.
+- Reflection and dynamic dispatch add nothing to your values: a struct is the same size with them as without.
+
+## Numbers don't convert on their own
+
+Dazzle has the usual number types: `i8` to `i64`, `u8` to `u64`, `f32` and `f64`, and `isize` and `usize` for sizes. To turn one into another, you write `as`:
 
 ```dz
-fn largest<T: Ord>(a: T, b: T) -> T in (a@home, b@home) {
-    if a > b {
-        return a
-    }
-    return b
-}
-
-fn main() {
-    println!("{} {}", largest(3, 7), largest(2.5, 1.5))
-}
+let count: i32 = 7
+let big: i64 = count as i64
+let half: f32 = count as f32 / 2      // 3.5
 ```
 
-`return a` moves `a` into the result, as it would any value that is not plain data, since a `T` may own memory. `in (a@home, b@home)` says where that memory then lives: wherever the caller placed `a` or `b` ([how signatures describe the transfer](/tour/memory-placement/#how-signatures-describe-the-transfer)).
-
-`a > b` is legal only because `Ord` provides it. Ask `T` for something its bounds do not promise, and the error is reported at that line, once, naming the missing bound:
+There is no implicit conversion, not even a widening one that can't lose anything:
 
 ```text
-error[DZ0531]: `T` has no method `frobnicate`
-  ┌─ src/main.dz:2:7
+error[DZ0501]: expected `i64`, found `i32`
   │
-2 │     a.frobnicate()
-  │       ^^^^^^^^^^ not provided by `Ord`
-  │
-  = help: `T` is bounded by `Ord`, and that is the whole of what it can do here — add `frobnicate` to one of those traits, or add a bound to `T` (spec §8.1)
+3 │     let big: i64 = count
+  │                    ^^^^^ this is `i32`
 ```
 
-That is the reason for the design: no 400-line instantiation trace, and **the editor can complete inside a generic body**, because it knows exactly what `T` can do.
+The one exception is a literal: the `2` above takes the type it is used as.
 
-A condition made only of compile-time type queries is folded away during monomorphization, so the dead branch is never emitted:
+Silent conversions are one of the most common sources of bugs in C++ game code: an `int` that quietly becomes a `float`, or a negative number that becomes a huge unsigned one. Forbidding them costs an `as` you can see.
+
+Integer overflow wraps around, as it does in C, in every build. Adding 1 to an `i8` holding 127 gives -128. In C++ that is undefined for signed numbers; in Dazzle it is defined, and methods like `checked_add` are there when you want to catch it.
+
+## Structs and default values
+
+A struct's fields can have default values. A struct literal may leave fields out, and they take their defaults:
 
 ```dz
-if T::is_trivially_copyable {
-    memcpy(m_data, other.m_data, other.m_len * sizeof(T))
-} else {
-    for i in 0..other.m_len { construct(m_data[i], other.m_data[i]) }
+struct Point {
+    pub x: i32 = 0
+    pub y: i32 = 0
+}
+
+let p = Point{ x: 3 }       // p.y is 0
+```
+
+A field with no `= …` takes its type's default: 0 for a number, an empty `List` or `String`. A local declared without a value gets the defaults too, so `let origin: Point` is the point (0, 0). There is no uninitialised memory anywhere in Dazzle, so the C++ bug of reading a variable nobody set can't happen.
+
+The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
+
+## Private by default
+
+A field without `pub` is private. Only the struct's own methods can read or change it, and that is checked by the compiler:
+
+```dz
+struct Player {
+    hp: i32 = 100
+
+    pub fn is_alive(&self) -> bool {
+        return hp > 0
+    }
 }
 ```
 
-Both branches are still checked for every `T`, so a generic's errors stay at its definition.
+`player.is_alive()` works anywhere, but `player.hp` outside `Player`'s methods is an error:
 
-### Why Dazzle makes generics concrete itself
+```text
+error[DZ0506]: field `Player::hp` is not visible here
+   │
+ 2 │     hp: i32 = 100
+   │     -- declared here
+   ·
+12 │     println!("{}", player.hp)
+   │                           ^^ private field
+```
 
-Dazzle checks a generic once, where it is written, and then makes one concrete copy per set of type arguments itself, before any code is generated. Neither backend sees a generic:
+In C++ a `struct`'s members are public unless you say otherwise. Dazzle starts from private, so what a type exposes is a choice you make, not an accident. It is also stricter than Rust, where a private field can still be used by any code in the same module. [Modules](/tour/modules/) has the other levels, such as `pub(module)`.
 
-1. **Errors stay in your code.** A mistake is reported in the generic function, once, never as a failure inside an instantiation the backend made.
-2. **Any backend will do.** C has no generics at all, and Cranelift works on concrete types, so both take plain structs and functions. A backend added later needs nothing of its own for generics.
-3. **Compile time.** Generic code is instantiated once per set of type arguments, in Dazzle's own fast pass, not re-checked by a C++ compiler at every use, which was among the slowest parts of building through C++.
-4. **Dead branches stay dead.** A folded compile-time branch is not emitted at all.
+## Methods: `&self` and `&mut self`
 
-**The cost** is a monomorphization pass in the compiler, and more generated code than a single generic body would be.
+A method is a function written inside the struct. Its first parameter says what it does with the value: `&self` only reads it, and `&mut self` may change it. Inside a method, the fields are named directly, without `self.`. This `Player` has a `pub hp: i32 = 100`, so other code can print it:
+
+```dz
+pub fn is_alive(&self) -> bool {
+    return hp > 0
+}
+
+pub fn take_hit(&mut self, damage: i32) {
+    hp -= damage
+}
+```
+
+A method that changes the value needs a variable that can change, so it is called on a `let mut`:
+
+```dz
+let mut player = Player{}
+player.take_hit(30)
+println!("{} {}", player.hp, player.is_alive())     // prints 70 true
+```
+
+The first parameter is the only place a method says whether it changes its value, and the compiler holds it to that: a `&self` method that assigns to `hp` is an error.
+
+## Unions and `switch`
+
+A `union` is a value that is one of several variants, each with its own fields, and it always knows which one it holds. It is not C's union, where every field shares the same memory and nothing records which is in use:
+
+```dz
+union Shape {
+    Circle { radius: f32 }
+    Rect { w: f32, h: f32 }
+    Dot {}
+}
+```
+
+`switch` picks the code for the variant the value holds, and gives a name to its fields:
+
+```dz
+return switch s {
+    case Circle(c) { 3.14 * c.radius * c.radius }
+    case Rect(r) { r.w * r.h }
+    case Dot { 0 }
+}
+```
+
+There is no fallthrough between cases, and a `switch` must cover every variant. Leave one out and the program does not compile:
+
+```text
+error[DZ0513]: `switch` on `Shape` is not exhaustive
+   │
+ 8 │       return switch s {
+   │ ╭────────────^
+ 9 │ │         case Circle(c) { 3.14 * c.radius * c.radius }
+10 │ │         case Rect(r) { r.w * r.h }
+11 │ │     }
+   │ ╰─────^ `Dot` not covered
+```
+
+So when you add a variant to a union, the compiler lists every `switch` that has to handle it. A `default` case covers the rest when that is what you mean. A union owns what its variant holds, so a variant with a `String` frees it when the union is dropped.
+
+When all you need is a set of names for numbers, that is an `enum`:
+
+```dz
+enum Color { Red  Green = 5  Blue }
+
+let c = Color::Blue
+println!("{} {}", c.name(), c as i32)       // prints Blue 6
+```
+
+## Traits
+
+A trait is an interface: a list of methods a type promises to have. A type takes it on with an `impl` block, and a trait may give a method a default body:
+
+```dz
+trait HasArea {
+    fn area(&self) -> f32
+    fn twice(&self) -> f32 { return self.area() * 2 }
+}
+
+impl HasArea for Square {
+    fn area(&self) -> f32 { return side * side }
+}
+```
+
+Built-in types can implement traits too: `impl HasArea for f32` is allowed. An `impl` may be written in the module that declares the trait or in the one that declares the type, so a module can add its own trait to a type it did not write, and two libraries can never both implement the same trait for the same type.
+
+There are two ways to use a trait. As a **bound** on a generic (next section), the call is resolved when the program is compiled. As a reference, `&HasArea`, it is resolved while the program runs, so one function takes any type that implements it:
+
+```dz
+fn show(s: &HasArea) {
+    println!("{}", s.area())
+}
+```
+
+`&HasArea` is two pointers: one to the value, and one to the table of `HasArea`'s methods for its type. The value itself carries nothing extra, so a `Square`, whose only field is `side: f32`, is 4 bytes whether or not anything uses it through a trait. In C++, a class with virtual functions keeps a pointer to its table inside every object.
+
+For code that wants a C++-style class hierarchy, Dazzle also has single inheritance, with `virtual` methods you opt into. The spec covers it.
+
+## Generics
+
+A generic function or struct has a type parameter, written in `< >`. A **bound** after it says what the type must be able to do. Here `T: Ord` says a `T` can be compared, which is what allows `x > limit`:
+
+```dz
+fn count_above<T: Ord>(xs: &[]T, limit: &T) -> i32 {
+    let mut n = 0
+    for &x in xs {
+        if x > limit { n += 1 }
+    }
+    return n
+}
+```
+
+`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`.
+
+The body is checked once, against the bound, and not again for each type it is used with. Leave out the bound, writing `<T>`, and the mistake is reported on the line inside the generic function, where you can fix it:
+
+```text
+error[DZ0531]: `>` cannot be applied to `T`
+  │
+4 │         if x > limit { n += 1 }
+  │            ^^^^^^^^^ `T` does not implement `Ord`
+```
+
+This is the main difference from C++ templates. A C++ template is checked again each time it is used with a new type, so a mistake in it shows up where it is used, as a long error from deep inside the template. In Dazzle the error is always in the generic code, and the editor can complete names inside a generic body because it knows exactly what `T` can do. Rust's generics work the same way.
+
+After checking, Dazzle itself makes one ordinary copy of the function for each type it is used with. The C that comes out has no generics in it at all, so any C compiler can build it, and a mistake is never reported in generated code.
 
 ## Any number of types: packs
 
-A generic may take any number of types, as a C++ parameter pack does. `<..A>` declares the pack, `args: ..A` takes the rest of a call's arguments, each of its own type, and in the body `args` is their tuple. `..args` spreads it back into a call, and `..e`, where `e` names the tuple but is not a place, is `e` once for each element:
+A generic can take any number of types, as a C++ parameter pack does. `<..A>` declares the pack, and `args: ..A` takes the rest of the call's arguments, each of its own type. `countof(A)` is how many there are:
 
 ```dz
-trait Measure {
-    fn size(&self) -> usize
-}
-
-impl Measure for String {
-    fn size(&self) -> usize {
-        return self.byte_len()
-    }
-}
-
-impl Measure for i32 {
-    fn size(&self) -> usize {
-        return 4
-    }
-}
-
-fn total(xs: ..usize) -> usize {
-    let mut t: usize = 0
-    for x in xs {
-        t += x
-    }
-    return t
-}
-
-// Any number of arguments, each of its own type: in the body, `args` is their tuple.
-fn call<..A>(f: fn(..A), args: ..A) {
-    f(..args)
-}
-
-// A pattern, once per element: each one's size, folded into `total`.
-fn total_size<..A: Measure>(args: ..A) -> usize {
-    return total(..args.size())
-}
-
 fn count<..A>(_args: ..A) -> usize {
     return countof(A)
 }
 
-fn report(name: String, score: i32) {
-    println!("{} {}", name, score)
-}
-
-fn main() {
-    call(report, String("ada"), 3)
-    println!("{}", total_size(String("hello"), 7))
-    println!("{}", count(1, 2.5, true))
-}
+println!("{}", count(1, 2.5, true))      // prints 3
 ```
 
-```text
-ada 3
-9
-3
-```
-
-| C++ | Dazzle |
-|---|---|
-| `template <class... Ts>` | `<..T>`, `<..T: Measure>` |
-| `Ts... args` | `args: ..T` |
-| `std::tuple<Ts...>` | `(..T)` |
-| `f(args...)`, `std::apply(f, t)` | `f(..args)`, `f(..t)` |
-| `f(g(args)...)` | `f(..g(args))` |
-| `std::tuple<Opt<Ts>...>` | `(..T?)` |
-| `sizeof...(Ts)` | `countof(T)` |
-
-The difference from C++ is the one above: a pack's body is checked once, so `args.size()` is legal only because every type in `A` is a `Measure`, and a mistake is reported at its line, not inside an instantiation. A struct, a union, a trait and an implementation take packs too, written flat where they are used, `Query<Position, Velocity>`. `std`'s [`spawn`](/tour/threads/#threads-of-their-own-atomics-and-a-mutex) is one: `spawn(physics, inbox, outbox)` starts a thread with any number of arguments.
-
-## Traits: static or dynamic dispatch
-
-A trait is an interface. A bound (`<T: Shape>`) dispatches statically; `&Shape` or `^Shape` is a fat pointer, the object plus its implementation's table, so the object itself carries no extra bytes.
+In the body, `args` is a tuple. `..args` spreads it back out into a call. Here `report` is a function that takes a `String` and an `i32`:
 
 ```dz
-trait Shape {
-    fn area(&self) -> f32
-
-    fn twice(&self) -> f32 {         // a default method
-        return self.area() * 2
-    }
+fn call<..A>(f: fn(..A), args: ..A) {
+    f(..args)
 }
 
-struct Square {
-    pub side: f32 = 1
-}
-
-impl Shape for Square {
-    fn area(&self) -> f32 {
-        return side * side
-    }
-}
-
-impl Shape for f32 {                 // built-in types implement traits too
-    fn area(&self) -> f32 {
-        return self
-    }
-}
-
-fn total<T: Shape>(a: &T, b: &T) -> f32 {    // static dispatch: one instance per T
-    return a.area() + b.area()
-}
-
-fn measure(s: &Shape) -> f32 {               // dynamic dispatch: any implementer
-    return s.twice()
-}
-
-fn main() {
-    let sq = Square{ side: 3 }
-    let n: f32 = 4
-    println!("{} {} {}", total(&sq, &sq), measure(&sq), measure(&n))
-}
+call(report, String("ada"), 3)       // calls report(String("ada"), 3)
 ```
 
-An `impl` lives with the trait or with the type, so a module can add a trait to a type it did not write.
-
-## Tagged unions and exhaustive `switch`
-
-A `union` is a tagged sum type. `switch` has no fallthrough and must cover every variant: a missing case is a compile error, and the editor can write the missing arms for you.
+And `..args.size()` repeats a pattern once for each argument. Here `Measure` is a trait with one method, `size`, and the results are passed to `total`, a function that adds up any number of `usize`s:
 
 ```dz
-union Command {
-    Say { text: const &str }
-    Move { x: f32, y: f32 }
-    Quit {}
+fn total_size<..A: Measure>(args: ..A) -> usize {
+    return total(..args.size())
 }
 
-fn describe(c: &Command) -> const &str {
-    return switch c {
-        case Say(&s) { s.text }
-        case Move { "move" }
-        case Quit { "quit" }
-    }
-}
-
-fn main() {
-    let c = Command::Move{ x: 1, y: 2 }
-    println!("{} {}", describe(&c), describe(&Command::Say{ text: "hello" }))
-}
+println!("{}", total_size(String("hello"), 7))      // prints 9
 ```
 
-A union owns its active payload: it drops it when it dies, and drops the old one before another variant is assigned.
+`String`'s `size` is its length in bytes, 5 here, and `i32`'s is 4.
 
-An `enum` is a set of named numbers, turned into one with `as`. The way back is checked, since a number may name no variant, and comes with every enum, as do its variants and their names:
-
-```dz
-enum Kind {
-    Rat
-    Orc = 5
-    Troll
-}
-
-fn main() {
-    let k = Kind::from_value(6) or Kind::Rat      // Kind?: none when no variant has it
-    let o = Kind::from_name("Orc") or Kind::Rat
-    for &v in Kind::variants() {
-        println!("{} = {}", v.name(), v as i32)
-    }
-    println!("{} {}", k.name(), o as i32)
-}
-```
-
-## Single inheritance, when you want a hierarchy
-
-`struct Panel : Widget` puts the base first in memory, so `&Panel` converts to `&Widget` for free. Dispatch is static unless you ask: `virtual fn` opts a method in and `override fn` replaces it, both checked in both directions. An override's `kills`, `sends` and `in` clauses may promise less than its base's, never more, since a call through a `&Widget` relies on the base's. A by-value `Panel` where a `Widget` is wanted is an error, because it would slice off what `Panel` adds.
-
-```dz
-pub struct Widget {
-    pub left: i32 = 1
-    pub top: i32 = 2
-}
-
-pub struct Panel : Widget {
-    pub title: const &str = "panel"
-
-    pub fn area(&self) -> i32 {
-        return left * top            // the base's fields, unqualified
-    }
-}
-```
-
-A `virtual fn` with no body makes its struct **abstract**: no value of it can exist, by value, in a field or as a parameter. A reference to one can, and so can a `Box`, an `Rc` or a `Weak` of one, holding any type that overrides it. A list of shapes is a `List<Box<Shape>>`, and dropping a box drops and frees the whole derived value:
-
-```dz
-pub struct Shape {
-    // No body: `Shape` is abstract.
-    pub virtual fn area(&self) -> i32
-}
-
-pub struct Square : Shape {
-    pub side: i32 = 0
-
-    pub override fn area(&self) -> i32 {
-        return side * side
-    }
-}
-
-pub struct Circle : Shape {
-    pub r: i32 = 0
-
-    pub override fn area(&self) -> i32 {
-        return 3 * r * r
-    }
-}
-
-fn main() {
-    let mut shapes = List<Box<Shape>>()
-    shapes.push(Box<Square>(Square{ side: 3 }))
-    shapes.push(Box<Circle>(Circle{ r: 2 }))
-    for &s in shapes {
-        if let &shape = s {
-            println!("{}", shape.area())
-        }
-    }
-}
-```
+A pack is checked once, like any generic: `args.size()` is allowed only because the bound says every type in `A` is a `Measure`. Structs, unions and traits can take packs too. The standard library's `spawn`, which starts a thread with any number of arguments, is written with one.
 
 ## Reflection with no per-object cost
 
-`typeof<T>()` gives a `Type`, and everything about it is asked by calling a function: its name, kind, fields, enum values, union variants and field tags. They are read from one static table the compiler writes, so structs carry zero extra bytes.
+Reflection lets a program ask about a type while it runs: its name, its size, its fields. `typeof<T>()` gives a `Type`, and you ask it questions by calling its methods:
 
 ```dz
-struct Stats {
-    pub strength: i32 = 0
-    pub agility:  f32 = 0 `json:"agi"`
-}
-
-fn describe(t: Type) {
-    if t.generic_type() == typeof<List>() {
-        println!("a list of {}", t.generic_argument(0).name())
-        return
-    }
-    println!("{}", t.name())
-    for &f in t.fields() {
-        let key = f.tag_value("json") or f.name()
-        println!("  {}: {}", key, f.field_type().name())
-    }
-}
-
-fn main() {
-    describe(typeof<Stats>())
-    describe(typeof<List<Stats>>())
+let t = typeof<Point>()
+println!("{} is {} bytes", t.name(), t.size())     // prints Point is 8 bytes
+for &f in t.fields() {
+    println!("{}: {}", f.name(), f.field_type().name())
 }
 ```
 
-```text
-Stats
-  strength: i32
-  agi: f32
-a list of Stats
+A field can carry a **tag**, a piece of text the compiler ignores and keeps for code that reads it, such as a JSON library:
+
+```dz
+struct Player {
+    pub hp: i32 = 100 `json:"health"`
+}
 ```
 
-`typeof<List>()`, a generic named without arguments, is the generic itself, so one comparison asks whether a type is a list of anything. The repository's [`reflect` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/reflect) is a JSON serializer written against reflection, honouring tags like the one above.
+For that field, `f.tag_value("json")` gives `health`.
 
-## Fewer ways to do the same thing
+The answers come from one table the compiler writes, in read-only memory beside your data. Your structs carry nothing for it: a `Point` is still two numbers. Only the types you call `typeof` on, and the types they reach, go in the table, so a program that uses no reflection pays nothing.
 
-- **No implicit numeric conversions.** `i32` to `f32` is an `as` cast you can see.
-- **No function overloading, for now.** One name is one symbol, which keeps errors and the editor simple. Default arguments and constructors cover most of what overloading is used for; overloading is deferred, not ruled out. Imported C++ overload sets are still called, resolved by argument type.
-- **Every value is initialised.** Fields have defaults; there is no uninitialised memory.
+C++ and Rust have no run-time reflection built in. C# and Java do, but every object there carries a pointer to its type.
 
-## In the specification
+## Closures
 
-[§5 Types](/spec/05-types/), [§7 Declarations](/spec/07-declarations/) (structs, enums, unions, traits), [§8 Generics](/spec/08-generics/), [§10 Statements and control flow](/spec/10-statements-and-control-flow/), and [§13 Reflection](/spec/13-reflection/).
+A closure is a function without a name, written where it is used. It can use the local variables around it. Here `players` is a `List<Player>`, and `count_if` is a small function of our own that counts the players the closure accepts:
+
+```dz
+players.sort_by(fn(a, b) { return a.hp < b.hp })
+
+let limit = 50
+let low = count_if(&players, fn(p) { return p.hp < limit })
+```
+
+The parameters' types come from where the closure is passed. What it uses from around it is taken by reference: `&` for what it reads, `&mut` for what it writes. Nothing is copied.
+
+A closure is a **view**, as a reference is: it can be passed to a function and called, but it can't be stored in a struct or returned past the variables it uses. So it can never outlive them. Its type is `view fn(…)`, as in `sort_by`'s parameter, `view fn(&T, &T) -> bool`.
+
+## What this costs
+
+- **More `as`.** Code that mixes number types spells out every conversion.
+- **No overloading.** One name is one function, so `area(Circle)` and `area(Rect)` need different names, or a trait. Constructors are the exception, and so are imported C++ functions.
+- **Bigger code.** Each type a generic is used with gets its own copy, as with C++ templates. In exchange, a call is direct and nothing is looked up while the program runs.
+- **Wider trait references.** A `&HasArea` is two pointers where a `&Square` is one. That is the price of keeping the table of methods out of the object.
+- **No stored callbacks.** A closure can't be kept in a struct for later. Closures that own what they capture are not in the language yet; for now, store a plain function, `fn(…)`, which can't use locals.
+
+The details are in the spec: [§5 Types](/spec/05-types/), [§7 Declarations](/spec/07-declarations/), [§8 Generics](/spec/08-generics/) and [§13 Reflection](/spec/13-reflection/). Next: [Modules](/tour/modules/).

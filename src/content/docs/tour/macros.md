@@ -1,71 +1,191 @@
 ---
 title: Macros
-description: Dazzle's declarative, hygienic macros. Patterns read like parameters, expansions are written in Dazzle, and the editor still completes and hovers inside an invocation.
+description: How Dazzle's macros work. A macro is a pattern and the code it expands to, its own local names never clash with yours, and no code runs at compile time, so the editor still understands every invocation.
 ---
 
-Macros are declarative: a pattern that reads like a function's parameters, and an expansion written in Dazzle. They expand on syntax, before name resolution, they are hygienic for locals, and **the editor keeps completing and hovering inside an invocation**.
+A macro writes code for you. It has a pattern, which says what a use of the macro looks like, and an expansion, which is the code that takes its place.
 
-## A state machine as a library
+In short:
 
-A state machine is a user macro rather than a language feature. Trimmed from the repository's [`machine` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/machine):
+- A macro is a pattern and an expansion, and nothing more. No code of yours runs while the program compiles. Rust has macros like these (`macro_rules!`) and also procedural macros, which are Rust programs the compiler runs; Dazzle has only the first kind.
+- A macro that stands for an expression or a statement is called like a function, with a `!`: `max!(a, b)`. A macro that writes declarations, such as a struct, is written with a `#` in front: `#record Point(x, y)`.
+- Unlike a C `#define`, a macro is **hygienic**: a local variable it declares can't clash with one of yours.
+- The compiler knows the shape of every macro call before it expands it, so the editor completes and hovers inside one, and an error points at the code you wrote.
+
+## A first macro
+
+A macro is declared with `macro`, its name, and the kind of code it stands for. Here it is `expr`, an expression. The `pattern` says what goes between the parentheses, and `expand` is the code that replaces the call:
 
 ```dz
-#machine ButtonState(ctx: &ButtonCtx, input: &Input, btn: &mut Button) {
-    state DefaultState {
-        if input.mouse_down && input.over {
-            return .TransitionState{}
-        }
-    }
+macro max -> expr {
+    pattern { ( $a: expr , $b: expr ) }
+    expand { if $a > $b { $a } else { $b } }
+}
+```
 
-    state TransitionState(t: f32 = 0) {
-        t += ctx.delta_time
-        btn.scale = lerp(1, 2, t)
-        if t >= 1 {
-            return .DefaultState{}
+You call it with a `!` after its name:
+
+```dz
+println!("{}", max!(3, 7))          // prints 7
+```
+
+`$a: expr` is a **capture**. It reads like a parameter: a name, then what it matches, here any expression. Every other token in the pattern, like `(` and `,`, has to be there exactly as written. In `expand`, `$a` puts back the code that was captured.
+
+A capture can match an expression (`expr`), a name (`ident`), a `type`, a `literal` such as a number or a string, one statement (`stmt`), a `{ … }` `block`, the statements inside a block (`code`), or one declaration (`decl`). Each one is read by the compiler's ordinary parser. So a type you pass to a macro gets the same error messages and the same completion as a type written anywhere else.
+
+## Repeating parts
+
+A capture written `[,]expr` matches any number of expressions with commas between them. In `expand`, `#for` writes its body once for each one:
+
+```dz
+macro sum -> expr {
+    pattern { ( $xs: [,]expr ) }
+    expand { 0 #for x in $xs { + $x } }
+}
+
+println!("{}", sum!(1, 2, 3, 4))    // prints 10
+```
+
+The other shapes are written the way types are. `$x: expr?` is an optional capture, and `#if $x { … }` writes code only when it matched. A bigger pattern can name its pieces with `syntax` rules, like small grammars, and use them as kinds. The `#` in `#for` and `#if` always means the same thing in Dazzle: the compiler does something here, while it builds the program.
+
+## Statement macros and hygiene
+
+A `stmt` macro stands for one or more statements. This one swaps two variables through a temporary:
+
+```dz
+macro swap -> stmt {
+    pattern { ( $a: ident , $b: ident ) }
+    expand {
+        let tmp = $a
+        $a = $b
+        $b = tmp
+    }
+}
+```
+
+Now call it on a variable that is itself named `tmp`:
+
+```dz
+let mut tmp = 1
+let mut other = 2
+swap!(tmp, other)
+println!("{} {}", tmp, other)       // prints 2 1
+```
+
+With a C `#define`, the macro's `tmp` and yours would become the same variable, and the swap would go wrong. In Dazzle, a local variable that a macro declares belongs to the macro. You can see this with `dz expand`, which prints a file with every macro call replaced by its expansion. The macro's `tmp` has been given a name of its own:
+
+```dz
+let tmp·2 = tmp
+tmp = other
+other = tmp·2
+```
+
+The full rule:
+
+- Local variables a macro declares are its own.
+- Code you pass in keeps your scope, so it can still use your variables.
+- Anything else a macro declares, such as a struct or a function, is an ordinary declaration that you use by name.
+- Any other name in the expansion is looked up where the macro was declared. So a library's macro can use the library's own types without your code knowing about them.
+
+## Declaration macros
+
+A `decl` macro writes declarations: structs, functions, methods. You invoke it with `#` and its name, and the invocation runs to the end of the line, or across several lines inside braces. This one writes a struct with an `f32` field for each name it is given:
+
+```dz
+macro record -> decl {
+    pattern { $name: ident ( $fields: [,]ident ) }
+    expand {
+        struct $name {
+            #for f in $fields { pub $f: f32 = 0 }
         }
     }
 }
 ```
 
-`#machine` is about sixty lines of Dazzle in the program's own code. It writes a struct for each state, a tagged union over them, and a `step` method.
+`#record Point(x, y, z)` then becomes this, as `dz expand` prints it:
 
-## Two kinds of invocation
+```dz
+struct Point {
+    pub x: f32 = 0
+    pub y: f32 = 0
+    pub z: f32 = 0
+}
+```
 
-- **`#name …`** invokes a declaration macro, like `#machine` above, which writes types and functions.
-- **`name!(…)`** invokes an expression or statement macro, like `println!`.
+Bigger macros work the same way. The repository's [`machine` test](https://github.com/dazzle-lang/Dazzle/tree/master/tests/run/machine) has a state machine written as a macro: from a list of states it writes a struct for each one, a union of them and a `step` method. It isn't a feature of the language: it is about sixty lines in the program's own code.
 
-## See what a macro wrote
+A macro is private to its module unless it is declared `pub macro`. Another project then calls it through the dependency's name, like anything else it exports.
 
-`dz expand <file>` prints the file with every invocation expanded, exactly as the compiler sees it.
+## When a macro call is wrong
 
-**A diagnostic points where its code was written.** A mistake in code you passed in, such as a state's body, is reported there, as if no macro were involved. A mistake in code the macro wrote is reported at the invocation, with a note: "in expansion of `#machine`". A macro can also reject an invocation itself, with `#error`, pointed at the tokens it objects to.
+A call that doesn't fit the pattern is an error at the first token that doesn't fit:
 
-## Format strings are checked
+```text
+error[DZ0602]: expected `,`, found `7`
+  │
+1 │ macro max -> expr {
+  │       --- `max!` is declared here
+  ·
+8 │     println!("{}", max!(hp 7))
+  │                            ^ expected `,` here
+```
 
-Formatting is built from the same machinery. `println!`, `format!`, `error(…)` and `panic!` check their format string against their arguments at compile time, so a missing argument or one that cannot be formatted is a compile error, not a crash.
+This works because matching never goes back to try another way: an optional or repeated part is taken exactly when the next token can start it. The compiler, and the editor, always know which part of the pattern they are in.
 
-## Compile-time code without macros
+Once a call matches, every error points to where its code was written. A mistake in code you passed in, such as `max!(hp, mana)` where there is no `mana`, is reported at `mana`, as if there were no macro. A mistake in code the macro itself wrote is reported at the call, with a note saying "in expansion of `max!`". A macro can also refuse a call on purpose, with `#error` and a message of its own.
 
-Not everything needs a macro. Generic code can branch on a type at compile time (see [types and generics](/tour/types-and-generics/)), and `#if` keeps code in a build or leaves it out by build flag:
+## `println!` is a macro too
+
+`print!`, `println!`, `eprintln!`, `format!` and `panic!` are the compiler's own macros. That is why they have a `!`: the format string is read when the program is compiled, not when it runs. A placeholder with no value is a compile error, not garbage on the screen as with C's `printf`:
+
+```text
+error[DZ0526]: this format string has 2 placeholders but 1 argument was given
+  │
+3 │     println!("{} of {}", hp)
+  │              ^^^^^^^^^^ 2 `{}` here
+```
+
+So a function of your own that takes a format string, a `log` with levels for example, is written as a macro. It hands the string on to `println!`, which checks it against the arguments the caller wrote.
+
+## Choosing code when the program is built
+
+Two more `#` forms work at compile time, though they are not macros.
+
+`#if` keeps some code in the build and leaves the rest out, depending on **build flags**. The compiler sets flags such as `DEBUG`, `RELEASE`, `OS_WINDOWS`, `OS_LINUX`, `OS_MACOS` and `OS_WEB`, and a project can declare its own in its `dazzle.toml`:
 
 ```dz
 #if OS_WINDOWS {
-    fn open_window() { … }
-} #else #if OS_LINUX || OS_MACOS {
-    fn open_window() { … }
+    fn hello() { println!("hello, Windows") }
 } #else {
-    fn open_window() { panic!("no window on this platform") }
+    fn hello() { println!("hello, somewhere else") }
 }
 ```
 
-## Why it works this way
+A misspelled flag is an error, not a flag that is quietly off. The branch that is left out is still parsed, but not type-checked, so it can use things that exist only on another system.
 
-**Why declarative?** A macro that runs arbitrary code at compile time can produce anything, which means the editor cannot know what is inside an invocation until it has run it. A declarative macro is a pattern and an expansion, so the language server knows the shape of every invocation, and completion, hover and go to definition keep working inside it.
+`#load` puts a file's text into the program when it is built, and `#load_bytes` its bytes. The path is relative to the source file:
 
-**Why make a state machine a macro, not a feature?** Every language feature is something every user has to learn, and every tool has to support. When a library-level macro can express an idea as well, with the same editor support, the language stays smaller and the idea stays changeable.
+```dz
+const MONSTERS: &str = #load("../data/monsters.txt")
 
-**The cost:** declarative macros cannot do everything a procedural macro can; there is no running code at compile time. Generic code covers type-driven variation, and `#if` covers build configuration.
+for name in MONSTERS.lines() {
+    println!("{}", name)            // prints goblin, then orc, then troll
+}
+```
 
-## In the specification
+The file costs nothing when the program runs, and a game built for a browser, which has no files of its own, has it too.
 
-[§12 Metaprogramming](/spec/12-metaprogramming/): fragment kinds, repetition, hygiene, attributes, format strings and compile-time conditionals.
+## Why declarative
+
+A procedural macro in Rust, or `comptime` code in Zig, is a program that the compiler runs. It can produce anything, so the editor can't know what a call means until it has run it. A declarative macro states its grammar up front. The editor can read a call as you type it, complete inside it, and put errors in the right place, without running anything.
+
+Macros are also expanded early: after a file is parsed, before any name in it is looked up. A macro sees only tokens, never types. So each module can be expanded on its own, and the result never depends on the order in which the compiler checks things.
+
+## What this costs
+
+- **No code runs at compile time.** A macro rearranges the code it is given, but it can't compute anything, such as filling a lookup table in a loop. Generic code covers what changes by type ([Types and generics](/tour/types-and-generics/)), `#if` covers build settings, and `#load` brings in data.
+- **A macro can't ask about a type.** It can't be given a type `T` and loop over its fields. A macro that writes code for each field has to be given the struct's declaration itself, and read the fields from that.
+- **Names can't be glued together.** Every name a macro declares is either written in it or passed to it, so there is no way to build `get_hp` out of `get_` and `hp`.
+- **A capture is copied, not evaluated once.** `max!` writes `$a` twice, so `max!(roll(), 1)` may call `roll()` twice. When that matters, write a function instead.
+
+The rules are in [§12 Metaprogramming](/spec/12-metaprogramming/), with hygiene in [§12.4](/spec/12-metaprogramming/#124-hygiene) and format strings in [§12.9](/spec/12-metaprogramming/#129-format-strings). Next: [the standard library](/tour/standard-library/).

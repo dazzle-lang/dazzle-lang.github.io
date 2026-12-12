@@ -1,0 +1,10 @@
+fn main() {
+    let mut scores = List<i32>()
+    scores.push(10)
+    scores.push(20)
+
+    let first = &scores[0]
+    scores[0] += 5   // changes the value: `first` sees it
+    scores.push(30)  // may move the list
+    println!("first is {}", first)
+}

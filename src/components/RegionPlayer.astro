@@ -4,12 +4,27 @@
 //
 // The steps are not recorded from a run: nothing in the runtime logs an allocation. They
 // replay the rules of the code that runs, and every size in them comes from there:
+//   - `std/memory/scope_pool.dz` (D-0156): the thread's region stack. The first region to
+//     allocate reserves it (`has_stack`, 64 GiB of address space: a call to the system, not
+//     to the C heap) and commits it a MiB at a time (`commit_to`); a region's memory is a
+//     segment pushed on its top (`push_segment`), the top segment grows where it is
+//     (`extend`), and a region's end marks its segment dead and brings the top down past it
+//     (`drop_segment`). A region's end then tells the stack its site (`ended`): the first
+//     ending on the thread `malloc`s the table of sites, and a site's first ending gives back
+//     what is committed above the top, all but a 64 KiB margin (`trim_stack`). At the
+//     program's end the thread frees that table and releases the stack.
 //   - `std/memory/scope_arena.dz`: a region has no memory until its first allocation takes a
-//     64 KiB chunk (32 bytes of it a header); then an allocation is a bump, the last block
-//     grows where it is, a block left behind is kept as a spare, and the region ends all at
-//     once, its chunk back to the thread's pool.
+//     segment of 16 KiB, rounded up from what it needs (`grow_on_stack`; 48 bytes of it a
+//     header); then an allocation is a bump, the last block grows where it is, and a block
+//     left behind is kept as a spare, in a table of 48 lists the region bumps for its first
+//     (`keep_spare`). A spare is taken only by a block of its size class or smaller, which a
+//     list that doubles never asks for. Its end is `release`.
 //   - `std/memory/heap.dz`: heap only, every block is a `malloc`, a resize a `realloc`, and
 //     each is freed on its own.
+// Every size here is a multiple of 16, so no alignment padding is drawn. The `malloc`,
+// `realloc` and `free` counts are calls to the C heap; `reserve` counts reservations of
+// address space, which on Linux commit nothing until a page is touched and on Windows commit
+// as the stack says. Commits and pages given back are shown, not counted.
 //   - `std/collections/list.dz`: a list of 32-byte `String`s first holds 2, then doubles; a
 //     dropped list drops its elements, then frees its array.
 //   - `std/text/string.dz`: text longer than 15 bytes is a block of its own, 32 bytes here.
@@ -49,27 +64,43 @@ for (const [n, text] of expect) {
 }
 
 // --- The simulation. ---
-type BlockKind = 'header' | 'text' | 'array' | 'spare';
+type BlockKind = 'header' | 'text' | 'array' | 'spare' | 'table';
 type Block = { start: number; size: number; kind: BlockKind; fresh?: boolean };
-type Region = { state: 'empty' | 'live' | 'dying'; used: number; blocks: Block[] };
+// A region's memory: its segment of the stack, `start` bytes from the stack's base.
+type Region = { state: 'empty' | 'live' | 'dying'; start: number; cap: number; used: number; blocks: Block[] };
 type Loose = { id: number; size: number; kind: 'text' | 'array'; state: 'new' | 'live' | 'dying' };
 type Frame = { name: string; callLine?: number; region?: Region; loose?: Loose[]; dying?: boolean };
-type Counts = { malloc: number; realloc: number; free: number };
+type Counts = { malloc: number; realloc: number; free: number; reserve: number };
+type Segment = { name: string; start: number; size: number; state: 'live' | 'dying'; fresh?: boolean };
+type Stack = { committed: number; top: number; segments: Segment[]; released?: boolean };
 // `line` is the line running, 0 for none; `callers`, the line each frame below the top was
-// called from; `busy`, whether the step changes memory, which the player holds longer.
-type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; caption: string; busy: boolean };
+// called from; `busy`, whether the step changes memory, which the player holds longer;
+// `stack`, the thread's region stack once it is reserved.
+type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; stack?: Stack; caption: string; busy: boolean };
 type List = { owner: Frame; cap: number; texts: (Block | Loose)[]; array?: Block | Loose };
 
-const CHUNK_HEADER = 32;
+// From `scope_arena.dz` and `scope_pool.dz`: SCOPE_HEADER, SCOPE_STEP, SCOPE_CLASSES words,
+// SCOPE_COMMIT, SCOPE_MARGIN.
+const SEGMENT_HEADER = 48;
+const SEGMENT_STEP = 16384;
+const SPARE_TABLE = 48 * 8;
+const COMMIT = 1 << 20;
+const MARGIN = 65536;
 const STRING_TEXT = 32;
 const ELEMENT = 32;
+
+const roundUp = (n: number, to: number) => Math.ceil(n / to) * to;
+const bytes = (n: number) => (n === 0 ? '0' : n % (1 << 20) === 0 ? `${n / (1 << 20)} MiB` : `${n / 1024} KiB`);
 
 function simulate(regionsOn: boolean): Step[] {
 	const steps: Step[] = [];
 	const frames: Frame[] = [];
-	const counts: Counts = { malloc: 0, realloc: 0, free: 0 };
-	// Chunks a finished region gave back, kept by the thread for its next region.
-	let pool = 0;
+	const counts: Counts = { malloc: 0, realloc: 0, free: 0, reserve: 0 };
+	// The thread's region stack, reserved by its first region; the sites of the regions that
+	// have ended on it, by function, and whether their table is allocated yet.
+	let stack: Stack | undefined;
+	const sites = new Set<string>();
+	let siteTable = false;
 	let nextId = 1;
 
 	// A step shows memory as it is now; what was new in it is not new in the next, and what
@@ -80,6 +111,7 @@ function simulate(regionsOn: boolean): Step[] {
 			callers: frames.slice(1).map((f) => f.callLine!),
 			frames: structuredClone(frames),
 			counts: { ...counts },
+			stack: stack && structuredClone(stack),
 			caption,
 			busy,
 		});
@@ -90,28 +122,47 @@ function simulate(regionsOn: boolean): Step[] {
 				for (const b of f.loose) b.state = 'live';
 			}
 		}
+		if (stack) {
+			stack.segments = stack.segments.filter((s) => s.state !== 'dying');
+			for (const s of stack.segments) s.fresh = false;
+		}
+	};
+	// `commit_to`: the stack commits up to `end`, a MiB at a time.
+	const commitTo = (end: number) => {
+		if (end > stack!.committed) stack!.committed = roundUp(end, COMMIT);
 	};
 	// A call: the frame is pushed as the function's first line runs. `add_notice` has no
 	// region: it allocates nothing of its own.
 	const call = (name: string, callLine: number | undefined, line: number, caption: string, owns: boolean) => {
 		const f: Frame = { name, callLine };
 		if (owns) {
-			if (regionsOn) f.region = { state: 'empty', used: 0, blocks: [] };
+			if (regionsOn) f.region = { state: 'empty', start: 0, cap: 0, used: 0, blocks: [] };
 			else f.loose = [];
 		}
 		frames.push(f);
 		snap(line, caption);
 		return f;
 	};
+	// A bump in `f`'s region. Its first takes a segment on top of the stack, reserving the
+	// stack first if no region on the thread has (`grow_on_stack`, `push_segment`).
 	const inRegion = (f: Frame, size: number, kind: BlockKind): Block => {
 		const r = f.region!;
 		if (r.state === 'empty') {
-			r.state = 'live';
-			r.used = CHUNK_HEADER;
-			r.blocks.push({ start: 0, size: CHUNK_HEADER, kind: 'header', fresh: true });
-			if (pool > 0) pool--;
-			else counts.malloc++;
+			if (!stack) {
+				stack = { committed: 0, top: 0, segments: [] };
+				counts.reserve++;
+			}
+			// Room for the header, the block and its alignment, at most 8 here.
+			const cap = roundUp(SEGMENT_HEADER + 8 + size, SEGMENT_STEP);
+			commitTo(stack.top + cap);
+			Object.assign(r, { state: 'live', start: stack.top, cap, used: SEGMENT_HEADER });
+			stack.segments.push({ name: f.name, start: stack.top, size: cap, state: 'live', fresh: true });
+			stack.top += cap;
+			r.blocks.push({ start: 0, size: SEGMENT_HEADER, kind: 'header', fresh: true });
 		}
+		// A segment that fills grows where it is when it is the top one (`extend`), or the
+		// region continues in a new one; this program fills neither of its 16 KiB.
+		if (r.used + size > r.cap) throw new Error(`RegionPlayer: ${f.name}'s segment is full, which the replay does not draw`);
 		const b: Block = { start: r.used, size, kind, fresh: true };
 		r.used += size;
 		r.blocks.push(b);
@@ -131,8 +182,17 @@ function simulate(regionsOn: boolean): Step[] {
 
 		if (regionsOn) {
 			const first = f.region!.state === 'empty';
+			const reserves = !stack;
 			list.texts.push(inRegion(f, STRING_TEXT, 'text'));
-			snap(L.push, `A 32-byte string, bumped in ${where}${first ? ', whose first allocation takes a 64 KiB chunk from the heap' : ''}.`, true);
+			const segments = stack!.segments;
+			const segment = `a ${bytes(f.region!.cap)} segment`;
+			snap(
+				L.push,
+				reserves
+					? `A 32-byte string, bumped in ${where}. It is the thread's first region to allocate: it reserves the thread's region stack, 64 GiB of address space, and takes ${segment} at its base.`
+					: `A 32-byte string, bumped in ${where}${first ? `, whose first allocation takes ${segment} on top of the stack, above ${segments[segments.length - 2].name}'s` : ''}.`,
+				true,
+			);
 		} else {
 			counts.malloc++;
 			list.texts.push(onHeap(f, STRING_TEXT, 'text'));
@@ -159,14 +219,23 @@ function simulate(regionsOn: boolean): Step[] {
 				const old = list.array as Block;
 				if (old.start + old.size === f.region!.used) {
 					f.region!.used += size - old.size;
+					if (f.region!.used > f.region!.cap) throw new Error(`RegionPlayer: ${f.name}'s segment is full, which the replay does not draw`);
 					old.size = size;
 					old.fresh = true;
 					snap(L.push, `The list grows where it is, to ${size} bytes.`, true);
 				} else {
+					// `realloc`: the new array is bumped, then the old one is freed, kept as a
+					// spare in the region's table of them, which its first spare bumps.
+					list.array = inRegion(f, size, 'array');
 					old.kind = 'spare';
 					old.fresh = true;
-					list.array = inRegion(f, size, 'array');
-					snap(L.push, `The list is full: a ${size}-byte array is bumped, and the old one is kept as a spare.`, true);
+					const table = !f.region!.blocks.some((b) => b.kind === 'table');
+					if (table) inRegion(f, SPARE_TABLE, 'table');
+					snap(
+						L.push,
+						`The list is full: a ${size}-byte array is bumped, and the old one is kept as a spare${table ? `, listed in a ${SPARE_TABLE}-byte table of spares the region bumps for its first` : ''}.`,
+						true,
+					);
 				}
 			}
 		} else {
@@ -177,15 +246,40 @@ function simulate(regionsOn: boolean): Step[] {
 		frames.pop();
 	};
 
-	// A function's end: its region goes in one step, its chunk back to the thread's pool;
-	// heap only, a free for each block.
+	// A function's end: its region goes in one step, the top of the stack down past its
+	// segment, and the stack is told the region's site; heap only, a free for each block.
 	const leave = (list: List, line: number) => {
 		const f = frames[frames.length - 1];
 		f.dying = true;
 		if (regionsOn) {
+			const s = stack!;
+			const segment = s.segments.find((x) => x.name === f.name)!;
 			f.region!.state = 'dying';
-			pool++;
-			snap(line, `${f.name} returns, and its region goes all at once.`, true);
+			segment.state = 'dying';
+			// `drop_segment`: the top comes down past every dead segment on it.
+			if (s.segments[s.segments.length - 1] !== segment) throw new Error('RegionPlayer: a region ended under another');
+			s.top = segment.start;
+			snap(line, `${f.name} returns, and its region goes all at once: the top of the stack comes back down to ${bytes(s.top)}.`, true);
+			f.region = undefined;
+			// `ended`: the first ending on the thread allocates the table of sites, and a
+			// site's first ending gives back what is committed above the top, but a margin.
+			// Each site here ends once, so neither is a region that recurs, whose pages the
+			// stack would keep for its next opening.
+			const table = !siteTable;
+			if (table) {
+				siteTable = true;
+				counts.malloc++;
+			}
+			if (sites.has(f.name)) throw new Error('RegionPlayer: a region recurs, which the replay does not draw');
+			sites.add(f.name);
+			const keep = roundUp(s.top, MARGIN) + MARGIN;
+			const gave = s.committed > keep;
+			if (gave) s.committed = keep;
+			snap(
+				line,
+				`A region from ${f.name} has not ended before, so the stack keeps no pages for its next opening${gave ? `: it gives what it has committed above ${bytes(keep)} back to the system` : ''}.${table ? ' The thread notes where the region is declared, in a table that is its one malloc.' : ''}`,
+				true,
+			);
 		} else {
 			for (const t of list.texts) {
 				(t as Loose).state = 'dying';
@@ -218,9 +312,9 @@ function simulate(regionsOn: boolean): Step[] {
 	snap(L.print, 'It prints 5 notices.');
 	leave(notices, L.mainEnd);
 	if (regionsOn) {
-		counts.free += pool;
-		pool = 0;
-		snap(0, 'The program ends, and the thread frees the chunks its regions gave back.', true);
+		counts.free++;
+		stack!.released = true;
+		snap(0, 'The program ends: the thread frees its table of sites and releases its region stack.', true);
 	} else {
 		snap(0, 'The program ends.');
 	}
@@ -247,9 +341,10 @@ const icons = {
 			<button type="button" role="radio" aria-checked="true" data-mode="on">Regions</button>
 			<button type="button" role="radio" aria-checked="false" data-mode="off">Heap only</button>
 		</span>
-		<span class="counts" aria-label="Calls to the C heap"></span>
+		<span class="counts" aria-label="Calls to the C heap, and address space reserved from the system"></span>
 		<span class="legend">
-			<span class="key k-heap">heap</span>
+			<span class="key k-heap only-off">heap</span>
+			<span class="key k-stack only-on">region stack</span>
 			<span class="key k-region only-on">region</span>
 			<span class="key k-spare only-on">spare</span>
 			<span class="key k-dying">freed</span>
@@ -257,7 +352,10 @@ const icons = {
 	</div>
 	<div class="stage">
 		<div class="rp-code"><Code code={program} lang="dz" /></div>
-		<ol class="stack" aria-label="Call stack and memory"></ol>
+		<div class="rp-mem">
+			<div class="rp-rstack only-on" aria-label="The thread's region stack"></div>
+			<ol class="stack" aria-label="Call stack and memory"></ol>
+		</div>
 	</div>
 	<p class="sr-only caption" aria-live="polite"></p>
 	<div class="controls">
@@ -275,8 +373,10 @@ const icons = {
 	type Region = { state: string; used: number; blocks: Block[] };
 	type Loose = { id: number; size: number; kind: string; state: string };
 	type Frame = { name: string; region?: Region; loose?: Loose[]; dying?: boolean };
-	type Counts = { malloc: number; realloc: number; free: number };
-	type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; caption: string; busy: boolean };
+	type Counts = { malloc: number; realloc: number; free: number; reserve: number };
+	type Segment = { name: string; start: number; size: number; state: string; fresh?: boolean };
+	type Stack = { committed: number; top: number; segments: Segment[]; released?: boolean };
+	type Step = { line: number; callers: number[]; frames: Frame[]; counts: Counts; stack?: Stack; caption: string; busy: boolean };
 
 	// How long a step stays: longer when memory changes in it.
 	const QUIET_MS = 650;
@@ -284,16 +384,21 @@ const icons = {
 	const END_MS = 3000;
 	const SPEEDS = [0.5, 1, 2];
 
-	// 16 bytes a cell, 16 cells a row; a region shows the first 768 bytes of its chunk.
+	// 16 bytes a cell, 16 cells a row; a region shows the start of its segment, at least 768
+	// bytes and a row more for every 256 it has used past them.
 	const CELL = 16;
-	const CELLS = 48;
-	const LABEL: Record<string, string> = { text: 'String', array: 'List', spare: '', header: '' };
+	const ROW = 16;
+	const LABEL: Record<string, string> = { text: 'String', array: 'List', spare: '', header: '', table: 'Spares' };
+	// The region stack is drawn from its base, 4 KiB a cell: its first 64 KiB.
+	const PAGE = 4096;
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	const bytes = (n: number) => (n === 0 ? '0' : n % (1 << 20) === 0 ? `${n / (1 << 20)} MiB` : `${n / 1024} KiB`);
 
 	const regionHtml = (r: Region) => {
 		if (r.state === 'empty') return '<div class="region empty"></div>';
 		const cells: string[] = [];
-		for (let c = 0; c < CELLS; c++) {
+		const count = Math.max(3, Math.ceil(r.used / (CELL * ROW))) * ROW;
+		for (let c = 0; c < count; c++) {
 			const at = c * CELL;
 			const b = r.blocks.find((x) => at >= x.start && at < x.start + x.size);
 			if (!b) {
@@ -311,6 +416,32 @@ const icons = {
 		`<div class="loose">${blocks
 			.map((b) => `<span class="block ${b.state}" style="grid-column: span ${b.size / CELL}">${LABEL[b.kind]}</span>`)
 			.join('')}</div>`;
+	// The thread's region stack: each region's segment where it lies, and what the stack has
+	// reserved, committed and bumped up to. A part that changed in this step flashes.
+	const stackHtml = (s: Stack | undefined, was: Stack | undefined) => {
+		let bar = '<div class="seg-bar empty"></div>';
+		let info = '<span>not reserved yet</span>';
+		if (s?.released) {
+			bar = '<div class="seg-bar released"></div>';
+			info = '<span class="changed">released</span>';
+		} else if (s) {
+			const segs = s.segments
+				.map(
+					(g) =>
+						`<span class="seg ${g.state}${g.fresh ? ' fresh' : ''}" style="grid-column: ${g.start / PAGE + 1} / span ${g.size / PAGE}"><code>${esc(g.name)}</code></span>`,
+				)
+				.join('');
+			const part = (now: number, then: number | undefined, text: string) =>
+				`<span class="${then !== now ? 'changed' : ''}">${text}</span>`;
+			bar = `<div class="seg-bar">${segs}</div>`;
+			info = [
+				`<span class="${was ? '' : 'changed'}">64 GiB reserved</span>`,
+				part(s.committed, was?.committed, `${bytes(s.committed)} committed`),
+				part(s.top, was?.top, `top at ${bytes(s.top)}`),
+			].join('');
+		}
+		return `<div class="rp-frame"><span class="name">region stack</span><div class="mem">${bar}<div class="seg-info">${info}</div></div></div>`;
+	};
 
 	for (const root of document.querySelectorAll<HTMLElement>('.region-player')) {
 		const all = JSON.parse(root.dataset.steps!) as { on: Step[]; off: Step[] };
@@ -348,9 +479,13 @@ const icons = {
 				el.classList.toggle('rp-caller', s.callers.includes(i + 1));
 			});
 			const before = steps[at - 1]?.counts;
-			q('.counts').innerHTML = (['malloc', 'realloc', 'free'] as const)
-				.map((k) => `<span class="${before && before[k] !== s.counts[k] ? 'changed' : ''}"><code>${k}</code> ${s.counts[k]}</span>`)
+			q('.counts').innerHTML = (['malloc', 'realloc', 'free', 'reserve'] as const)
+				.map(
+					(k) =>
+						`<span class="${k === 'reserve' ? 'only-on sys ' : ''}${before && before[k] !== s.counts[k] ? 'changed' : ''}"><code>${k}</code> ${s.counts[k]}</span>`,
+				)
 				.join('');
+			q('.rp-rstack').innerHTML = stackHtml(s.stack, steps[at - 1]?.stack);
 			q('.stack').innerHTML = s.frames
 				.map((f, i) => {
 					const top = i === s.frames.length - 1;
@@ -442,6 +577,8 @@ const icons = {
 	.region-player {
 		--rp-heap: var(--sl-color-purple);
 		--rp-heap-low: var(--sl-color-purple-low);
+		--rp-stack: var(--sl-color-blue);
+		--rp-stack-low: var(--sl-color-blue-low);
 		--rp-region: var(--sl-color-green);
 		--rp-region-low: var(--sl-color-green-low);
 		--rp-dying: var(--sl-color-red);
@@ -503,6 +640,7 @@ const icons = {
 			border: 1px solid;
 		}
 		.key.k-heap::before { background: var(--rp-heap-low); border-color: var(--rp-heap); }
+		.key.k-stack::before { background: var(--rp-stack-low); border-color: var(--rp-stack); }
 		.key.k-region::before { background: var(--rp-region-low); border-color: var(--rp-region); }
 		.key.k-spare::before {
 			background: repeating-linear-gradient(135deg, var(--sl-color-gray-4) 0 2px, transparent 2px 4px);
@@ -510,6 +648,7 @@ const icons = {
 		}
 		.key.k-dying::before { background: var(--rp-dying-low); border-color: var(--rp-dying); border-style: dashed; }
 		&.heap-only .only-on { display: none; }
+		&:not(.heap-only) .only-off { display: none; }
 
 		/* Code beside memory when the figure has room for both; memory under the code in the
 		   page's column. */
@@ -551,6 +690,73 @@ const icons = {
 			color: var(--sl-color-white);
 			animation: rp-flash 0.8s ease-out;
 		}
+		/* Not a call to the C heap: set apart from those. */
+		.counts .sys {
+			padding-inline-start: 0.9rem;
+			border-inline-start: 1px solid var(--sl-color-gray-5);
+		}
+
+		/* The region stack above the call stack, its frames' segments under them. */
+		.rp-mem {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			min-width: 0;
+		}
+		.seg-bar {
+			display: grid;
+			grid-template-columns: repeat(16, minmax(0, 1fr));
+			gap: 0 3px;
+			min-height: calc(1.6rem + 8px);
+			padding: 3px;
+			border: 1px solid var(--sl-color-gray-5);
+			border-radius: 0.4rem;
+		}
+		.seg-bar.empty { border: 1px dashed var(--sl-color-gray-4); }
+		.seg-bar.released {
+			border-color: var(--rp-dying);
+			border-style: dashed;
+			background: var(--rp-dying-low);
+			animation: rp-die 1.1s ease-in forwards;
+		}
+		.seg {
+			grid-row: 1;
+			height: 1.6rem;
+			padding-inline-start: 3px;
+			border: 1px solid var(--rp-stack);
+			border-radius: 3px;
+			background: var(--rp-stack-low);
+			font-size: 0.68rem;
+			line-height: calc(1.6rem - 2px);
+			white-space: nowrap;
+			overflow: hidden;
+			color: var(--sl-color-white);
+		}
+		.seg code {
+			padding: 0;
+			background: none;
+			font-size: inherit;
+			color: inherit;
+		}
+		.seg.fresh { animation: rp-flash 0.8s ease-out; }
+		.seg.dying {
+			border-color: var(--rp-dying);
+			border-style: dashed;
+			background: var(--rp-dying-low);
+			animation: rp-die 1.1s ease-in forwards;
+		}
+		.seg-info {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 0.9rem;
+			margin-block-start: 0.25rem;
+			font-size: 0.75rem;
+			color: var(--sl-color-gray-3);
+		}
+		.seg-info .changed {
+			color: var(--sl-color-white);
+			animation: rp-flash 0.8s ease-out;
+		}
 
 		/* The stack grows down: main first, the running function last. */
 		.stack {
@@ -586,13 +792,13 @@ const icons = {
 			background: var(--rp-dying-low);
 		}
 
-		/* A region: dashed while it has no memory; once it has, the chunk it took from the heap,
-		   holding what was bumped in it. */
+		/* A region: dashed while it has no memory; once it has, its segment of the region
+		   stack, holding what was bumped in it. */
 		.region {
 			padding: 3px;
-			border: 1px solid var(--rp-heap);
+			border: 1px solid var(--rp-stack);
 			border-radius: 0.4rem;
-			background: var(--rp-heap-low);
+			background: var(--rp-stack-low);
 		}
 		.region.empty {
 			height: calc(1.6rem + 8px);
@@ -634,13 +840,13 @@ const icons = {
 			border-start-end-radius: 3px;
 			border-end-end-radius: 3px;
 		}
-		.cell.header { background: var(--sl-color-gray-5); border-color: var(--sl-color-gray-4); }
+		.cell:is(.header, .table) { background: var(--sl-color-gray-5); border-color: var(--sl-color-gray-4); }
 		.cell.text, .cell.array { background: var(--rp-region-low); border-color: var(--rp-region); }
 		.cell.spare {
 			background: repeating-linear-gradient(135deg, var(--sl-color-gray-5) 0 3px, transparent 3px 6px);
 			border-color: var(--sl-color-gray-4);
 		}
-		.region.dying .cell:is(.header, .text, .array, .spare) {
+		.region.dying .cell:is(.header, .table, .text, .array, .spare) {
 			background: var(--rp-dying-low);
 			border-color: var(--rp-dying);
 		}
@@ -717,6 +923,6 @@ const icons = {
 		to { opacity: 0.25; }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.region-player :is(.cell.fresh, .block.new, .block.dying, .region.dying) { animation: none; }
+		.region-player :is(.cell.fresh, .block.new, .block.dying, .region.dying, .seg.fresh, .seg.dying, .seg-bar.released) { animation: none; }
 	}
 </style>

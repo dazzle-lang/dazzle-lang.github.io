@@ -1,36 +1,33 @@
 ---
 title: Modules and imports
-description: How Dazzle organises code, and why. A module is a folder with a dazzle.toml manifest, its dependencies are declared once there for every file, and folders are organisation only.
+description: How Dazzle organises code. A module is a folder with a dazzle.toml manifest, what it depends on is listed once there for all its files, folders mean nothing, and private is the default.
 ---
 
-Dazzle has no import line at the top of each file. **A module is a project**: a folder with a `dazzle.toml` that lists its source files, and **what the module can name is declared once, in that manifest**, for every one of its files.
+A module is a library or a program: a folder with a `dazzle.toml` file, its **manifest**, which names the module, says which files belong to it, and lists what it depends on. There is no import line at the top of each file.
 
-This is the part of Dazzle that surprises people most, so the reasons come first.
+In short:
 
-## Why it works this way
+- One manifest is one module. Folders inside it mean nothing to the compiler, and every file sees the others without importing anything.
+- What a module can use is listed once, in its manifest, for all its files. In C++ and Rust, every file repeats its own `#include` or `use` lines.
+- When two libraries export the same name, using it is an error on that line. Nothing is ever settled silently by order.
+- Everything is private unless marked `pub`, and the module is the boundary. There is no file-private.
 
-Look at the top of the files in any large C++ or Rust project and you see the same list over and over: the engine, the math library, the containers, the logging. Every file restates what the whole project depends on, and every file can spell it differently. Dazzle states it once.
+## A module is a folder with a manifest
 
-- **One list per module, not one per file.** In a game, the same engine, math and container types are used in nearly every file. Declaring them in the manifest means no file starts with twenty lines of imports, and adding a file needs no boilerplate.
-- **A library has one name everywhere.** The manifest key is the name. With per-file aliases, one file can call a library `rl` and the next `raylib`; here every file writes the same thing, and swapping a library for another is a one-line change.
-- **Moving a file never breaks anything.** Folders are organisation only, and declaration order never matters, so reorganising a project changes no code.
-- **No silent surprises.** If two dependencies export the same name, using it bare is an error at the line that uses it, not a guess resolved by order. Reordering the manifest or upgrading a library can never quietly change which declaration a name means.
-- **No leaking.** A library's own dependencies stay private unless it re-exports them, so you never end up depending on something you did not list, and a public API cannot mention a type its users cannot name. Those two failures, names leaking transitively and clashes settled silently, are what made C++'s `using namespace` a bad idea; Dazzle rules both out.
+Here is a small game with two libraries of its own, each in a folder with its own manifest:
 
-**The cost:** a bare name's origin is not written in the file that uses it. The editor shows it on hover, and go to definition takes you there.
-
-There is precedent: C# projects declare global usings once per project, and Rust puts every Cargo dependency in scope under its manifest name. Dazzle takes the idea one step further and makes the manifest the only place.
-
-```
+```text
 game/
   dazzle.toml               module "game"
   src/
     main.dz
     gameplay/player.dz      just a folder: it means nothing to the compiler
   libs/
-    engine/dazzle.toml      module "engine"
-    physics/dazzle.toml     module "physics"
+    geometry/dazzle.toml    module "geometry"
+    audio/dazzle.toml       module "audio"
 ```
+
+The game's manifest says which files are its own, with a pattern, and what it depends on:
 
 ```toml
 [module]
@@ -38,86 +35,144 @@ name    = "game"
 sources = ["src/**/*.dz"]
 
 [dependencies]
-std    = { open = true }                        # String, List, Vec2: written bare
-engine = { path = "libs/engine", open = true }  # Transform, and also engine::Transform
-phys   = { path = "libs/physics" }              # always qualified: phys::Body
-rl     = { cpp = "raylib" }                     # a C library: rl::DrawText
+std   = { open = true }
+geo   = { path = "libs/geometry", open = true }
+sound = { path = "libs/audio" }
 ```
 
-## The rules
+Every file matched by `sources` is part of the module and sees what every other file declares. `Player` is declared in `gameplay/player.dz`, and `main.dz` uses it with no import. The order of declarations doesn't matter either.
 
-**Folders are organisation only.** Every file in `src/**` sees every other file's declarations without importing anything, and declaration order never matters. Moving `player.dz` to another folder changes nothing anywhere.
+So moving a file never breaks anything: move `player.dz` to another folder and the program builds as before. Folders are there for the people reading the code, not for the compiler. This is how C# projects and CMake targets work; in Rust and Go, the folders are the module tree.
 
-**The key is the name, and you choose it.** `rl = { cpp = "raylib" }` means every file writes `rl::`. No file can call the library `rl` while the next calls it `raylib`, and swapping one library for another is a one-line change.
+## Dependencies are listed once
 
-**`open = true` puts a dependency's exports at the root**, so they are written bare. A game opens what it uses on every line, like the standard library or its engine, and keeps a C API or a platform backend behind a name. `std` is a dependency like any other: it must be listed, and a module that does not open it writes `std::String`.
+Each line under `[dependencies]` gives a library a name, the key on the left, and every file in the module reaches it by that name:
 
-**No silent precedence.** If two opened dependencies both export `Vec2`, a bare `Vec2` is an error (`DZ0310`) on the line that writes it, not a guess. Write `std::Vec2`, or choose once for the whole module:
+```dz
+sound::play("step")
+```
+
+No file can call the library `sound` while the next one calls it `audio`, and swapping one library for another is a one-line change to the manifest.
+
+`open = true` also lets every file write the library's names bare. `geo` is opened, so its `Point` and `distance` can be written without `geo::`, and `geo::Point` still works:
+
+```dz
+let p = Point{ x: 3, y: 4 }
+println!("{}", geo::distance(&Point{}, &p))
+```
+
+The standard library, `std`, is a dependency like any other: it is listed in the manifest, and it is usually opened, so `String` and `List` are written bare. A module that lists it without `open` writes `std::String`.
+
+A name from a library that isn't opened needs its key, and the compiler says so:
+
+```text
+error[DZ0301]: cannot find value `play` in this scope
+  │
+6 │     play("step")
+  │     ^^^^ not found
+  │
+  = help: write `sound::play`, or give `sound` `open = true` in dazzle.toml to write it bare (spec §3.2)
+```
+
+Why one list for the module, and not one per file? Look at the top of the files in a large C++ or Rust project and you see the same lines again and again: the engine, the math library, the containers. Every file restates what the whole project depends on, and can spell it differently. Dazzle says it once. C# has a similar idea in global usings, and Cargo puts every Rust dependency in scope under its manifest name; Dazzle makes the manifest the only place.
+
+## A clash is an error, not a guess
+
+Say the game also opens a physics library, and both it and `geo` export a `Point`. Then a bare `Point` is an error, on each line that writes it:
+
+```text
+error[DZ0310]: `Point` is ambiguous: more than one opened dependency exports it
+  │
+3 │     player.walk_to(Point{ x: 3, y: 4 })
+  │                    ^^^^^ could be from `geo` or `phys`
+```
+
+You can write `geo::Point` where you mean it, or choose once for the whole module in the manifest:
 
 ```toml
 [names]
-Vec2 = "std"
+Point = "geo"
 ```
 
-**Dependencies are private.** A library's own dependencies are invisible to the modules that use it, unless it marks one `pub = true`. Users then reach it one level down (`engine::math::Vec3`) and can rename or open it with `via`: `math = { via = "engine::math", open = true }`. A private dependency cannot leak through a `pub` signature (`DZ0311`), and a dependency nothing uses is a warning (`DZ0313`).
+There is no rule like "the first library listed wins". With one, reordering the manifest or upgrading a library could quietly change which `Point` a line means. That is what made C++'s `using namespace` a bad idea.
 
-## `import`, as the exception
+## `import`, for one file
 
-When one file wants something the manifest does not give it, it can bring in names or shorten a path, for that file only. It can never reach a module the manifest does not list:
+Sometimes one file wants something the manifest doesn't give every file. An `import` line brings names in, or gives a library a shorter name, for that file only:
 
 ```dz
-import phys::{ Vec3, Body }     // a bare Vec3 is phys's in this file
-import engine::render as gfx    // gfx::draw(...) in this file
+import phys::{ Body }       // a bare Body is phys's, in this file
+import sound as sfx         // sfx::play("step"), in this file
 ```
 
-## `::` and `.`
+Another file that writes `Body` bare still gets an error. And an `import` can only start from a name the manifest already gives: it can never reach a library the manifest doesn't list.
 
-`::` is resolved at compile time and `.` at run time. `rl::shapes::Rectangle`, `Color::Red` and `List<f32>::with_capacity(8)` all use `::`. `.` is always a field or a method on a value, and it reaches through pointers on its own: there is no `->`.
+## Private by default
 
-## Visibility
+A declaration without `pub` is private: it can be used anywhere in its own module, and nowhere else. The geometry library has a helper, `steps`, that it doesn't mark `pub`, so the game can't call it:
 
-Private is the default, and the compiler enforces it. A top-level declaration is visible in its own module, and outside it only when marked `pub`: the module is the boundary, and there is no file-level privacy. On a struct's fields and methods, private means only the struct's own methods:
+```text
+error[DZ0304]: function `steps` is private
+  │
+6 │     println!("{}", geo::steps(1, 5))
+  │                         ^^^^^ not exported from module `geometry`
+```
+
+Inside a struct, private is narrower: a field or method without `pub` is visible only to the struct's own methods. `pub(module)` opens it to the rest of the module, and `pub` to everyone:
 
 ```dz
-pub struct SpriteBatch {
-    m_verts:                 List<Vertex>    // private: only SpriteBatch's own methods
-    pub(module) m_gl_handle: u32             // the rest of the engine may poke this
-    pub         count:       u32             // anyone may read
-
-    pub fn draw(&mut self, s: &Sprite) { ... }
-    fn flush(&mut self) { ... }              // private helper
+struct Player {
+    pub name: String
+    pub at: Point
+    pub(module) steps: i32 = 0
 }
 ```
 
-`protected` opens a member to the structs that inherit from this one, wherever they are written.
+Here any file of the game can read `player.steps`, but no other module can. (`protected`, for structs that inherit from this one, is the fourth level.)
+
+There is no "private to this file". It was considered and left out: it would make every helper think about two boundaries instead of one, and the module is already the boundary. To keep code apart, keep modules small.
+
+## Dependencies don't leak
+
+A library's own dependencies are private to it. Say the physics library's manifest lists the geometry library as `geom`. A module that uses physics can't see geometry through it, so you never end up relying on something you didn't list yourself.
+
+That also means a library can't hand out a type its users can't name. A `pub` function in physics that returns a geometry `Point` is an error:
+
+```text
+error[DZ0311]: `start` is public, but `Point` comes from the private dependency `geom`
+   │
+10 │ pub fn start() -> geom::Point {
+   │                   ^^^^^^^^^^^ modules that use this one cannot name this type
+```
+
+To make the dependency part of the library's interface, its manifest marks it `pub = true`. Users then reach it through the library, as `phys::geom::Point`.
+
+A dependency that nothing in the module uses is a warning, `DZ0313`, so the list stays honest.
 
 ## A type's methods across files
 
-A struct says what it is in its body: its fields, ties and constructors. Its methods can be there too, or in `impl` blocks in any file of the same module, so the rules of a large type are split by subject rather than piled into one file:
+A struct's methods can be written in its body, or in `impl` blocks in any file of the same module. The rules of a large type can then be split by subject rather than piled into one file:
 
 ```dz
-// world.dz
-pub struct World {
-    m_turn: i32
-    m_log:  List<String>
-
-    tie @log = m_log@items
-}
-
-// combat.dz
-impl World {
-    pub fn attack(&mut self) kills self@log {
-        m_log.push(format!("turn {}: an attack", m_turn))
+// gameplay/movement.dz
+impl Player {
+    pub fn walk_to(&mut self, to: Point) {
+        steps += distance(&at, &to)
+        at = to
     }
 }
 ```
 
-A method in a block is the struct's own: it sees the private fields, calls `world.attack()` like any other, and reads its own file's imports. A generic struct's block repeats its parameters, `impl<T> Grid<T> { … }`. A type from another module gets new methods through a trait instead, so a type is still read in the module that declares it.
+A method there is the struct's own: it sees the private fields and is called as `player.walk_to(…)`. A type from another module can't get new methods this way; it gets them through a trait, so a type is always read in the module that declares it.
 
-**Why private by default:** the compiler, not a naming convention, is what stops one layer of a codebase reaching into another's internals. And there is no file-level privacy on purpose: it would make every helper think about two boundaries instead of one, and the module is already the boundary. Keep modules small instead.
+## `::` and `.`
 
-This is closer to C# projects or CMake targets than to Go or Rust, where the directory tree is the module tree.
+`::` names something the compiler knows: a library, a type, an enum's variant, as in `geo::Point` or `Color::Red`. `.` reaches into a value, a field or a method, as in `player.steps`. `.` also follows pointers on its own, so Dazzle has no `->`.
 
-## In the specification
+## What this costs
 
-[§3 Projects, modules and imports](/spec/03-projects-modules-and-imports/) and [§4 Visibility](/spec/04-visibility/), including build flags and how a library is built. [§7.3](/spec/07-declarations/#73-structs) has a struct's methods in `impl` blocks.
+- **A bare name doesn't say where it comes from.** The file that writes `Point` doesn't name `geo`. The editor shows it on hover, and go to definition takes you there.
+- **A library is a folder with a manifest.** Splitting code into a separate module means a new `dazzle.toml`, not just a new file.
+- **No file-private helpers.** Everything in a module can see everything else in it. The answer is smaller modules.
+
+The details are in the spec: [§3 Projects, modules and imports](/spec/03-projects-modules-and-imports/) and [§4 Visibility](/spec/04-visibility/). Next: [C and C++ interop](/tour/cpp-interop/).

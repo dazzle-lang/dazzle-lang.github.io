@@ -1,21 +1,21 @@
 ---
-title: Memory safety with predictable allocation
-description: Dazzle is a light, safe systems language. It checks reference validity at compile time, places allocations automatically, builds fast, and calls C libraries directly.
+title: A safe systems language for games, engines and tools
+description: Dazzle is a systems language with the control of C++. It checks references when you compile, chooses where memory comes from for you, compiles to C, and uses C libraries straight from their headers.
 template: splash
 editUrl: false
 head:
   - tag: title
-    content: Dazzle programming language | Memory safety and predictable allocation
+    content: Dazzle programming language | A safe systems language for games, engines and tools
   - tag: script
     attrs:
       type: application/ld+json
-    content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A light, safe systems language with checked reference validity and automatic memory placement that builds through C or Cranelift and calls C libraries directly.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
+    content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A safe systems language with the control of C++. It checks references at compile time, chooses where memory comes from, compiles to C, and uses C libraries straight from their headers.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
 hero:
-  title: Memory safety with predictable allocation
-  tagline: Dazzle checks references at compile time, runs safe code on every core, places allocations automatically, and builds fast.
+  title: A safe systems language for games, engines and tools
+  tagline: The control of C++, with references checked when you compile, no allocator to pass around, and C libraries used straight from their headers.
   actions:
     - text: Try this example
-      link: /playground/?example=order-reference
+      link: /playground/?example=keep-reference
       icon: right-arrow
     - text: Take the tour
       link: /tour/overview/
@@ -24,72 +24,86 @@ hero:
 
 import Gallery from '../../components/Gallery.astro';
 import ProofExample from '../../components/ProofExample.astro';
-import RegionPlayer from '../../components/RegionPlayer.astro';
 import ParallelCompare from '../../components/ParallelCompare.astro';
-
-## Every core, one keyword
-
-Put `parallel` before a loop, or around calls that can run together. Your types stay as they are, `Rc` included, and the compiler proves nothing races. [Threads](/tour/threads/)
-
-<ParallelCompare />
 
 <span id="what-dazzle-is"></span>
 <span id="safe-code-without-a-borrow-checker"></span>
 
-## Keep a reference while the order changes
+## What Dazzle is
 
-The first `push` allocates storage for the pending orders. `&orders[0].number` takes a reference to the first order’s number. Adding an item changes the total and leaves the number in place, so the reference still works.
+Dazzle is a systems language for code where you care when memory is allocated and freed: games, engines and tools, and later embedded code. It compiles to C. A program with no `unsafe` code in it never reads freed memory, on one thread or many.
 
-Adding the next order can move the list’s backing array. Put that `push` before `println!` and the compiler points to the call and the later use of the now-invalid reference.
+In short:
+
+- **Memory is freed at a known point**, when the value that owns it goes away. There is no garbage collector.
+- **References work like C++'s.** Two may point at the same value, even while one changes it. What the compiler refuses is a reference used after its memory was freed or moved.
+- **No lifetimes.** A reference can't be stored in a struct, so there is nothing to annotate.
+- **No allocator.** The compiler decides where each value's memory comes from.
+
+## A reference that stays good
+
+The example at the top keeps a reference to the first score. Changing the score is fine: the value stays where it is, and `first` sees the new one. Pushing onto the list is different, because the list may move its items to a bigger block of memory. Use `first` after that push and the compiler refuses, naming the call:
 
 <details>
-<summary>See the compiler catch the stale reference</summary>
+<summary>See the error</summary>
 
-<ProofExample name="stale-reference" />
+<ProofExample name="ended-reference" />
 
 </details>
 
-Safe Dazzle code has no undefined behavior, on one thread or many: no use of freed memory and no data races, checked at compile time. `unsafe` blocks and the C code you call have their own safety obligations. [How Dazzle checks references](/tour/safety/)
+The compiler doesn't look inside `push` to know this. `push`'s signature says it may move the list's items, and every function that may free or move memory says so in the same way. [References](/tour/references/) explains how.
 
-## Memory placed by the compiler
+## No allocator to pass around
 
-The same `add_notice` helper pushes a message into two lists owned by different functions. Each string goes in the region of the list it joins, and each region is reclaimed at once when its function returns. Switch to **Heap only** for the same run without regions.
+You write `List<i32>()` and never say where its memory comes from. The compiler decides. A value that stays inside one function goes in that function's **region**, memory that is freed all at once when the function returns. A value returned to the caller is built where the caller keeps it. The heap is used only when neither is safe.
 
-<RegionPlayer />
+`dz placements` shows each choice. Here a `squares` function builds a list and returns it to `main`:
 
-[How the compiler places memory](/tour/memory-placement/)
+```text
+src/main.dz:2:20: List<i32>  result: where `squares`'s caller keeps it
+src/main.dz:10:19: squares  region: `main`; drop skipped
+2 allocations, 1 in a region
+```
+
+[Where memory comes from](/tour/memory-placement/)
+
+## Every core, one keyword
+
+Put `parallel` before a loop, or around calls that can run at the same time. Your types stay as they are, `Rc` included, and the compiler checks that while one thread writes something, no other touches it. [Threads](/tour/threads/)
+
+<ParallelCompare />
 
 <span id="what-it-gives-you"></span>
 <span id="one-clause-for-everything-that-can-fail"></span>
 
-## Write, build, and debug Dazzle
+## The rest of the language
 
 <div class="home-topics">
 	<section>
-		<h3>Own resources by scope</h3>
-		<p>Values are destroyed automatically. Types define how they construct, copy, or drop resources. <a href="/tour/ownership/">Ownership and RAII</a></p>
+		<h3>Cleanup at the end of the scope</h3>
+		<p>A type that owns something frees it when it goes away. It needs at most three special members: a constructor, <code>drop</code> and <code>clone</code>. <a href="/tour/ownership/">Ownership</a></p>
 	</section>
 	<section>
-		<h3>Handle failure where it occurs</h3>
-		<p>One <code>or</code> clause handles errors, optionals, and nullable pointers. <a href="/tour/errors/">Errors as values</a></p>
+		<h3>Errors as values</h3>
+		<p>A function that can fail says so in its signature, and one <code>or</code> clause handles errors and missing values alike. <a href="/tour/errors/">Errors</a></p>
 	</section>
 	<section>
-		<h3>Work from compiler feedback</h3>
-		<p><code>dz explain</code> teaches the rule, <code>dz fix</code> applies available edits, and <code>dz check --format=json</code> serves scripts and coding agents. <a href="/tour/tooling/">Compiler tooling</a> · <a href="/start/agents/">Use with a coding agent</a></p>
+		<h3>A compiler that helps</h3>
+		<p><code>dz explain</code> explains an error, <code>dz fix</code> applies the fixes the compiler is sure of, and <code>dz check --format=json</code> gives both to scripts and coding agents. <a href="/tour/tooling/">Tools</a> · <a href="/start/agents/">Coding agents</a></p>
 	</section>
 </div>
 
-## Builds that keep up with you
+## Fast rebuilds
 
-Dazzle has two backends. The C backend's output builds with any C compiler, clang, GCC, MSVC or TCC: with TCC, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second, against nearly a second when Dazzle compiled to C++. The Cranelift backend, planned, generates code inside `dz` for faster builds still, and a JIT for hot reload. [Why not C++](/start/why-dazzle/#why-compile-to-c)
+Dazzle compiles to C, which any C compiler builds: clang, GCC, MSVC or TCC. With TCC, which a release carries on Linux and Windows, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second. A second backend, Cranelift, is planned, for faster builds still and a JIT for hot reload. [Why C](/start/why-dazzle/#why-compile-to-c)
 
-## Use C libraries as they are
+## C libraries as they are
 
-Point the project manifest at a library’s headers and sources or its CMake build, and call its functions, structs, enums and constants directly from Dazzle, with no bindings to write. A C++ library is used from its header too, through C wrappers `dz` writes and compiles once. Debuggers and profilers map the generated code back to your `.dz` files. [C and C++ interop](/tour/cpp-interop/)
+Name a library's headers in the project's manifest, and call its functions, structs and constants from Dazzle with no bindings to write. `dz` builds the library from its sources, or with its own CMake. A C++ library works from its header too, through C wrappers `dz` writes. Debuggers and profilers show your `.dz` files, not the generated C. [C and C++ libraries](/tour/cpp-interop/)
 
 ## Built with Dazzle
 
-Explore runnable projects using raylib, SDL3, sokol, and Box2D. Each includes the Dazzle source and the manifest that brings in its libraries.
+Runnable projects on raylib, SDL3, sokol and Box2D. Each one has its Dazzle source and the manifest that brings in its libraries.
 
 <Gallery />
 
@@ -107,13 +121,13 @@ On Windows, in PowerShell:
 irm https://dazzle-lang.github.io/install.ps1 | iex
 ```
 
-Then run `dz new hello`, `cd hello`, and `dz run`. [Installation and compiler requirements](/start/install/)
+Then run `dz new hello`, `cd hello` and `dz run`. [Installing Dazzle](/start/install/)
 
 <span id="bugs-c-lets-through"></span>
 <span id="as-fast-as-the-c-you-would-write"></span>
 
-## Where it fits
+## Before you choose it
 
-Dazzle is designed for games, engines, native tools, and other code where you care when memory is allocated and released.
+Dazzle is young, at 0.4, and still changing. Its standard library is small next to C++'s or Rust's. Its safety has costs too: no references in structs, signatures that say what they may free, and a check on every index. [Why Dazzle](/start/why-dazzle/#what-it-costs) lists them.
 
-[Why Dazzle](/start/why-dazzle/) · [Language specification](/spec/) · [Benchmarks](/project/benchmarks/) · [GitHub](https://github.com/dazzle-lang/Dazzle)
+[Why Dazzle](/start/why-dazzle/) · [Specification](/spec/) · [Benchmarks](/project/benchmarks/) · [Roadmap](/project/roadmap/) · [GitHub](https://github.com/dazzle-lang/Dazzle)

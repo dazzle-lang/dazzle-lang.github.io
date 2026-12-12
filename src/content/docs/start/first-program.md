@@ -1,9 +1,17 @@
 ---
 title: Your first Dazzle program
-description: Create a Dazzle project with a dazzle.toml manifest, write hello world, and build, run, test and format it with the dz command.
+description: Create a Dazzle project, write hello world and a test, and build, run, test and format it with the dz command.
 ---
 
-A Dazzle project is a folder with a `dazzle.toml` manifest. One manifest is one module. `dz new` makes one:
+This page makes a project, runs it, tests it, and lists what the `dz` command can do. It assumes you have [installed Dazzle](/start/install/).
+
+In short:
+
+- A project is a folder with a `dazzle.toml` manifest. `dz new` makes one.
+- `dz run` builds and runs it. `dz test` runs its tests.
+- Tests are functions marked `#[test]`, written beside the code they check.
+
+## Making a project
 
 ```bash
 dz new hello
@@ -19,6 +27,8 @@ hello/
 
 ## The manifest
 
+`dazzle.toml` says what the project is made of:
+
 ```toml
 [module]
 name    = "hello"
@@ -31,11 +41,13 @@ std = { open = true }
 output = "executable"
 ```
 
-`sources` lists the module's files. Folders under `src/` are organisation only: every file sees every other file's declarations without an import, and declaration order never matters. `std = { open = true }` makes the standard library's names, like `String` and `List`, usable without a `std::` prefix. [Modules](/tour/modules/) has the rest.
+`sources` lists the project's files. Every file sees every other file's declarations without an import, and the order of declarations never matters. Folders under `src/` are only there to organise files. `std = { open = true }` lets you write the standard library's names, like `String` and `List`, without a `std::` prefix.
+
+`dz new` also writes a `[fmt]` table, which sets how `dz fmt` lays out code. [Modules](/tour/modules/) has the rest of the manifest.
 
 ## The program
 
-`src/main.dz` has a function, a call of it, and a test beside it:
+`src/main.dz` has a `main`, a function it calls, and a test:
 
 ```dz
 fn main() {
@@ -49,48 +61,26 @@ fn greeting(name: &str) -> String {
 // `dz test` runs every `#[test]`; `dz run` and `dz build` leave them out.
 #[test]
 fn greets_by_name() {
-    if greeting("Dazzle").as_str() != "Hello, Dazzle!" {
-        panic!("the greeting should name who it greets")
-    }
+    assert(greeting("Dazzle").as_str() == "Hello, Dazzle!")
 }
 ```
 
-Run it from the project folder:
+Run it from the project's folder:
 
 ```bash
 cd hello
 dz run
 ```
 
-`dz` checks the program, writes C, compiles it with a C compiler, and runs it, which prints `Hello, world!`. `dz test` runs the test. The C it wrote is in `build/c/`.
+```text
+Hello, world!
+```
 
-## The `dz` command
+`dz` checks the program, writes C into `build/c/`, has a C compiler build it, and runs it.
 
-| Command | Does |
-|---|---|
-| `dz new <dir>` | create a project there: a manifest and a hello world |
-| `dz run [dir]` | build and run |
-| `dz build [dir]` | build an executable into `build/c/bin/` |
-| `dz check [dir]` | analyse only: every diagnostic, no C compiler needed (`--format=json` for JSON) |
-| `dz fix [dir]` | apply the fixes the compiler is certain of (`--dry-run` to list them) |
-| `dz explain <code>` | what a diagnostic means, with a wrong and a right program |
-| `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
-| `dz bench [dir]` | time the `#[bench]` functions (release mode by default) |
-| `dz fmt [file]` | format in place, the files given or the whole project (`--stdout` to print instead, `--check` to only report) |
-| `dz expand <file>` | the file with every macro invocation expanded |
-| `dz c [dir]` | write the generated C to `build/c/` without compiling it |
-| `dz placements [dir]` | where each allocation goes, a region or the heap, and why (`--format=json` for JSON) |
-| `dz lsp` | the language server, on stdio |
-| `dz api [name]` | signatures and comments: `std`, dependencies, the project |
-| `dz query <name>` | where a name is declared and its uses (`references`), from a shell |
-| `dz rename <name> <new>` | rename it everywhere, checked first |
-| `dz doc`, `dz examples` | the specification, a primer and working programs, built into `dz` |
+## Tests
 
-`dir` defaults to the current directory. `run`, `build`, `cpp`, `test` and `bench` take a build mode: `--debug` (the default, `-O0 -g`), `--release` (`-O2` with link-time optimisation) or `--shipping` (`-O3`). `--track-memory` records every allocation and reports leaks and bad frees when the program exits.
-
-## A test, beside the code
-
-Tests are part of the language. Put a `#[test]` function next to what it covers:
+A test is a function marked `#[test]`. It passes by returning and fails by panicking, for example when an `assert` is false. Put tests next to the code they check:
 
 ```dz
 fn clamp01(x: f32) -> f32 {
@@ -110,22 +100,68 @@ fn clamp_keeps_values_in_range() {
 }
 ```
 
-`dz test` runs each test in its own process, so one crash does not hide the others. A normal build leaves every test out.
+`dz test` runs each test in its own process, so one crash doesn't hide the others:
+
+```text
+running 2 tests
+  ok    hello::clamp_keeps_values_in_range
+  ok    hello::greets_by_name
+
+2 passed
+```
+
+A normal build leaves the tests out.
+
+## The `dz` command
+
+| Command | What it does |
+|---|---|
+| `dz new <dir>` | make a project: a manifest, a hello world and a test |
+| `dz run [dir]` | build and run |
+| `dz build [dir]` | build an executable into `build/c/bin/` |
+| `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
+| `dz bench [dir]` | time the `#[bench]` functions, in a release build |
+| `dz check [dir]` | check the code without building it (`--format=json` for JSON) |
+| `dz fix [dir]` | apply the fixes the compiler is sure of (`--dry-run` to list them) |
+| `dz explain <code>` | what an error means, with a wrong and a right program |
+| `dz fmt [file]` | format the files given, or the whole project (`--check` to only report) |
+| `dz placements [dir]` | where each value's memory comes from, and why |
+| `dz c [dir]` | write the C to `build/c/` without building it |
+| `dz fetch [dir]` | fetch and build the project's C and C++ libraries |
+| `dz expand <file>` | the file with every macro expanded |
+| `dz api [name]` | signatures and comments, from `std`, the libraries and the project |
+| `dz query <name>` | where a name is declared, and where it is used (`references`) |
+| `dz rename <name> <new>` | rename something everywhere, checked first |
+| `dz doc`, `dz examples` | the specification, a one-page primer and working programs, built into `dz` |
+| `dz lsp` | the language server, which editors run |
+
+`dir` is the current folder if you leave it out. `run`, `build`, `c`, `test` and `bench` take a build mode:
+
+- `--debug`, the default: `-O0 -g`.
+- `--release`: `-O2`, with link-time optimisation.
+- `--shipping`: `-O3`, with full link-time optimisation.
+
+`--track-memory` records every allocation and reports leaks and bad frees when the program ends. `--profile` times every function ([Profiling](/tour/tooling/#profiling)).
 
 ## Examples to start from
 
+Each of these is a project in the repository that you can copy. Those that use a library have `dz` fetch and build it.
+
 | | |
 |---|---|
-| [`ownership`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/ownership) | a growable array from scratch: `own`, the three special members, copies and moves; no C++ needed |
-| [`raylib`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib) | a raylib window, with raylib compiled from source by `dz` |
+| [`breakout`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/breakout) | a small game, drawn with raylib |
+| [`roguelike`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/roguelike) | a dungeon crawler, the largest example, drawn with raylib |
+| [`raylib`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib) | the smallest program with a window |
 | [`rgfw`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/rgfw) | a window from RGFW, a single-header C library |
-| [`breakout`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/breakout) | a small game: the rules are plain Dazzle, drawn with raylib |
-| [`stb`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/stb) | a ray tracer that saves its image as a PNG with stb_image_write; no window |
-| [`sokol`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sokol) | a particle fountain on sokol_app, sokol_gfx and sokol_gl |
-| [`box2d`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/box2d) | rigid-body physics with Box2D, drawn with sokol: two C libraries in one project |
-| [`miniaudio`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/miniaudio) | a synthesizer, generated sample by sample and played with miniaudio |
-| [`sdl3`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3) | a real-time 3D scene in GLSL, on SDL3 built by its own CMake |
+| [`sokol`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sokol) | a particle fountain on sokol |
+| [`box2d`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/box2d) | physics with Box2D, drawn with sokol: two C libraries in one project |
+| [`sdl3`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3) | a 3D scene on SDL3, built by its own CMake, with a Dear ImGui panel |
+| [`jolt`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/jolt) | a ball dropped on a floor with Jolt, a C++ library; no window |
+| [`stb`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/stb) | a ray tracer that saves a PNG with stb_image_write; no window |
+| [`miniaudio`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/miniaudio) | a synthesizer, played with miniaudio |
+| [`ecs`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/ecs) | an entity-component system, with no library |
+| [`ownership`](https://github.com/dazzle-lang/Dazzle/tree/master/examples/ownership) | a growable array written from scratch, with no library |
 
 ## Next
 
-Start the tour with [reference safety](/tour/safety/), then see [where the compiler places memory](/tour/memory-placement/).
+[Start the tour](/tour/overview/).

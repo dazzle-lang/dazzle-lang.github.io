@@ -1,14 +1,14 @@
 {
 	"versions": {
-		"dz": "dz 0.2.0",
-		"dazzle_commit": "985c923",
+		"dz": "dz 0.4.0",
+		"dazzle_commit": "37c9282f",
 		"g++": "g++ (Debian 14.2.0-19) 14.2.0",
 		"clang++": "Debian clang version 19.1.7 (3+b1)"
 	},
 	"dazzle": {
 		"command": "dz check .",
 		"exit": 1,
-		"output": "\u001b[0m\u001b[1m\u001b[38;5;9merror[DZ0403]\u001b[0m\u001b[1m: `Buffer` cannot be cloned\u001b[0m\n   \u001b[0m\u001b[34m┌─\u001b[0m src/main.dz:17:15\n   \u001b[0m\u001b[34m│\u001b[0m\n\u001b[0m\u001b[34m17\u001b[0m \u001b[0m\u001b[34m│\u001b[0m     let b = a.\u001b[0m\u001b[31mclone\u001b[0m()\n   \u001b[0m\u001b[34m│\u001b[0m               \u001b[0m\u001b[31m^^^^^\u001b[0m \u001b[0m\u001b[31mnot `Clone`\u001b[0m\n   \u001b[0m\u001b[34m│\u001b[0m\n   \u001b[0m\u001b[34m=\u001b[0m help: it declares a `drop`, so copying it would release the same resource twice: move the value instead, or give `Buffer` an `impl Clone` (spec §6.3)\n\n\n1 error emitted\n"
+		"output": "\u001b[0m\u001b[1m\u001b[38;5;9merror[DZ0403]\u001b[0m\u001b[1m: `Buffer` cannot be cloned\u001b[0m\n   \u001b[0m\u001b[36m┌─\u001b[0m src/main.dz:12:15\n   \u001b[0m\u001b[36m│\u001b[0m\n\u001b[0m\u001b[36m12\u001b[0m \u001b[0m\u001b[36m│\u001b[0m     let b = a.\u001b[0m\u001b[31mclone\u001b[0m()\n   \u001b[0m\u001b[36m│\u001b[0m               \u001b[0m\u001b[31m^^^^^\u001b[0m \u001b[0m\u001b[31mnot `Clone`\u001b[0m\n   \u001b[0m\u001b[36m│\u001b[0m\n   \u001b[0m\u001b[36m=\u001b[0m help: its field `m_data` is move-only: move the value instead, or give `Buffer` an `impl Clone` (spec §6.3)\n\n\n1 error emitted\n"
 	},
 	"cpp": {
 		"g++": {

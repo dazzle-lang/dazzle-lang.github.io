@@ -1,8 +1,10 @@
 ---
-// The whole-program benchmarks: one run per version of Dazzle in src/data/benchmarks/, one
-// JSON file each, as `tools/bench_programs.py --json` in the Dazzle repository writes them,
-// plus the version, the date, the commit and a one-line summary. The newest is the language
-// as it is being built, `version: "current"`. `view="latest"` draws the newest run;
+// The whole-program benchmarks: one run per released version of Dazzle in
+// src/data/benchmarks/, one JSON file each, as `tools/bench_programs.py --json` in the Dazzle
+// repository writes them, with the version, the date, the commit and a one-line summary. On
+// `/next/` the newest is the language as it is being built, `version: "current"`, which
+// `scripts/sync.mjs` writes to generated/benchmarks/ from the Dazzle repository's last
+// recorded run. `view="latest"` draws the newest run;
 // `view="versions"` sets the versions side by side, so what a release changed shows up as a
 // change in the ratios. `view="build"` draws the newest run's build times and build memory
 // in one `mode`: the run's own, release, or debug, which adds Dazzle built by its own TCC.
@@ -15,7 +17,10 @@ interface Props {
 	system?: 'linux' | 'windows';
 }
 
-const files = import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true });
+const files = {
+	...import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true }),
+	...import.meta.glob('../../generated/benchmarks/*.json', { import: 'default', eager: true }),
+};
 // In the order they were run: by date, then by `time` (HH:MM) for runs on the same day,
 // whose commit hashes say nothing about order.
 const order = (r) => `${r.date} ${r.time ?? ''} ${r.commit}`;
@@ -44,10 +49,15 @@ const PROGRAMS = {
 	ecs: 'A battle on an ECS library',
 	expr: 'Tokenizer, parser and evaluator',
 	frame: 'A frame loop refilling a draw list',
+	frame_systems: 'A frame of several systems',
+	frame_temps: 'A frame of fresh temporaries',
 	generics: 'Generic code, six instances',
 	json: 'JSON reader and writer',
+	load_once: 'A large temporary, used once',
 	nbody: 'N-body gravity, on every core',
+	parse_then_build: 'Parsing, then building what is kept',
 	raytrace: 'Ray tracer',
+	short_threads: 'A short thread for each small job',
 	words: 'Word count',
 };
 const cxxLabel = (run, cxx) => {
@@ -107,10 +117,15 @@ const IN_PROSE = {
 	ecs: 'the ECS battle',
 	expr: 'the parser and evaluator',
 	frame: 'the frame loop',
+	frame_systems: 'the frame of several systems',
+	frame_temps: 'the frame of fresh temporaries',
 	generics: 'the generic code',
 	json: 'the JSON reader and writer',
+	load_once: 'the large temporary',
 	nbody: 'n-body gravity',
+	parse_then_build: 'parsing then building',
 	raytrace: 'the ray tracer',
+	short_threads: 'the short threads',
 	words: 'the word count',
 };
 const programList = (ps) => {

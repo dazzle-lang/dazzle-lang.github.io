@@ -1,111 +1,151 @@
 ---
 title: The standard library
-description: What Dazzle's standard library holds. List, HashMap, HashSet and SlotMap, String and text views, Box, Rc and Weak, vectors, quaternions and matrices, files and paths, time, random numbers and reflection, all written in Dazzle.
+description: A short map of Dazzle's standard library. It is written in Dazzle, its containers take no allocator, and their kills clauses are what let the compiler check references into them.
 ---
 
-The standard library is one module, `std`, written in Dazzle and carried by the compiler. A project names it in its manifest like any other dependency, usually opened so its names are written bare (`std = { open = true }`). Only what a program uses is instantiated and emitted, so the parts a program never calls cost it nothing.
+The standard library is one module, `std`, that comes with the compiler. It has the containers, text, math, files, time, threads and the traits the language itself uses.
+
+In short:
+
+- It is written in Dazzle, the same language as your program, and you can read every line of it.
+- No container takes an allocator. The compiler decides where each one's memory comes from.
+- Every container function that can move or free its items says so with a `kills` clause, so the reference checks from [References](/tour/references/) cover the standard library too.
+- Only what a program uses is compiled into it, so the parts you never call cost nothing.
+
+## Using it
+
+A project lists `std` in its `dazzle.toml` like any other dependency. Most projects **open** it, which means its names can be written without `std::` in front:
+
+```toml
+[dependencies]
+std = { open = true }
+```
+
+Then `List`, `String` and `HashMap` are just there. With `open` left out, you write `std::List`.
+
+## Written in Dazzle
+
+`std` is Dazzle source, one declaration to a file, in [`crates/dz_project/src/std/`](https://github.com/dazzle-lang/Dazzle/tree/master/crates/dz_project/src/std) in the compiler's repository. The compiler compiles it like your code. Inside, a container uses `unsafe` code to manage raw memory, as any container in any language must. What you call are ordinary Dazzle functions, with signatures you can read.
+
+That matters most for the `kills` clauses below, because the compiler checks your code against those signatures, and they are written in this library.
+
+## No allocator parameter
+
+In C++, a `std::vector` takes an allocator as a template parameter. In Zig, every function that allocates is handed an allocator. In Dazzle, you never pass one:
 
 ```dz
-struct Count {
-    pub word: String
-    pub n:    i32 = 0
-}
-
-fn more(a: &Count, b: &Count) -> bool {
-    return a.n > b.n || a.n == b.n && a.word < b.word
-}
-
-fn main() {
-    let text = "the cat and the dog and the bird"
-    let mut counts = HashMap<String, i32>()
-    for word in text.split_whitespace() {
-        let n = counts.get_or_insert(String(word), 0)
-        n += 1
-    }
-
-    let mut sorted = List<Count>()
-    for &word, &n in counts {
-        sorted.push(Count{ word: word.clone(), n: n })
-    }
-    sorted.sort_by(more)
-    for &c in sorted {
-        println!("{} {}", c.word, c.n)
-    }
-
-    let to = Vec2{ x: 3, y: 4 }
-    println!("{} away, {:.2} rad", to.length(), to.angle())
-}
+let mut numbers = List<i32>()
+numbers.push(3)
 ```
 
-```text
-the 3
-and 2
-bird 1
-cat 1
-dog 1
-5 away, 0.93 rad
+The compiler decides where each value's memory comes from: a region that belongs to the scope that owns it, the place where a caller keeps a result, or the heap. A container asks where it was put when it is made. This is the first line of `List`'s constructor:
+
+```dz
+pub List(capacity: usize = 0, loc: SourceLocation = #location) {
+    m_allocator = unsafe { #placement }   // where the compiler put this list
 ```
 
-Nothing here names an allocator. Every container learns from the compiler where it was placed, and allocates there: the region of the scope that owns it, the place the caller keeps a result, or the heap ([Ownership](/tour/ownership/#where-memory-comes-from)).
+`#placement` belongs to `std` alone. A program can't name an allocator at all. [Where memory comes from](/tour/memory-placement/) explains how the compiler chooses.
 
-## Containers
+## The containers
 
 | | |
 |---|---|
-| **`List<T>`** | A growable array. `push`, `pop`, `insert`, `remove`, `swap_remove`, `retain`, `reverse`, `sort` and `sort_by`, slices with `as_slice`. Indexing is bounds-checked. The sort is an introsort: no allocation, `n log n` at worst, not stable. |
-| **`HashMap<K, V>`** | A SwissTable: one control byte per slot, read eight at a time, so a lookup compares keys only where seven bits of the hash already match. `insert`, `get`, `get_mut`, `get_or_insert`, `remove`, `retain`, and iteration over pairs, keys or values. A `HashMap<String, V>` is looked up by a `&str` with no copy: `get_str`, `contains_str`, `remove_str`. |
+| **`List<T>`** | A growable array, like C++'s `vector`. Indexing checks the bounds. |
+| **`Deque<T>`** | A queue you can push and pop at both ends. |
+| **`BinaryHeap<T>`** | A priority queue: `pop` takes out the largest item. |
+| **`HashMap<K, V>`** | A hash table. A `HashMap<String, V>` can be looked up by a `&str` without making a `String`: `get_str`. |
 | **`HashSet<T>`** | A set, on the same table. |
-| **`SlotMap<T>`** | Values behind keys that stay valid while the value lives and are refused once it is removed, even if its slot is reused: handles for entities, resources and nodes. Iteration is over a packed array. |
+| **`BitSet`** | A set of small numbers, one bit each. |
+| **`SlotMap<T>`** | Values behind keys that stop working once their value is removed. |
 
-Each container's `kills` clauses say which calls may move its elements, so a reference into one is checked across every call ([Safety](/tour/safety/#ties-and-kills-clauses)).
+A `SlotMap` is what you use instead of a pointer when many things refer to one value that may go away, such as the monsters in a level. Its keys are small plain values you can store anywhere, and a key to a removed value finds nothing, even if its slot is reused:
 
-Any container a `for` loops over also has `indexed()`, `map(f)` and `filter(keep)`, which hand out its elements numbered, passed through `f`, or kept by `keep`. `f` and `keep` are usually closures: `for e in enemies.filter(fn(e) { return e.hp > floor }) { … }`. An iterator is adapted by handing it to `Indexed(it)`, `Map(it, f)` or `Filter(it, keep)`.
+```dz
+let k = monsters.insert(Player{ name: String("orc") })
+let orc = monsters.remove(k) or return
+println!("{}", orc.name)                // prints orc
+println!("{}", monsters.contains(k))    // prints false
+```
+
+## Containers and `kills`
+
+Every container function that can move or free the items says so in its first line. `List`'s `push`, `insert`, `remove` and `clear` have a `kills` clause, and so do `HashMap`'s `insert` and `remove`. Functions that only read, like `len`, `get` and `contains`, have none.
+
+So the compiler catches the same bug in a map as in a list. Here `ada` points at a value inside `scores`, and `insert` may move all of them to a bigger table:
+
+```dz
+let ada = scores.get_str("ada") or return
+scores.insert(String("bo"), 5)
+println!("{}", ada)
+```
+
+```text
+error[DZ0413]: used after the memory it points into was killed: `scores@items`
+  │
+5 │     scores.insert(String("bo"), 5)
+  │     ------------------------------ this call kills `scores@items`
+6 │     println!("{}", ada)
+  │                    ^^^ points into `scores@items`
+```
+
+The compiler doesn't know what a hash table is. It only reads `insert`'s signature, which says it kills `self@items`, exactly as on the [References](/tour/references/) page. Your own types use the same clauses, and are checked the same way.
 
 ## Text
 
-- **`String`** owns UTF-8 text. It is 32 bytes, and keeps text of up to 15 bytes inside itself, allocating nothing, as `std::string` does.
-- **`&str`** is a view of text that something else owns: a literal, a `String`, or a piece of one. A `String` passed where a `&str` is wanted is borrowed for the call.
-- **Reading text**, on a `String` or a `&str` alike: `starts_with`, `find`, `contains`, `trim`, `split`, `split_whitespace`, `lines`, `split_once`, `replace`, `parse_i64`, `parse_f32` and more. Pieces are views of the text they came from, never copies.
-- **Bytes and characters** are both first-class, and every length and position says which it counts: `byte_len` and `len()`, `byte(i)` and `char(n)`, `cut_bytes(a, b)` and `cut_chars(a, b)`. Positions that `find` and `split` hand back are bytes; text is never cut inside a character. Characters are decoded as they are read, with `chars()`.
-- **Formatting**: `format!`, `println!` and `error(…)` check their format string against their arguments at compile time. A type is formatted by implementing `Format`.
-- **Building text**: `out += "name: "`, `out += format!("{}\n", hp)` and `out += '!'` append in place.
-- **C strings**: a `String` keeps a zero after its bytes, so it is passed where a header wants a `const char*` with no copy.
+A `String` owns its text. A `&str` is a view of text that something else owns: a literal, a `String`, or part of one. Text is UTF-8. Short text, up to 15 bytes, is kept inside the `String` itself, with nothing allocated, as C++'s `std::string` does.
 
-## Handles
+Both have the same reading functions: `find`, `contains`, `starts_with`, `trim`, `split`, `lines`, `replace`, `parse_i64`, `parse_f32` and more. A piece that `split` or `trim` gives you is a view of the original text, not a copy:
 
-- **`Box<T>`** owns one value behind a pointer: for a recursive type, or a value whose type is a base and whose contents are a derived struct. Dropping it drops the whole value.
-- **`Rc<T>`** shares one value, with a count. **`Weak<T>`** points at it without keeping it alive, for a parent link or a cache. Both cross into parallel code, and count with atomics only for a type that code reaches ([Threads](/tour/threads/#rc-in-parallel-code)).
+```dz
+let mut total = 0
+for word in "10 20 30".split(" ") {
+    total += word.parse_i64() or 0
+}
+println!("{}", total)                    // prints 60
+```
 
-## Threads
+A character outside ASCII takes more than one byte, so every length says what it counts. `byte_len` counts bytes, and `len()` counts characters:
 
-- **`spawn(entry, args…)`** runs a function on a new thread with any number of arguments moved to it, and returns a **`Thread`**, whose `join()` waits for it.
-- **`Atomic<T>`**, for a `bool` or an integer: `load`, `store`, `swap`, `compare_exchange`, `add` and `sub`, sequentially consistent.
-- **`Mutex<T>`**: `lock()` returns a `MutexGuard<T>` that unlocks when it is dropped, and whose `get()` and `get_mut()` cannot outlive it.
-- **`Once<T>`**, built from a `fn() -> T` the first time `get()` is called on any thread, and read without a lock after; a static may start as one.
-- **`channel<T>()`**: a `Sender<T>`, cloned for each thread that sends, and a `Receiver<T>`, whose `recv()` waits and gives `none` once every sender is gone. Unbounded, so `send` never waits.
-- **`Send`** and **`Share`**, worked out from a type's fields, say what may reach another thread. **`ParallelIterate`** is what a container's iterator implements for `parallel for` to split it. The [Threads](/tour/threads/) tour has the language side: `parallel for` and `parallel { … }`.
+```dz
+println!("{} {}", "héllo".byte_len, "héllo".len())    // prints 6 5
+```
 
-## Math
+A `String` also keeps a zero after its text, so it can be passed to a C function that wants a `const char*` without being copied.
 
-- **Vectors** `Vec2`, `Vec3`, `Vec4` of `f32`, and `Vec2i`, `Vec3i` of `i32`, with the operators and `dot`, `length`, `normalized`, `distance`, `lerp`, `cross`, `reflect`, `angle` and `rotated`. The integer vectors are `Hash`, so a grid position keys a `HashMap`.
-- **`Quat`**, a rotation, and **`Mat4`**, column-major as OpenGL, Vulkan, Direct3D, Metal and SDL3's GPU API read it: `perspective`, `orthographic`, `look_at`, `inverse` and the rest.
-- **Methods on numbers**: `x.sqrt()`, `angle.sin()`, `t.lerp(to, 0.5)`, `hp.clamp(0, max)`, and, since plain integer arithmetic wraps, `a.checked_add(b)`, `n.saturating_sub(1)` and `seed.wrapping_mul(31)` for when you want something else.
+## Sorting and formatting
 
-## Files, time and the process
+`sort()` sorts a `List` by `<`, and `sort_by` takes a function that says which of two items comes first:
 
-- **`Path`**, **`File`** and **`Directory`**: `Path("saves") / "slot1.txt"`, `File::read_text`, `File::write_text`, `Directory::create`, `Directory::list`. Every call that touches the disk can fail, with an `IoError` code. Paths are UTF-8 on every platform, Windows included.
-- **`Duration`**, **`Instant`** and **`Time`**: `Instant::now()`, `start.elapsed().as_secs_f32()`, `Time::sleep(d)`.
-- **`Random`**: `Random::range(1, 7)`, `Random::chance(0.25)`, `Random::unit_vec2()`, and `Random::seed(n)` to make a run repeat exactly. It is SplitMix64: fast, and not for cryptography.
-- **`Process`**: `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
+```dz
+numbers.sort()
+players.sort_by(by_hp)    // fn by_hp(a: &Player, b: &Player) -> bool
+```
 
-## Reflection
+`println!` and `format!` are macros, so their format strings are checked when the program is compiled ([Macros](/tour/macros/)). The set of format specs is small:
 
-`typeof<T>()` gives a `Type`, which answers by function call about one static table describing every type: names, fields, offsets, enum values, union variants and field tags. Structs carry no extra bytes for it. See [Types and generics](/tour/types-and-generics/#reflection-with-no-per-object-cost).
+```dz
+println!("{:.2} {:x} {:5}|", 3.14159, 255, 42)    // prints 3.14 ff    42|
+```
 
-## The traits the language uses
+A type of your own can be printed with `{}` by implementing the `Format` trait.
 
-`Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits (`Add`, `Mul`, `Index`, …), the assigning ones (`AddAssign` for `+=`, …), `Iterate` for `for` loops, `Format` for `{}`, and `ImplicitAs` for the one conversion a type allows when it is passed as an argument. A program's own types implement them to join in. `Enum` is the one no program writes: every enum has it, with `from_value`, `from_name`, `variants()` and `name()`.
+## The rest, in one list
 
-## In the specification
+- **Handles.** `Box<T>` owns one value on its own. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
+- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps.
+- **Files.** `Path`, `File` and `Directory`: `File::read_text`, `File::write_text`, `Directory::list`. Every call that touches the disk can fail, and says so ([Errors](/tour/errors/)).
+- **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly.
+- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
+- **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
+- **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).
+- **The traits the language uses.** `Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits such as `Add`, `Iterate` for `for` loops and `Format` for `{}`. Your own types implement them to work with the language's syntax.
 
-[§14.4 The standard library](/spec/14-memory-and-allocators/#144-the-standard-library-std) and [§14.5 Handles](/spec/14-memory-and-allocators/#145-handles-rc-weak-and-box).
+## What this costs
+
+- **You can't bring your own allocator.** Allocators belong to `std`, and a program can't name one, write one, or hand one to a `List`. A program that needs raw memory gets it from C's `malloc`, in `unsafe` code. The gain is that every allocation is the compiler's choice, and every reference into it is checked.
+- **The library's `kills` clauses are trusted.** They are written by hand over `unsafe` code, and the compiler believes them. A wrong clause in `std` would be a hole in the checks. Debug builds check them while the program runs.
+- **Text positions are bytes.** `find` and `split` work in bytes, and reaching the tenth character means reading the nine before it. Code that counts characters pays for it, and its function names, like `len()` and `char(n)`, say so.
+- **The sort is not stable.** Two equal items may swap places. It allocates nothing and is `n log n` at worst, like C++'s `std::sort`.
+
+What `std` holds is listed in [§14.4](/spec/14-memory-and-allocators/#144-the-standard-library-std), and the handles in [§14.5](/spec/14-memory-and-allocators/#145-handles-rc-weak-and-box). Next: [tooling](/tour/tooling/).

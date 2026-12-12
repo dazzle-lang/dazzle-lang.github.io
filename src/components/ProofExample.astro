@@ -21,7 +21,7 @@ const [program, implementation] = dz.replace(/\r\n?/g, '\n').split('\n// Receipt
 	{implementation && (
 		<details>
 			<summary>How Receipt gets its memory</summary>
-			<p>In the constructor, <code>#placement</code> provides the allocator the compiler chose. The type frees the block through that same allocator when it drops.</p>
+			<p>A receipt keeps its total in a <code>List</code>, which the compiler places where the receipt goes: in the region of the function that builds it, where its caller keeps it, or on the heap.</p>
 			<Code code={implementation} lang="dz" wrap={true} />
 		</details>
 	)}
