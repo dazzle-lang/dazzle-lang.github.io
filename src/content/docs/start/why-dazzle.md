@@ -1,67 +1,98 @@
 ---
 title: Why Dazzle
-description: How Dazzle combines checked reference validity, automatic memory placement, fast builds, and direct use of C libraries, and why its backends are C and Cranelift rather than C++.
+description: What Dazzle is for, what makes it different from C++, Rust and Zig, what it costs, and why it compiles to C.
 ---
 
-Dazzle is a systems language for code where you care when memory is allocated and released. It checks when references can become invalid and places allocations in scope regions when it can prove they will stay valid there. The region’s storage is reclaimed at scope exit, so ordinary code can use it without passing an allocator or waiting for a garbage collector. [See how two calls put strings in different regions](/tour/memory-placement/).
+Dazzle is a systems language for games, engines and tools: code where you care when memory is allocated and freed, and how long a rebuild takes. It gives you the control of C++, and a program with no `unsafe` code in it never reads freed memory.
 
-The same model works across calls. A helper can push a string into a caller’s list and build its text directly in that list’s region. When a function hands ownership to somewhere longer-lived, its signature tells the compiler what it must account for at the allocation site. Moves preserve the existing allocation. [See how a function says what it keeps](/tour/memory-placement/#functions-that-keep-what-they-are-given).
+In short:
 
-<span id="why-compile-to-c"></span>
+- **Ownership, as in C++.** Memory is freed at a known point, when the value that owns it goes away. There is no garbage collector.
+- **References without lifetimes.** References work like C++'s, and the compiler refuses the one bug they must never have: being used after their memory was freed or moved.
+- **No allocator.** You never pass one around or name one. The compiler decides where each value's memory comes from.
+- **C libraries from their headers**, with no bindings to write.
 
-## Why C and Cranelift, not C++?
+This page goes through each, then what they cost.
 
-Dazzle started with a different goal: a high-level language that compiled to C++, so that it could work with C++ directly and use its enormous ecosystem of libraries, classes and templates. The promise was that you could bring Dazzle into any C++ project, a game engine, a microcontroller firmware, a game or a desktop application, and use large C++ libraries directly, with no wrappers and no bindings.
+## Ownership
 
-That held until Dazzle was used on a real project: a large program you iterate on all day, running it, making a change, running it again. Generating C++ and then waiting for clang to compile it made every one of those steps slow, and that is not how Dazzle should feel.
+A value that owns memory, such as a list or a string, frees it when it goes out of scope. It moves when you give it away, and a copy is written out:
 
-There was a deeper problem too. Using C++ libraries directly means Dazzle code living under C++’s rules, and on that boundary Dazzle loses what makes it worth using: ties and automatic memory placement. It would give up its safety, and its biggest strength with it.
+```dz
+let kept = names                // moves: `names` can't be used again
+let copy = kept.clone()         // a copy is always written out
+```
 
-So the choice was between a language that is light and safe, and a heavier one that works inside C++ projects directly. Dazzle is the first. Dazzle keeps its easy interoperability: name a header in the manifest and call the library, with nothing written in between. A C++ header included: `dz` writes the C wrappers over it, so Dazzle code calls a C++ library without living under C++'s rules.
+Numbers and other plain data copy as they do in C. A type that owns something needs at most three special members, a constructor, `drop` and `clone`, where C++ has five. [Ownership](/tour/ownership/)
 
-Measured on a one-function edit of a 4,000-line game, the whole rebuild:
+## References without lifetimes
 
-| Build | Rebuild | Peak memory |
-|---|---|---|
-| 0.3's C++ backend, through clang++ | 883 ms | 162 MB |
-| The C backend, through clang | 511 ms | 124 MB |
-| The C backend, through TCC | 263 ms | 103 MB |
+Two references may point at the same value, even while one of them changes it. C++ allows this, and game code relies on it. Rust doesn't:
 
-So Dazzle has two backends:
+```dz
+let reader = &player
+let writer = &mut player
+writer.hp = 5
+println!("{}", reader.hp)       // prints 5
+```
 
-- **C.** Its output builds with any C compiler: clang, GCC, MSVC or TCC. A fast compiler such as TCC makes development builds; an optimising one makes release builds, on any platform that has a C compiler, consoles and microcontrollers included.
-- **Cranelift**, planned. It generates code inside `dz` itself, with no C written and no C compiler started, for faster builds and debug builds that run faster than unoptimised C. It can also compile straight into memory, a **JIT**, so a game can have a module rebuilt and swapped in while it keeps running: hot reload.
+What Dazzle refuses is a reference used after the memory it points at was freed or moved, such as a reference into a list that has since grown. The compiler knows which calls may do that because each function says so in its first line. `push` says it may move the list's items:
 
-Both start from the same lowered form of the program, so neither changes what it means. Debuggers and profilers map the generated code back to the `.dz` source, and library recipes build a library from its sources or its own CMake project. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning and numbers. [C and C++ interop](/tour/cpp-interop/)
+```dz
+pub fn push(&mut self, v: T) kills self@items
+```
 
-## Safe, without refusing aliasing
+Your own functions say it too, and `dz fix` writes it for you. A reference can't be stored in a struct, only kept in a local, a parameter or a return value. That is why Dazzle needs no lifetime annotations. [References](/tour/references/)
 
-Safe Dazzle code has no undefined behavior, on one thread or many. A reference to an order number stays valid while you update that order’s total. Adding an order can move the queue’s backing array. Its `push` method tells the compiler which references that operation can invalidate. [Reference safety](/tour/safety/)
+## No allocator
 
-## The principles
+You write `List<i32>()` and the compiler decides where its memory comes from. Most values go in a **region**, memory that belongs to one function call and is freed all at once when the call returns. That is much cheaper than freeing each value on its own. The heap is used only when the compiler can't prove a region safe, and `dz placements` shows every choice and why. [Where memory comes from](/tour/memory-placement/)
 
-- **Make costs visible.** The compiler reports where allocations go and why. Destruction follows scope and ownership.
-- **Make code straightforward.** RAII uses a constructor, `clone`, and `drop`. One `or` clause handles failure or absence. Generic errors point to the generic definition.
-- **Compile fast.** Someone working on a large program rebuilds it hundreds of times a day, so a design that trades compile time for cleverness loses.
-- **Keep native libraries available.** Dazzle uses existing C APIs directly, from their headers, with no bindings to write.
+## The rest
+
+- **Threads.** `parallel` runs a loop, or several calls, on every core, and the compiler checks that while one thread writes something, no other touches it. [Threads](/tour/threads/)
+- **Errors as values.** A function that can fail says so in its signature, and one `or` clause handles errors and missing values alike. There are no exceptions. [Errors](/tour/errors/)
+- **Generics checked where they are written**, so a mistake is reported in your code, not deep inside a template. [Types and generics](/tour/types-and-generics/)
+- **A compiler that helps.** Every error has a stable code, `dz explain` explains it, and `dz fix` applies the fixes the compiler is sure of. [Tools](/tour/tooling/)
 
 <span id="what-it-is-not"></span>
 
-## Current boundaries
+## What it costs
 
-The safety guarantee applies to Dazzle code outside `unsafe`, threads included: code that runs at the same time is checked for data races at compile time. Foreign code runs under its own language’s rules. Dazzle has its own source syntax and targets Windows, Linux, and macOS today. [Release status](/project/status/)
+Each of these is a choice, made on purpose:
+
+- **No references in structs.** A struct can't keep references into other data, as a Rust struct with a lifetime can. You keep indices or copies instead.
+- **Longer signatures.** A function that may free or move memory says so, and so does every function that calls it. `dz fix` writes these clauses for you, but they are there to read.
+- **Checks at run time.** Every index and every integer division is checked, release builds included.
+- **Some optimisation lost.** References may point at the same value, so the C compiler can't assume they don't. Rust can, and sometimes generates faster code because of it.
+- **Trust in a few places.** The standard library's containers are written with `unsafe` code, and the compiler trusts what they say about themselves. The C libraries you call keep their own rules.
+- **It is young.** Dazzle is at 0.4 and still changing, its standard library is small, and it runs on Windows, Linux and macOS for now. [Where Dazzle stands](/project/status/)
+
+[Safety](/tour/safety/) lists exactly where the promise ends.
 
 ## Who it is for
 
-- **Game and engine developers** can explore [Breakout](https://github.com/dazzle-lang/Dazzle/tree/master/examples/breakout) on raylib or the [SDL3 scene](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3).
-- **Native tool authors** can use deterministic destruction, use existing libraries, and inspect allocation decisions in source.
-- **Teams with existing native code** can call it through a C API, which most libraries already have.
-- **Embedded developers** will get freestanding targets, with no heap and no operating system; they are not built yet.
+- **Game and engine developers.** Start from [Breakout](https://github.com/dazzle-lang/Dazzle/tree/master/examples/breakout) on raylib, or the [SDL3 scene](https://github.com/dazzle-lang/Dazzle/tree/master/examples/sdl3).
+- **Authors of native tools**, who want cleanup at a known point and their existing C libraries.
+- **Teams with C or C++ code**, which Dazzle calls through its headers.
+- **Embedded developers**, later: builds with no heap and no operating system are planned, not built yet.
 
-## Designed to be learned from the compiler
+<span id="why-compile-to-c"></span>
 
-A diagnostic has a stable code and can carry a concrete edit. Use `dz explain` for the rule and a corrected example. Use `dz fix` to apply the compiler’s available edits. `dz check --format=json` exposes the same diagnostics and edits to scripts and coding agents. [See a diagnostic and its fix](/tour/tooling/#fixes-you-can-apply).
+## Why it compiles to C
+
+Dazzle compiled to C++ until 0.3, so that it could use C++ libraries directly. On a large program, that made every rebuild wait on a C++ compiler. And where Dazzle code met a C++ library, it lived under C++'s rules, without the checks that make Dazzle worth using.
+
+So from 0.4, Dazzle compiles to C. It still imports C++ headers, through C wrappers `dz` writes. A one-function edit of a 4,000-line game, rebuilt:
+
+| Build | Rebuild | Peak memory |
+|---|---|---|
+| 0.3, through C++ and clang++ | 883 ms | 162 MB |
+| 0.4, through C and clang | 511 ms | 124 MB |
+| 0.4, through C and TCC | 263 ms | 103 MB |
+
+The C builds with any C compiler: clang, GCC, MSVC, or TCC, which a release carries on Linux and Windows. A second backend, **Cranelift**, is planned. It will generate code inside `dz` itself, with no C compiler, for faster builds, and it can compile into memory while a program runs, so a game could reload a changed module without restarting. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning.
 
 ## Next
 
-[Start the tour](/tour/overview/) · [Install Dazzle](/start/install/) · [Explore the benchmarks](/project/benchmarks/)
+[Start the tour](/tour/overview/) · [Install Dazzle](/start/install/) · [Benchmarks](/project/benchmarks/)

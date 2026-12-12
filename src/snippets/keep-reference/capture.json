@@ -1,0 +1,13 @@
+{
+	"versions": {
+		"dz": "dz 0.4.0",
+		"dazzle_commit": "2b5070d2",
+		"g++": "g++ (Rev7, Built by MSYS2 project) 13.1.0",
+		"clang++": "clang version 21.1.8"
+	},
+	"dazzle": {
+		"command": "dz run --release .",
+		"exit": 0,
+		"output": "first is 15\r\n"
+	}
+}

@@ -27,10 +27,17 @@ branch documents, a release's tag or `master`. See `CLAUDE.md` for how a change 
 
 - **The playground:** `src/pages/playground.astro` and `src/playground/`. The compiler in
   it is the real `dz`, built for WASI by the sync and run in a web worker over an in-memory
-  project; it generates C++ with `--no-line-directives` as you type. **Run** amalgamates
-  the generated files into one translation unit and sends it to
-  [Compiler Explorer](https://godbolt.org)'s API to build and execute, since a browser has
-  no C++ compiler. Its examples are `src/playground/examples/*.dz`.
+  project; it generates C as you type (`dz c --no-line-directives`). **Run** sends the
+  generated files to [Compiler Explorer](https://godbolt.org)'s API to build and execute,
+  since a browser has no C compiler: the file holding `main` as the source, the others
+  beside it (`src/playground/godbolt.js`). A branch whose compiler is 0.3, which has no
+  `dz c`, gets C++ from `dz cpp` instead, amalgamated into one translation unit
+  (`amalgamate.js`). Its examples are `src/playground/examples/*.dz`, plus the snippets
+  `src/playground/main.js` names from `src/snippets/`.
+
+- **The snippets:** `src/snippets/<name>/`, programs the home page, the C++ bugs page and
+  the playground show, each with a `capture.json` of what `dz` (and g++ and clang++, for a
+  `main.cpp`) printed for it, recorded by `npm run capture`; `npm run check` re-runs the diagnostics among them.
 
 The sync turns every `§N.M`, `D-NNNN` and `[DECIDED — §18.N]` into a link, and
 `scripts/check-links.mjs` fails the build if any internal link or heading anchor is broken.

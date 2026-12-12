@@ -1,54 +1,69 @@
 ---
 pagefind: false
 title: Dazzle vs Rust
-description: Dazzle compared with Rust. Both have traits, generics, checked moves and no exceptions, but Dazzle checks references with ties instead of lifetimes, accepts safe programs the borrow checker refuses, builds through a C or Cranelift backend, and uses C libraries from source.
+description: Dazzle compared with Rust. Both promise that safe code never reads freed memory, but Dazzle lets references alias and has no lifetimes, which accepts programs the borrow checker refuses, and gives up structs that hold references in return.
 ---
 
-Dazzle's syntax will look familiar to a Rust programmer: `fn`, `let`, `struct`, `impl Trait for Type`, `<T: Ord>` bounds, `::` paths. Several ideas are shared. The goal is different.
+Dazzle will look familiar to a Rust programmer: `fn`, `let`, `struct`, `impl Trait for Type`, `<T: Ord>` bounds and `::` paths. Both languages promise that code with no `unsafe` in it never reads freed memory and has no data races. They keep that promise in different ways.
+
+In short:
+
+- **Rust** makes a `&mut` the only way to reach its value while it lives, and tracks references through structs with lifetimes.
+- **Dazzle** lets two references point at the same value, even while one changes it, as C++ does. It refuses only a reference used after its memory was freed or moved. References can't be stored in structs, so there are no lifetimes.
+- So Dazzle accepts some safe programs that Rust refuses, and gives up some things Rust has: structs that hold references, short signatures, and some optimisation. Both lists are below.
 
 ## What they share
 
 - **No exceptions.** Failure is a value the type system tracks.
-- **Traits** with static dispatch through bounds and dynamic dispatch through a fat pointer.
-- **Generics checked at the definition** against their bounds, then monomorphized.
-- **Moves** are checked, and use after a move is a compile error.
-- **Tagged unions with exhaustive matching**, `union` and `switch` in Dazzle.
+- **Traits**, with static dispatch through bounds and dynamic dispatch through a pointer.
+- **Generics checked where they are written**, against their bounds, then compiled once per type.
+- **Moves are checked.** Using a value after it was moved is a compile error.
+- **Tagged unions** that a `switch` (Rust's `match`) must cover completely.
 - **Private by default.**
+- **No data races in safe code**, checked at compile time.
 - **Declarative, hygienic macros.**
 
 ## Where they differ
 
 | | Rust | Dazzle |
 |---|---|---|
-| Memory safety | Safe code has no undefined behaviour, threads included, kept by the borrow checker | Safe code has no undefined behaviour, threads included, kept by `kills` clauses, checked moves and defined arithmetic; code that runs at the same time is checked for data races at compile time |
-| References | Lifetimes, which a struct can carry as parameters; a `&mut` is exclusive | Never in an ordinary field or container, so no struct has a lifetime parameter; each function's **`kills` clause** says which references a call ends. A `&mut` and a `&` may point at the same value |
-| Memory | The global allocator; custom allocators per collection are not stable yet | **Placed by the compiler**: a scope's region when it can prove that safe, otherwise the heap. Ordinary code names no allocator |
+| References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
+| Memory | The global allocator; per-collection allocators are not stable yet | **Chosen by the compiler**: the function's region when that is safe, otherwise the heap. No code names an allocator |
+| Threads | `Send` and `Sync`; `Arc` to share between threads | `Send` and `Share`; `parallel` loops and blocks; no `Arc`: `parallel` code may share an `Rc` |
 | Raw pointers | `unsafe` to dereference | The same: `^T` is read or written inside `unsafe` |
-| Integer overflow | Panics in debug builds, wraps in release | Wraps in every build; division by zero panics in both |
-| Errors | `Result<T, E>`, `?`, and an error type per library | `!->` on the signature and one `or` clause; one `Error` type, 32 bytes, never allocates |
+| Integer overflow | Panics in debug builds, wraps in release | Wraps in every build; division by zero panics in every build |
+| Errors | `Result<T, E>`, `?`, and an error type per library | `!->` on the signature and one `or` clause; one `Error` type, 32 bytes, which never allocates |
 | Absence | `Option<T>` | `T?`, handled by the same `or` clause |
-| Moved-from values | Statically inaccessible | Reset to their defaults, and statically inaccessible |
-| Copy semantics | `Copy` is bitwise; `Clone` is explicit | Plain data copies with nothing declared; everything else moves, and `a.clone()` copies, through an `impl Clone` copy constructor where a type needs one |
-| Inheritance | None | Single struct inheritance with `virtual`/`override`, opt-in |
-| Function overloading | None | None for now; default arguments cover most of it |
-| Any number of type parameters | None: a trait over tuples or function types is implemented once per arity, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as C++ has them |
-| Backends | LLVM, with Cranelift for debug builds in progress | C, built by any C compiler (clang, GCC, MSVC, TCC), and Cranelift, planned, with a JIT |
-| C libraries | Bindings through bindgen or similar | Built from source and imported from their headers directly, with no bindings |
-| C++ libraries | Through cxx or a C API | Their headers imported, called through C wrappers `dz` writes |
-| Build | Cargo, with crates.io | `dz`, with a `dazzle.toml` per module; fetched dependencies are planned |
-| Maturity | Stable since 2015, large ecosystem | 0.2, released 2026 |
+| Copies | `Copy` is bitwise; `Clone` is explicit | Plain data copies; everything else moves, and `a.clone()` copies |
+| Inheritance | None | Single struct inheritance with `virtual` and `override`, opt-in |
+| Any number of type parameters | None: a trait over tuples is implemented once per length, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as in C++ |
+| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is planned |
+| C libraries | Bindings, through bindgen or by hand | Built from source and used from their headers, with no bindings |
+| C++ libraries | Bindings, through cxx or a C API | Used from their headers, through C wrappers `dz` writes |
+| Packages | Cargo and crates.io | `dz`, with a `dazzle.toml` per module; dependencies fetched with git, no registry |
+| Maturity | Stable since 2015, with a large ecosystem | 0.4, released in December 2026 |
 
-## The trade
+## How each keeps references safe
 
-Both languages promise that safe code has no undefined behaviour. Rust's borrow checker keeps that promise, threads and data races included, by making a `&mut` exclusive. Dazzle keeps it by checking the bug C++ code actually has instead: a reference used after a call grew, shrank or freed the memory it points into. A type names its memory with **ties**, every function says in its signature which ties it may end, and a call ends every reference into what it kills. References stay out of ordinary fields, which removes the case lifetimes exist for, so no struct carries a lifetime parameter. Raw pointers are read and written only inside `unsafe`, where a reader or `grep` can find them. Only code that runs at the same time is held to Rust's rule, that a place one of them writes no other touches ([Threads](/tour/threads/)).
+A reference goes bad when the memory it points at is freed or moved. In C++ code, the usual way is a list that grows: it moves its items to a bigger block, and a reference to an item now points at freed memory.
 
-What it buys back is the C++ shape of code: game-engine patterns with parents, handles and pointers into an array you also change, legal as long as nothing in between can move the array, and direct use of C libraries with no binding layer. Threads are being built for 0.3 and are in no release yet: there a program with no `unsafe` has no data race, by rules that apply only where code runs at the same time ([Threads](/tour/threads/)). [Safety](/tour/safety/) lists every rule and where the promise ends.
+Rust prevents this with one broad rule: while a `&mut` to a value exists, nothing else may reach that value. A list can't grow while someone holds a reference into it, because growing needs a `&mut`.
 
-## What the borrow checker refuses
+Dazzle checks the bug itself. Every function says in its signature which memory it may free or move, `push` included:
 
-Each Rust program below is safe, and rustc refuses it: the errors are rustc 1.99's. Each Dazzle program compiles and runs. Rust refuses because a `&mut` must be the only reference to its value while it lives. Dazzle refuses only when a call between taking a reference and using it can move or free the memory it points into, and none of these has one.
+```dz
+pub fn push(&mut self, v: T) kills self@items
+```
 
-### An element beside its neighbour
+A reference into the list's items can't be used after a call that kills them. A call that only changes a value, without moving anything, ends no reference. [References](/tour/references/) explains this in full.
+
+Only code that runs on several threads at once is held to a rule like Rust's: while one thread writes something, no other thread touches it. [Threads](/tour/threads/)
+
+## Programs the borrow checker refuses
+
+Each Rust program below is safe, and rustc refuses it. The errors are rustc 1.98's. Each Dazzle version compiles and runs. Rust refuses because a `&mut` must be the only way to reach its value. Dazzle refuses only when a call between taking a reference and using it may move or free the memory it points into, and none of these has such a call.
+
+### One item beside its neighbour
 
 ```rust
 fn append_next() {
@@ -80,7 +95,9 @@ fn append_next() {
 }
 ```
 
-`s.push` can move the text of `strings[i]`, and nothing else: not the list's array, which `next` points into. Two `&mut` into one list are the same case. Rust refuses this with ``E0499: cannot borrow `xs` as mutable more than once at a time``, and Dazzle accepts it:
+`s.push` may move the text of `strings[i]`, and nothing else. It doesn't move the list's items, which `next` points into.
+
+Two `&mut` into one list work the same way. Rust refuses this with ``E0499: cannot borrow `xs` as mutable more than once at a time``, and Dazzle accepts it:
 
 ```dz
 fn add_neighbour() {
@@ -97,7 +114,7 @@ fn add_neighbour() {
 
 In Rust the way out is `split_at_mut`, or indices instead of references.
 
-Appending the whole neighbour, not one character of it, works as well. `push_str` can move the text of `strings[i]`, and the check knows `strings[i + 1]` is another element: two indices are told apart when both are literals that differ, or the same local that is not `mut` plus or minus different literals. A view into `nest[0]` kept while `nest[1]` grows is the same case.
+Appending the whole neighbour works too. `push_str` may move the text of `strings[i]`, and the compiler knows `strings[i + 1]` is a different item. It tells two indices apart when both are different literals, or the same local that isn't `mut`, plus or minus different literals:
 
 ```dz
 fn append_next_text() {
@@ -113,11 +130,11 @@ fn append_next_text() {
 }
 ```
 
-`strings[0].push_str(strings[0].as_str())` is refused, since the text it reads moves as it grows.
+`strings[0].push_str(strings[0].as_str())` is refused, since the text it reads may move as it grows.
 
-### A method borrows all of `self`
+### A method that borrows all of `self`
 
-A Rust method that takes `&self` borrows the whole value for as long as its result lives, and one that takes `&mut self` needs the whole value to itself. So a name read through one method cannot be kept across another that only records a score:
+In Rust, a method that takes `&self` borrows the whole value for as long as its result lives, and one that takes `&mut self` needs the whole value to itself. So a name read through one method can't be kept across a call to another that only records a score:
 
 ```rust
 impl Level {
@@ -141,7 +158,7 @@ fn getter_then_method(level: &mut Level) {
 error[E0502]: cannot borrow `*level` as mutable because it is also borrowed as immutable
 ```
 
-A Dazzle signature says which part of the value it touches: the name is `in self.names`, and `record` kills only `self.scores@items`.
+A Dazzle signature says which part of the value it touches. The name points `in self.names`, and `record` kills only `self.scores@items`:
 
 ```dz
 struct Level {
@@ -171,14 +188,14 @@ fn getter_then_method() {
 }
 ```
 
-The same rule refuses a loop over one field that calls a method changing another. In Rust, `for e in &self.enemies { self.award(*e); }` is ``E0502: cannot borrow `*self` as mutable because it is also borrowed as immutable``. In Dazzle `award` kills nothing, since adding to a score moves no memory:
+The same Rust rule refuses a loop over one field that calls a method changing another. `for e in &self.enemies { self.award(*e); }` is ``E0502: cannot borrow `*self` as mutable because it is also borrowed as immutable``. In Dazzle, `award` kills nothing, since adding to a score moves no memory:
 
 ```dz
 struct Game {
     pub enemies: List<i32>
     pub score:   i32 = 0
 
-    Game() {
+    pub Game() {
         enemies = List<i32>()
         enemies.push(3)
         enemies.push(4)
@@ -196,7 +213,7 @@ struct Game {
 }
 ```
 
-### Two values of one map
+### Two values in one map
 
 ```rust
 fn two_values() {
@@ -215,7 +232,7 @@ fn two_values() {
 error[E0502]: cannot borrow `teams` as mutable because it is also borrowed as immutable
 ```
 
-Pushing onto the blue team's list moves that list's array, not the map's slots, where `red` is:
+Pushing onto the blue team's list may move that list's items, not the map's, and `red` points into the map:
 
 ```dz
 fn two_values() {
@@ -232,7 +249,7 @@ fn two_values() {
 
 ### Returning what a lookup found
 
-Return the value if it is there, insert it if not. This is the borrow checker's best-known false refusal, "problem case #3" in the RFC that introduced non-lexical lifetimes, which Polonius, the borrow checker being written to replace it, is meant to accept:
+Return the value if it is there, and insert it if not. This is the borrow checker's best-known false refusal, "problem case #3" in the RFC that introduced non-lexical lifetimes. Polonius, the borrow checker being written to replace the current one, is meant to accept it:
 
 ```rust
 fn count_of<'m>(map: &'m mut HashMap<String, i32>, key: &str) -> &'m mut i32 {
@@ -261,6 +278,8 @@ fn count_of(
 }
 ```
 
+The signature is longer than Rust's: it says where the result points (`in map@items`) and what the function may move (`kills map@items, map[*]`). `dz fix` writes both.
+
 ### A global counter
 
 ```rust
@@ -275,7 +294,7 @@ fn tick() {
 error[E0133]: use of mutable static is unsafe and requires unsafe function or block
 ```
 
-Rust's safe spelling is an atomic, or a `Cell` in a `thread_local!`. In Dazzle a function that touches a plain static says `#[main_thread]`, so no other thread ever runs it, and writing the static is safe there; a static other threads reach is an `Atomic` or a `Mutex`, as in Rust. A function that kills memory a static owns says so in its `kills` clause.
+Rust's safe version is an atomic, or a `Cell` in a `thread_local!`. In Dazzle, a function that changes a plain static is marked `#[main_thread]`, so no other thread ever runs it, and the write is safe there. A static that other threads reach is an `Atomic` or a `Mutex`, as in Rust.
 
 ```dz
 static FRAMES: u64 = 0
@@ -286,30 +305,39 @@ fn tick() {
 }
 ```
 
-### What Dazzle refuses too
+### What both refuse
 
-Both languages refuse these, though none of them reads freed memory:
+Both languages refuse these, even though none of them reads freed memory:
 
-- Two elements indexed by different locals, `strings[i]` beside `strings[j]`, when a call changes one: the check cannot know `i` and `j` differ, and treats them as one element, ``DZ0413: used after the memory it points into was killed: `strings[*]@text` ``.
-- One list passed twice to a function that grows both of its arguments, `grow_both(&mut xs, &mut xs)`: Dazzle's `DZ0420`. The function could hold a reference into one argument while it grows the other, and whether it does is in its body, which a call does not read.
-- A struct that owns a buffer and holds a reference into it.
+- **Two items picked by different variables.** A view into the text of `strings[i]`, kept while `strings[j]` grows, is refused: the compiler can't know that `i` and `j` differ, so it treats them as one item. ``DZ0413: used after the memory it points into was killed: `strings[*]@text` ``.
+- **One list passed twice** to a function that grows both of its arguments, `grow_both(&mut xs, &mut xs)`, is `DZ0420`. The function might hold a reference into one argument while it grows the other, and whether it does is in its body, which the compiler doesn't read at the call.
+- **A struct that owns a buffer and holds a reference into it.**
 
-### What Rust accepts and Dazzle does not
+## What Dazzle gives up
 
-- **A struct holding references**: `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust. Dazzle has no lifetime parameters: a `List<&str>` is fine in a local, a parameter or a result, where it is a view itself and dies with the text it views, but no ordinary field holds one (`DZ0517`); keep the `String`s, or indices.
-- **Two separate shared lists**: Rust's `Rc<RefCell<Vec<String>>>` checks each borrow while the program runs. Dazzle checks `Rc` at compile time, following which `Rc<List<String>>(…)` each handle may come from over the whole program: two made apart are two lists, but a reference into one dies when one that may share its birthplace is pushed to, such as a clone or another element of the same `List<Rc<List<String>>>`.
+Rust's rules are stricter, and Rust gets things for them that Dazzle doesn't have:
+
+- **Structs that hold references.** `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust: a parser can keep pieces of the text it reads. Dazzle has no lifetimes, so no struct field can hold a reference (`DZ0517`). A `List<&str>` is fine in a local, a parameter or a return value. In a struct you keep `String`s, or indices.
+- **Pointers in structs need `unsafe`.** A struct can hold a raw pointer, such as a context's `^mut World`, but the compiler can't check what it points at, so using it is written `unsafe`.
+- **Short signatures.** A function that may free or move memory says so in a `kills` clause, and so does every function that calls it. A function that returns a reference says where it points with `in`, and one that hands memory to another value says so with `sends`. `dz fix` writes these clauses, but they are there to read.
+- **Some optimisation.** Two references may point at the same value, so the C compiler can't assume they don't. Rust tells LLVM that a `&mut` is the only way to its value (`noalias`), and sometimes generates faster code because of it.
+- **Some trust.** The standard library's containers are written over raw pointers, and their `kills` clauses are written by hand. The compiler trusts them, and debug builds check them while the program runs.
+- **A proof sketch, not a proof.** Why the rules are enough is argued in [the soundness argument](https://github.com/dazzle-lang/Dazzle/blob/master/docs/soundness-ties.md), a proof sketch that lists what it assumes. It is not machine-checked.
+- **`Rc` is checked coarsely.** Rust's `Rc<RefCell<T>>` checks each borrow while the program runs. Dazzle checks `Rc` at compile time, by where each one was made: every `Rc` that may come from the same `Rc<T>(…)` counts as one value. A reference into one `Rc`'s value ends when a call may write through another that came from the same place, even if at run time they are different values.
+- **Maturity.** Rust is stable, and crates.io has a library for almost everything. Dazzle is at 0.4 and still changing.
 
 ## Choose Rust if
 
 - you want a stable language and crates.io's ecosystem today;
-- you need to call C++ classes directly, through cxx.
+- your data structures keep references into other data;
+- you want the compiler to prove that two references never alias.
 
 ## Choose Dazzle if
 
-- you write C++ today and want deterministic destruction, encapsulation, errors as values and safe code with no undefined behaviour, without lifetime annotations or an exclusive `&mut`;
-- you depend on C libraries and want to use them from source with no bindings;
-- you want debug builds that rebuild in a fraction of a second, with a fast C compiler such as TCC today and Cranelift later.
+- you write C++ today and want safety without lifetimes, or a `&mut` that must be the only way to its value;
+- you use C libraries and want to call them from their headers, with no bindings;
+- you want debug builds that rebuild in a fraction of a second, with a fast C compiler such as TCC.
 
 ## Read next
 
-[Ownership and RAII](/tour/ownership/) · [Errors as values](/tour/errors/) · [Dazzle vs Zig](/compare/zig/)
+[References](/tour/references/) · [Threads](/tour/threads/) · [Dazzle vs Zig](/compare/zig/)

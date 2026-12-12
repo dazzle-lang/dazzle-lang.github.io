@@ -1,0 +1,13 @@
+{
+	"versions": {
+		"dz": "dz 0.4.0",
+		"dazzle_commit": "2b5070d2",
+		"g++": "g++ (Rev7, Built by MSYS2 project) 13.1.0",
+		"clang++": "clang version 21.1.8"
+	},
+	"dazzle": {
+		"command": "dz check .",
+		"exit": 1,
+		"output": "error[DZ0413]: used after the memory it points into was killed: `scores@items`\n  ┌─ src/main.dz:9:29\n  │\n8 │     scores.push(30)                 // may move the list\n  │     --------------- this call kills `scores@items`\n9 │     println!(\"first is {}\", first)\n  │                             ^^^^^ points into `scores@items`\n  │\n  = help: a call, write, move or drop that can move or free memory ends every reference into it: use this before that happens, or get it again after (spec §6.7)\n\n\n1 error emitted\n"
+	}
+}

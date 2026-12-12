@@ -19,7 +19,9 @@ import { COMPILERS, compileAndRun, language, shortLink } from './godbolt.js';
 const STORED = 'dazzle-playground-source';
 const sharedCode = location.hash.match(/^#code=([\w-]+)$/)?.[1];
 const previousExampleNames = new Map([
-	['neighboring-elements', 'order-reference'],
+	['neighboring-elements', 'keep-reference'],
+	['order-reference', 'keep-reference'],
+	['stale-reference', 'ended-reference'],
 	['frame-regions', 'list-regions'],
 	['receipt-regions', 'list-regions'],
 	['archive-transfer', 'receipt-transfer'],
@@ -55,7 +57,7 @@ const examples = Object.entries(
 		return { slug, label, text: text.replace(/\r\n?/g, '\n') };
 	});
 const proofSources = import.meta.glob(
-	'../snippets/{order-reference,stale-reference,list-regions,receipt-transfer}/main.dz',
+	'../snippets/{keep-reference,ended-reference,list-regions,receipt-transfer}/main.dz',
 	{ query: '?raw', import: 'default', eager: true },
 );
 for (const [path, text] of Object.entries(proofSources)) {

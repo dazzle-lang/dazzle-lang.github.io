@@ -3,38 +3,49 @@ title: Where Dazzle stands
 description: The status of the Dazzle programming language. What 0.4 brought, what comes next, supported platforms and compilers, and how Dazzle is made.
 ---
 
-:::note[0.4 is out]
-**Dazzle 0.4** was released on 7 December 2026, five days after 0.3. The language is young and **still changes**. Every change to it is a revision row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) has its notes and the downloads.
-:::
+Dazzle 0.4 was released on 7 December 2026. This page says what works today, what comes next, and what it runs on.
 
-Safe Dazzle code has no undefined behaviour, on one thread or many, data races included. The compiler places allocations, uses C and C++ libraries built from source or fetched with git, and has a language server. The examples include a complete game and a real-time 3D scene. It is young: the standard library is still growing, and the editor still lacks some code actions. The specification is revised rather than versioned, and each compiler release (`v0.1.0`, …, `v0.4.0`) says which revision it carries.
+In short:
+
+- **It works.** You can write real programs: the examples include a complete game and a real-time 3D scene. Safe code has no undefined behaviour, on one thread or many.
+- **It is young.** The language still changes, the standard library is still growing, and the editor lacks some code actions.
+- **Next is 0.5**: games built for a web browser from the same source.
+
+:::note[0.4 is out]
+Every change to the language is a row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) has its notes and the downloads, and [What's new](/project/whats-new/) lists what has changed since.
+:::
 
 ## What you can build today
 
-The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, rigid-body physics on Box2D and on Jolt, a C++ library, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
+The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game and a roguelike on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, physics on Box2D and on Jolt, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
 
 ## What 0.4 brought
 
-**C in place of C++.** Dazzle compiles to C, built by clang, GCC, MSVC or the TCC a release ships with on Linux and Windows, which rebuilds a one-function edit of a 4,000-line game in about a quarter of a second. On Windows, installing Dazzle is enough: `dz new hello` and `dz run` need no compiler of your own. C++ headers are still imported, through C wrappers `dz` writes, and more of C++ comes through than before. [Why C and Cranelift, not C++](/start/why-dazzle/#why-compile-to-c).
+- **C instead of C++.** Dazzle compiles to C, built by clang, GCC, MSVC, or the TCC a release ships with on Linux and Windows. With TCC, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second. On Windows, installing Dazzle is enough: `dz new hello` and `dz run` need no compiler of your own. C++ headers are still imported, through C wrappers `dz` writes. [Why C](/start/why-dazzle/#why-compile-to-c)
+- **The rest of threads**: closures, results handed back by a `parallel` block, `Once`, and channels.
+- **A faster editor**, which re-checks only what changed.
 
-**The rest of threads**: closures, results handed back by a `parallel` block, `Once` and channels. Every result that points says where with `in`, and `dz fix` writes it. Every example in the documentation `dz` ships is checked by the compiler's tests, and the editor analyses incrementally. The [release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) have the rest, and the changes a 0.3 program may notice first.
+The [release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) have the rest, and what a 0.3 program may notice first.
 
 ## Next: 0.5
 
-**Games in a browser.** `dz build --target web` builds a game written for the desktop into a page, through Emscripten, from the same source: breakout first, then the roguelike. With it, the roguelike finished at ten thousand lines, fixes to safe code that was wrong, what 0.4 decided and did not build, and speed.
+**Games in a browser.** `dz build --target web` will build a game written for the desktop into a web page, through Emscripten, from the same source: Breakout first, then the roguelike. Alongside it: the roguelike finished at ten thousand lines, fixes for safe code that the compiler accepts and that does the wrong thing, what 0.4 decided and did not build, and speed. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
-A second backend, Cranelift, beside C, for faster builds and a JIT that hot reload builds on, and microcontrollers. [The roadmap](/project/roadmap/) has the plan for the next release, each part and where it stands, and the open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+A second backend, Cranelift, beside C, for faster builds and a JIT for hot reload; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
-**How fast it is today:** fourteen whole programs, each written idiomatically in Dazzle, C++ and Rust, take 0.20 to 1.19 times as long in Dazzle, compiled to C, as in C++ built by the same compiler family: faster on eleven of them with both clang and GCC, level on the ray tracer, and slower on two, parsing a large input and then building from it, and starting short threads one after another. Against Rust they take 0.64 to 1.42 times as long, the battle measured against its fastest Rust version. The [benchmarks](/project/benchmarks/) have each version's run, and what is left.
+## How fast it is
 
-## Compatibility
+Fourteen whole programs, each written in Dazzle, C++ and Rust, take 0.20 to 1.19 times as long in Dazzle as in C++ built by the same compiler. Dazzle is faster on eleven of them with both clang and GCC, level on the ray tracer, and slower on two: parsing a large input and then building from it, and starting short threads one after another. Against Rust they take 0.64 to 1.42 times as long. The [benchmarks](/project/benchmarks/) have every run.
 
-- **Platforms:** Windows, Linux and macOS. CI builds and tests on all three for every change.
-- **C compilers:** clang, GCC, MSVC's `cl.exe` (`--cc cl`) and TCC, which a release carries on Linux and Windows and a debug build uses when no compiler is named. The generated code is C, with no warning on any of them.
-- **C and C++ libraries:** C, and C++ through namespaces, classes, methods, overloaded functions and methods, default arguments, references, operators, constants, global variables, inheritance between imported classes, templates' instances as bases among them, `const` overloads chosen by the receiver, pointers to standard library instances as handles, exceptions as panics, and named instances of class, function and member function templates. Variadic C functions other than `printf`'s kind are not imported yet, and a Dazzle struct does not inherit from a C++ class, by design: a library's virtual functions are implemented in a little C++ that calls Dazzle functions, which the compiler writes for you to start from.
-- **C++ compilers:** only for C++. A C++ library's sources, and the C wrappers `dz` writes over its header, are built by the C compiler's own C++ driver (clang++ for clang, g++ for gcc, `cl.exe` for itself), or the one `--cxx` names.
+## What it runs on
+
+- **Systems:** Windows, Linux and macOS. CI builds and tests every change on all three.
+- **C compilers:** clang, GCC, MSVC's `cl.exe` (`--cc cl`) and TCC, which a release carries on Linux and Windows. The generated C compiles with no warning on any of them.
+- **C libraries:** used from their headers, with no bindings. Variadic C functions other than `printf`'s kind are not imported yet.
+- **C++ libraries:** used from their headers, through C wrappers `dz` writes: namespaces, classes, methods, overloads, default arguments, references, operators, constants, globals, inheritance between imported classes, and named instances of templates. A C++ exception becomes a panic. A Dazzle struct can't inherit from a C++ class, by design: to implement a library's virtual functions, you write a little C++ that calls Dazzle functions, and `dz` writes a first version of it for you.
+- **C++ compilers:** needed only for C++ libraries. A library's sources, and the wrappers over its header, are built by the C compiler's own C++ driver (clang++ for clang, g++ for gcc, `cl.exe` for itself), or the one `--cxx` names.
 
 ## Follow along
 
@@ -44,7 +55,7 @@ A second backend, Cranelift, beside C, for faster builds and a JIT that hot relo
 
 ## How Dazzle is made
 
-Dazzle is built with AI. The language's design is its author's: its syntax and semantics, and every decision the [specification](/spec/) is built on. The compiler, its tests and much of the documentation are written by Claude, Anthropic's AI model, working from that design and that specification.
+Dazzle is built with AI. The language's design is its author's: its syntax and meaning, and every decision the [specification](/spec/) is built on. The compiler, its tests and much of the documentation are written by Claude, Anthropic's AI model, working from that design and that specification.
 
 ## License
 

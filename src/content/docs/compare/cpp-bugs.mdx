@@ -7,16 +7,22 @@ description: Fourteen mistakes that C++ compiles, often without a warning, besid
 import BugCase from '../../../components/BugCase.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-Each mistake below is written twice: in C++, as a reviewer might miss it, and in Dazzle. Every output on this page was produced by the real compilers: the C++ by g++ and clang++ at `-std=c++17 -O2`, the Dazzle by `dz`. A script (`scripts/capture.mjs` in the site's repository) records them, and the site's build fails if a Dazzle message shown here stops matching what `dz` prints.
+This page shows fourteen small mistakes, each written twice: in C++, and in Dazzle. C++ compiles every one of them, often without a warning. Dazzle either refuses it or gives it one meaning.
 
-The first eight are **undefined behaviour** in C++: the program may do anything, and what it does changes with the compiler and the flags. The rest are mistakes C++ defines but does not stop. In Dazzle, each one is either a **compile error** or has **one defined meaning**, the same in every build and on every compiler.
+In short:
+
+- The first eight are **undefined behaviour** in C++: the program may do anything, and what it does changes with the compiler and the flags.
+- The other six are mistakes C++ defines but doesn't stop.
+- In Dazzle, each one is a **compile error**, or has **one defined meaning**, the same in every build and on every compiler.
+
+Every output on this page comes from the real compilers: the C++ from g++ and clang++ at `-std=c++17 -O2`, the Dazzle from `dz`. A script in the site's repository (`scripts/capture.mjs`) records them, and the site's build fails if a Dazzle error shown here stops matching what `dz` prints.
 
 <Aside type="note" title="What C++ has against these">
-Warnings catch some of these mistakes, and sanitizers (`-fsanitize=undefined,address`) catch more, when a test happens to run the bad path. In Dazzle they are rules of the language, so they hold in every build and on every compiler.
+Warnings catch some of these mistakes, and sanitizers (`-fsanitize=undefined,address`) catch more, if a test happens to run the bad path. In Dazzle they are rules of the language, so they hold in every build.
 </Aside>
 
 <Aside type="caution" title="Where Dazzle's promise ends">
-A program with no `unsafe` has no undefined behaviour, on one thread or many, so none of these can happen in it, and neither can a data race. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, and at the C and C++ a program calls. [Safety](/tour/safety/) has the rules and every edge.
+A program with no `unsafe` has no undefined behaviour, on one thread or many, so none of these can happen in it, and neither can a data race. The promise ends at `unsafe` blocks, where reading through a raw pointer is allowed, and at the C and C++ code a program calls. [Safety](/tour/safety/) lists every edge.
 </Aside>
 
 ## Undefined behaviour in C++
@@ -30,11 +36,11 @@ A local `int` and a field without an initialiser hold whatever was in memory. Da
 </BugCase>
 
 <BugCase name="null" title="Using a pointer that may be null" cpp="Undefined behaviour" dazzle="Compile error" spec={{ label: 'Spec §5.2, pointers and references', href: '/spec/05-types/#52-pointers-and-references' }}>
-`find` returns `nullptr` when there is no match, and nothing makes the caller check. The g++ build crashes, and the clang build prints nothing and exits with a meaningless status. In Dazzle, a `^Player` cannot be read with `.` outside `unsafe`. The safe way is to turn it into a reference once, with `let p = find(&players, "eve") or return`, which handles the null case where it can happen.
+`find` returns `nullptr` when there is no match, and nothing makes the caller check. The g++ build crashes, and the clang build prints nothing and exits with a meaningless status. In Dazzle, `find` returns `(&Player)?`, a reference that may be missing, and it has no `health` to read until the missing case is handled: `let p = find(&players, "eve") or return`.
 </BugCase>
 
 <BugCase name="copy" title="Copying a struct that owns memory" cpp="Undefined behaviour" dazzle="Compile error" spec={{ label: 'Spec §6.3, plain data and clone', href: '/spec/06-value-semantics-ownership-copy/#63-plain-data-and-clone' }}>
-C++ generates a copy constructor that copies the pointer, so `a` and `b` share one array, and both destructors free it. This is the rule of three, broken silently. Both builds show the shared memory (`a sees 7`), and the second `delete[]` is a double free. This `-O2` build let it pass unnoticed; built with `-O0`, the same program aborts. In Dazzle the buffer holds its array in a `Box`, which owns it alone, and `let b = a` moves the buffer, so one value owns the array. A copy is written `a.clone()`, and a type holding a value that only moves, as a `Box` does, can be cloned only if it declares how, with an `impl Clone`, so this one is error DZ0403.
+C++ generates a copy constructor that copies the pointer, so `a` and `b` share one array, and both destructors free it. This is the rule of three, broken without a word. Both builds show the shared memory (`a sees 7`), and the second `delete[]` frees the array twice. At `-O2` nothing notices; built with `-O0`, the same program aborts. In Dazzle the buffer holds its array in a `Box`, which owns it alone. `let b = a` would move the buffer, so one value still owns the array. A copy is written `a.clone()`, and a type that holds something that only moves, as a `Box` does, can be cloned only if it says how, with an `impl Clone`. So this one is error DZ0403.
 </BugCase>
 
 <BugCase name="overflow" title="Signed overflow" cpp="Undefined behaviour" dazzle="Defined: it wraps" spec={{ label: '§5.1, integer overflow', href: '/spec/05-types/#51-primitives' }}>
