@@ -4,8 +4,9 @@ fn main() {
     scores.push(20)
 
     let first = &scores[0]
-    scores[0] += 5                  // changes the value: `first` sees it
+    scores[0] += 5   // changes the value: `first` sees it
     println!("first is {}", first)
 
-    scores.push(30)                 // may move the list: `first` is done before this
+    // may move the list: `first` is done before this
+    scores.push(30)
 }
