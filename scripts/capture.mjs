@@ -67,8 +67,9 @@ for (const name of fs.readdirSync(SNIPPETS).sort()) {
 	fs.copyFileSync(path.join(dir, 'main.dz'), path.join(work, 'src/main.dz'));
 	fs.writeFileSync(path.join(work, 'dazzle.toml'), MANIFEST_TEXT(name));
 
-	// A terminal, as far as dz can tell, so the diagnostics come coloured.
-	const env = { TERM: 'xterm-256color' };
+	// dz colours only a terminal, and this is a pipe: CLICOLOR_FORCE asks for the colours
+	// anyway (a dz from before it read only TERM, and Windows sets none).
+	const env = { TERM: 'xterm-256color', CLICOLOR_FORCE: '1' };
 	const check = run(DZ, ['check', '.'], { cwd: work, env });
 	let dazzle;
 	if (check.code !== 0) {
@@ -88,7 +89,7 @@ for (const name of fs.readdirSync(SNIPPETS).sort()) {
 		for (const cxx of COMPILERS) {
 			const out = {};
 			for (const [key, flags] of [['plain', []], ['wall', ['-Wall', '-Wextra']]]) {
-				const exe = path.join(work, `cpp-${cxx}-${key}`);
+				const exe = path.join(work, `cpp-${cxx}-${key}` + (process.platform === 'win32' ? '.exe' : ''));
 				const c = run(cxx, ['-std=c++17', '-O2', ...flags, path.join(dir, 'main.cpp'), '-o', exe]);
 				if (c.code !== 0) throw new Error(`${name}: ${cxx} failed\n${c.stderr}`);
 				const warnings = [...c.stderr.matchAll(/warning: (.*)$/gm)].map((m) => m[1].trim());
