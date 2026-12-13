@@ -170,7 +170,7 @@ A function that can't fail, like `double`, may be passed where one that can is e
 
 ## Panics are not errors
 
-Some things should never happen in a correct program: an index out of range, a failed assertion, a broken invariant, running out of stack. These are bugs, not errors, and they **panic**: the program stops with a message and the line. You can panic yourself with `panic!`:
+Some things should never happen in a correct program: an index out of range, a failed assertion, a broken invariant, running out of stack. These are bugs, not errors, and they **panic**: the program stops with a message and the line, and in a debug build with each function that was running, innermost first, at the line it had reached. You can panic yourself with `panic!`:
 
 ```dz
 if amount < 0 {
@@ -181,6 +181,9 @@ if amount < 0 {
 ```text
 panic: negative damage: -1
   at src/main.dz:3:9
+stack, innermost first:
+  game::take_damage at src/main.dz:3
+  game::main at src/main.dz:9
 ```
 
 Errors are for what your program doesn't control: files, parsing, user input. Running out of memory is a panic too, so ordinary code doesn't need `or return` on every allocation. A panic never unwinds the stack, and a C++ exception that reaches Dazzle from a library becomes a panic at the call.
