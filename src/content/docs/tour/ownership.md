@@ -137,9 +137,9 @@ println!("{} and {}", a.name, b.name)   // prints a and a (copy)
 
 There is no move constructor, no assignment operator and no default constructor to write: the compiler makes them from these three. In C++, a type that owns a resource needs a destructor, a copy constructor, a copy assignment, a move constructor and a move assignment (the "rule of five"), and a mistake in any of them is a bug the compiler doesn't see. The moves and the assignments follow from the rest, so Dazzle writes them for you.
 
-## A moved-from value is reset
+## A moved-from value is reset, and never dropped
 
-When a value moves out of a variable, the variable is reset to its defaults: an empty string, an empty list, zero. Its `drop` still runs at the end of the scope, like every variable's, and finds nothing to clean up. You can only see this from inside a `drop`, because any other use of the variable is an error:
+When a value moves out of a variable, the variable is reset to its defaults: an empty string, an empty list, zero. It is not dropped: its value went with the move and is dropped once, wherever it ends up. Using the variable again is an error:
 
 ```dz
 let a = Noisy{ name: String("a") }
@@ -148,12 +148,13 @@ let b = a                         // a is now empty
 
 ```text
 drop 'a'
-drop ''
 ```
 
-`b` is dropped first and holds `"a"`; then `a` is dropped, empty.
+Only `b` is dropped. A value returned from a function is not dropped there either: it is the caller's now. When a value is moved on some paths and not others, as in `if done { finish(a) }`, it is dropped only on the paths where it was not moved. The compiler keeps a flag beside the variable for that, and where the move is not conditional the C compiler folds the flag away.
 
-Why do it this way? C++ leaves a moved-from object "valid but unspecified": each type decides what is left, so whether it is safe to use or destroy depends on who wrote it. Rust doesn't run the destructor of a moved-from variable at all, and when a value is moved on only some paths, it keeps a hidden flag at run time to know whether to run it. Dazzle's rule is the same for every type: a move resets, every variable is dropped, and a drop of an empty value does nothing. A move runs none of your code.
+A field can move out of a struct with no `drop` of its own: the struct is then dropped without it. A struct with its own `drop` needs the whole value in that `drop`, so a field moves out of it with `take(&mut s.log)`, which leaves its defaults behind, or `replace(&mut s.log, value)`.
+
+Why do it this way? C++ leaves a moved-from object "valid but unspecified": each type decides what is left, so whether it is safe to use or destroy depends on who wrote it, and its destructor runs on it anyway. Dazzle does what Rust does: a moved-from value is never dropped, so a `drop` runs once for each value, even one that has nothing to test, like a guard that ends a profiler zone. The reset is what keeps a raw pointer that still reaches the old place from reading the value that moved on. A move runs none of your code.
 
 ## Every value starts initialised
 
@@ -221,7 +222,7 @@ error[DZ0412]: `Buffer` owns a resource but never releases it
   │     ^^^^^^^ this field is marked `own`
 ```
 
-A moved-from `Buffer` holds a null pointer, and C's `free` does nothing with null, so after `let b = a` the memory is freed once, by `b`. (`unsafe` marks code the compiler can't check, here a call into C. [Safety](/tour/safety/) covers it.)
+A moved-from `Buffer` is not dropped, so after `let b = a` the memory is freed once, by `b`. (`unsafe` marks code the compiler can't check, here a call into C. [Safety](/tour/safety/) covers it.)
 
 ## Where memory comes from
 
