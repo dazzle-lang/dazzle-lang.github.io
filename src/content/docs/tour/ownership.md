@@ -210,6 +210,8 @@ impl Drop for Buffer {
 }
 ```
 
+An `own` field takes only a pointer nothing else owns, since two owners would free it twice. `m_bytes = c::malloc(size)` needs no `unsafe` because the recipe for `c` lists `malloc` in `owns = ["malloc"]`: what it returns is the caller's to free. The header can't say that, since a function returning a pointer its library still owns looks the same. Storing anything else in an `own` field, such as another `Buffer`'s pointer or such a function's result, needs `unsafe`. A pointer that isn't yours to free is kept as a plain `^T`, which frees nothing.
+
 A struct with an `own` field is move-only, and forgetting the `drop` is a compile error:
 
 ```text
