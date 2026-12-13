@@ -33,7 +33,7 @@ In short:
 | Interfaces | Conventions, `anytype`, and vtables written by hand | **Traits**, with static or dynamic dispatch |
 | Generics | `comptime` parameters, checked at each use | Generics **checked where they are written**, against their bounds |
 | Metaprogramming | `comptime`: ordinary Zig run at compile time | Declarative macros, reflection, and type queries at compile time |
-| Error payloads | An error set: a name, with no message | An `Error`: a code, a message and a source location, in 32 bytes |
+| Error payloads | An error set: a name, with no message | An `Error`: a code, a message and a source location, in 40 bytes |
 | Operator overloading | None | Through traits (`Add`, `Mul`, …) |
 | Inheritance | None | Single struct inheritance, opt-in |
 | Backends | Its own, and LLVM | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is planned |
