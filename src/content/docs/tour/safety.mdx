@@ -149,7 +149,7 @@ panic: stack overflow
 
 ## C libraries
 
-Dazzle calls C libraries directly, and C makes no promises. So Dazzle asks for a promise where it matters. A C function that takes only plain values, such as numbers and strings, is safe to call, and most of a library like raylib is like that. A function that takes a pointer to your memory is `unsafe` to call until the library's entry in the project's manifest vouches for it, and one that keeps the pointer after the call stays `unsafe`. [C and C++ libraries](/tour/cpp-interop/) explains how.
+Dazzle calls C libraries directly, and C makes no promises. So Dazzle asks for a promise where it matters. A C function that takes only plain values, such as numbers and literal strings, is safe to call, and most of a library like raylib is like that. A function that takes a pointer to your memory, text from a `String` included, is `unsafe` to call until the library's entry in the project's manifest vouches for it, and one that keeps the pointer after the call stays `unsafe`. [C and C++ libraries](/tour/cpp-interop/) explains how.
 
 ## Where the promise ends
 

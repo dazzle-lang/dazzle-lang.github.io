@@ -76,7 +76,9 @@ What has no Dazzle form yet, such as a macro that takes arguments, is left out r
 
 Reading a header only tells the compiler what exists. Whether a call is safe depends on what it hands to C.
 
-A function that takes only values is always safe to call: numbers, enums, a string, a struct with no pointer in it, or a handle. None of them can give C a pointer into your program's memory. `clamp` and `midpoint` are like this, and so is most of raylib.
+A function that takes only values is always safe to call: numbers, enums, a struct with no pointer in it, or a handle. None of them can give C a pointer into your program's memory. `clamp` and `midpoint` are like this, and so is most of raylib.
+
+A string is a pointer to its text, and C may keep it after the call. Text that lasts as long as the program, such as a literal, is always safe to pass. Text from a `String`, such as what `format!` makes, needs `unsafe` where it is passed, until the recipe says with `keeps` which functions keep a pointer.
 
 A function that takes a pointer to your memory is different. C could keep that pointer after the call returns, and nothing would tell Dazzle when the memory it points at is freed. So by default the call is refused outside `unsafe`:
 
@@ -128,7 +130,10 @@ root         = "src"
 sources      = ["*.c"]
 include_dirs = [".", "external/glfw/include"]
 import       = ["raylib.h"]
+keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadMusicStreamFromMemory"]
 ```
+
+The `keeps` line is raylib's documentation written down: those four functions hold on to a pointer they are given, such as the window title, and the rest do not. Every other call is then safe, and the four stay safe with text that lasts as long as the program, so `InitWindow(800, 450, "Dazzle")` needs nothing.
 
 The first build writes the exact commit it fetched into `dazzle.lock`. Check that file in, and every machine builds the same raylib:
 
@@ -138,10 +143,11 @@ git = [
 ]
 ```
 
-The example then calls raylib with no `unsafe` anywhere, since its drawing functions take only values:
+Calls to raylib then need no `unsafe`, text made at run time included:
 
 ```dz
 rl::DrawCircleV(rl::GetMousePosition(), 8, rl::MAROON)
+rl::DrawText(format!("Score {}", score), 10, 10, 20, rl::DARKGRAY)
 ```
 
 A larger library with its own CMake build, such as SDL, names that build instead of its source files, and `dz` runs CMake for it. `dz fetch` builds every library a project uses ahead of time, since the first build of a large one can take minutes.
