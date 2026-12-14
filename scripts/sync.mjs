@@ -95,6 +95,25 @@ function sourceTree() {
 	return out;
 }
 
+/**
+ * A recorded file of the Dazzle repository's, `rel`, as text: the tree's own, or else the
+ * newest version of it committed at or before `REV`, or null where none ever was. For
+ * measurements, which a page shows from the last run when the tree has none.
+ */
+function lastRecorded(rel) {
+	const own = path.join(REPO, rel);
+	if (fs.existsSync(own)) return fs.readFileSync(own, 'utf8');
+	const git = (...args) => spawnSync('git', ['-C', CHECKOUT, ...args], { encoding: 'utf8', maxBuffer: 64 << 20 });
+	for (const commit of git('rev-list', REV, '--', rel).stdout.split('\n').filter(Boolean)) {
+		const shown = git('show', `${commit}:${rel}`);
+		if (shown.status === 0) {
+			console.error(`sync: ${rel} is not in ${REV}; showing it as committed at ${commit.slice(0, 8)}`);
+			return shown.stdout;
+		}
+	}
+	return null;
+}
+
 // ---------------------------------------------------------------------------------------
 // Read everything first: the § and D-NNNN maps need every page before any page is written.
 
@@ -237,13 +256,19 @@ if (channel === 'next' && fs.existsSync(latestRun)) {
 }
 // The last run recorded on Windows, run time and peak memory only (`tools/bench_programs.py
 // --runs-only --record` writes `tests/bench_programs/runs-windows.json`), shown in a tab of its
-// own beside the Linux run. Only on `/next/`, as the Linux run is.
+// own beside the Linux run. Read from the tree the pages are, so a release's page shows the
+// run its tag holds and `/next/` master's. The tab is never left empty while any run was
+// ever recorded (the user's rule, 2026-12-14): the 0.4.1 page showed none because this was
+// `/next/` only, though its tag held one. Where the tree has no run, the last one committed
+// before it is shown, and the chart's caption names the commit it was measured at.
 const OUT_BENCH_WINDOWS = path.join(OUT_GENERATED, 'benchmarks-windows');
 fs.rmSync(OUT_BENCH_WINDOWS, { recursive: true, force: true });
-const windowsRun = path.join(REPO, 'tests/bench_programs/runs-windows.json');
-if (channel === 'next' && fs.existsSync(windowsRun)) {
+const windowsRun = lastRecorded('tests/bench_programs/runs-windows.json');
+if (windowsRun) {
 	fs.mkdirSync(OUT_BENCH_WINDOWS, { recursive: true });
-	fs.copyFileSync(windowsRun, path.join(OUT_BENCH_WINDOWS, 'current.json'));
+	fs.writeFileSync(path.join(OUT_BENCH_WINDOWS, 'current.json'), windowsRun);
+} else {
+	console.error(`sync: no Windows run was ever recorded at or before ${REV}; the tab says so`);
 }
 // And where regions keep their memory, against the heap and the last release, one run per
 // operating system (`tools/bench_memory.py --record` writes `memory-<system>.json`). Read

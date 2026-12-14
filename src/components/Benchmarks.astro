@@ -46,7 +46,9 @@ const isC = (run) => run.backend === 'c';
 const output = (run) => (isC(run) ? 'C output' : 'C++ output');
 const PROGRAMS = {
 	astar: 'A* search',
+	double_buffer: 'An event queue as a double buffer',
 	ecs: 'A battle on an ECS library',
+	ecs_frames: 'An ECS game, frame by frame',
 	expr: 'Tokenizer, parser and evaluator',
 	frame: 'A frame loop refilling a draw list',
 	frame_systems: 'A frame of several systems',
