@@ -167,7 +167,7 @@ This program built a list of 300,000 strings and sorted it, so most of its time 
 
 ## Debugging and release builds
 
-The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
+The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
 
 `--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
 
