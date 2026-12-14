@@ -121,6 +121,8 @@ A normal build leaves tests and benchmarks out. `dz new` starts every project wi
 
 `dz lsp` is a language server. It gives any editor that speaks the protocol errors as you type, hover, go to definition, find references, rename, completion, signature help and inlay hints. It is not a second implementation: it runs the same code as `dz check`, so it never disagrees with the compiler. It keeps working on half-typed code, because Dazzle's parser never gives up on a file.
 
+Hover shows how big a type is and where each of its fields sits, as the C compiler lays them out, without building anything. It also says when a pointer is two words, as a pointer to a trait is, and what an `own` field owns.
+
 The VS Code extension adds syntax highlighting, run and debug buttons, and debugger views of Dazzle's types. [Install](/start/install/) shows how to set it up.
 
 What the language server knows can also be asked from a shell, which is how a [coding agent](/start/agents/) works with Dazzle:
