@@ -287,6 +287,29 @@ The parameters' types come from where the closure is passed. What it uses from a
 
 A closure is a **view**, as a reference is: it can be passed to a function and called, but it can't be stored in a struct or returned past the variables it uses. So it can never outlive them. Its type is `view fn(…)`, as in `sort_by`'s parameter, `view fn(&T, &T) -> bool`.
 
+## Declarations inside a function
+
+A struct, enum, union, function or constant may be declared inside a function body, when only that function needs it. It is seen anywhere in its block, above its line too, and nowhere outside it:
+
+```dazzle
+fn longest(words: &List<String>) -> String {
+    struct Best {
+        pub word: String
+        pub len:  usize
+    }
+
+    let mut best = Best{ word: String::from(""), len: 0 }
+    for &w in words {
+        if w.len() > best.len {
+            best = Best{ word: w.clone(), len: w.len() }
+        }
+    }
+    return best.word
+}
+```
+
+It may use the function's type parameters, so a generic function can keep a small struct of its own `T`. A function declared this way is a plain function, not a closure: for now it can't use the local variables around it, so pass what it needs as parameters. Traits, `impl`s of a type from outside the block, statics and macros stay at module level.
+
 ## What this costs
 
 - **More `as`.** Code that mixes number types spells out every conversion.
