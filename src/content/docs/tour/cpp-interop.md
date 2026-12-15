@@ -170,7 +170,7 @@ That reads `rl = { cpp = "raylib" }` and writes a module to `bindings/rl`. Its `
 ```dz
 /// Draw text (using default font)
 ///
-/// The library's `DrawText`.
+/// The library's `DrawText`: `void DrawText(const char *text, int posX, int posY, int fontSize, Color color)`.
 #[main_thread]
 pub fn draw_text(text: &cstr, pos_x: i32, pos_y: i32, font_size: i32, color: Color) {
     native::DrawText(text, pos_x, pos_y, font_size, color_to_c(color))
@@ -184,7 +184,7 @@ The other 311 functions take or return a pointer, or a struct holding one, or a 
 ```dz
 /// Load image from file into CPU memory (RAM)
 ///
-/// The library's `LoadImage`.
+/// The library's `LoadImage`: `Image LoadImage(const char *fileName)`.
 #[review("returns an `Image`, which holds a pointer: who frees it, and with what?")]
 pub fn load_image(file_name: &cstr) -> Image {
     // return native::LoadImage(file_name)
@@ -216,7 +216,7 @@ warning[DZ0328]: `load_image` awaits review
      = help: decide what its `#[review]` asks, make the function safe, and remove the marker (spec §15.2)
 ```
 
-Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Running `dz bind` again doesn't write over a binding that's already there.
+Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Each function's doc comment ends with the C declaration it calls. That's what a reviewer checks against, and it's how `dz bind` keeps up with a new version of the library. Run again on a binding that's already there, it keeps everything a person wrote, finding each function by the declaration it names, even one renamed or moved into a method. It writes what the header added to `src/added.dz`, and marks a function whose declaration changed, or that the header dropped, `#[review("…")]` with what it was and is now, so no program calls it until someone has looked.
 
 The repository's raylib binding, [`bindings/raylib`](https://github.com/dazzle-lang/Dazzle/tree/master/bindings/raylib), is that draft partly reviewed, and the examples call raylib through it. `Image`, `Font`, `Sound`, `Music`, `Wave` and `Shader` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
 
