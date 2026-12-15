@@ -185,10 +185,22 @@ The generated C carries `#line` directives that point back at your `.dz` files, 
 
 `--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
 
+## A game in a browser
+
+`--target web` builds the same program for a browser, through [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), which you install once; `dz` finds its `emcc` on the `PATH` or through `EMSDK`, and says how to install it when it cannot.
+
+```sh
+dz build --target web     # build/web/breakout.html, with its .js and .wasm
+dz run --target web       # serve that folder on localhost and open it in a browser
+```
+
+A game's `while !WindowShouldClose()` loop needs no change: the build lets the browser draw between frames. What changes is the C library's recipe, whose `target.web` table builds it for the web: raylib takes `PLATFORM_WEB`, OpenGL ES 2 and Emscripten's own GLFW. `#if OS_WEB` chooses what only the web does, and `#if POINTER_32` what depends on its 32-bit `usize`. A project that is a web game says `target = "web"` in its manifest's `[build]`, so `dz run` and the editor's F5 build for the browser with nothing typed. The folder `build/web/` is the whole game, ready for any web server.
+
 ## What this costs
 
 - **`dz fix` only does what is certain.** If a fix leads to a new error, that one is yours. Turning `auto p` into `let p` is safe, but if the code then changes `p`, the compiler asks for `let mut p`, and `dz fix` leaves that choice to you.
 - **The format is not yours to tune.** Two settings is all a project gets. That is the point, but a team with a house style has to give it up.
+- **A web build is larger and slower than it has to be.** Letting a loop that never returns hand the browser its frames rewrites every function that can reach one, and a web build is not yet optimised across modules. A program that starts a thread stops there on the web, saying a web build has none yet.
 - **The profiler doesn't see small functions.** A function of under 40 expressions, or one marked `#[inline]`, is counted in its caller's time, so a hot little helper shows up as its caller.
 
 The toolchain is described in [§17](/spec/17-compiler-architecture-and-toolchain/) of the specification. This is the last page of the tour; the [specification](/spec/) has the rest.
