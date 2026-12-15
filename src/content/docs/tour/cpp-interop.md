@@ -218,14 +218,14 @@ warning[DZ0328]: `load_image` awaits review
 
 Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Each function's doc comment ends with the C declaration it calls. That's what a reviewer checks against, and it's how `dz bind` keeps up with a new version of the library. Run again on a binding that's already there, it keeps everything a person wrote, finding each function by the declaration it names, even one renamed or moved into a method. It writes what the header added to `src/added.dz`, and marks a function whose declaration changed, or that the header dropped, `#[review("…")]` with what it was and is now, so no program calls it until someone has looked.
 
-A binding is a module like any other, published in a repository of its own. raylib's, [`dazzle-lang/raylib`](https://github.com/dazzle-lang/raylib), is that draft partly reviewed, and the examples call raylib through it, as any program can:
+A binding is a module like any other, published in a repository of its own. raylib's, [`dazzle-lang/raylib`](https://github.com/dazzle-lang/raylib), is that draft reviewed whole, and the examples call raylib through it, as any program can:
 
 ```toml
 [dependencies]
-rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.1.0" }
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.2.0" }
 ```
 
-`Image`, `Font`, `Sound`, `Music`, `Wave` and `Shader` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
+`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
 
 ```dz
 let mut image = rl::Image::gen_color(200, 120, rl::DARKBLUE)
@@ -236,14 +236,14 @@ let font = rl::Font::load("DejaVuSans.ttf")
 font.draw_text_ex("Hello", rl::Vector2{ x: 260.0, y: 40.0 }, 32.0, 1.0, rl::GOLD)
 ```
 
-Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check` in the binding's folder lists it.
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check` in the binding's folder lists it.
 
 A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.1.0" }
-gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.1.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.2.0" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.2.0" }
 ```
 
 ## Fetching a library from git
