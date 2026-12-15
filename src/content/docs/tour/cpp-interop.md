@@ -236,11 +236,19 @@ let font = rl::Font::load("DejaVuSans.ttf")
 font.draw_text_ex("Hello", rl::Vector2{ x: 260.0, y: 40.0 }, 32.0, 1.0, rl::GOLD)
 ```
 
-Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check bindings/raylib` lists it.
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check` in the binding's folder lists it.
+
+A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
+
+```toml
+[dependencies]
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.1.0" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.1.0" }
+```
 
 ## Fetching a library from git
 
-A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib binding](https://github.com/dazzle-lang/Dazzle/tree/master/bindings/raylib), the part every system builds; each system's section adds GLFW and its own libraries:
+A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
 
 ```toml
 [cpp.libs.raylib]
