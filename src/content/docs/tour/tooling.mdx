@@ -123,6 +123,20 @@ A normal build leaves tests and benchmarks out. `dz new` starts every project wi
 
 Hover shows how big a type is and where each of its fields sits, as the C compiler lays them out, without building anything. It also says when a pointer is two words, as a pointer to a trait is, and what an `own` field owns.
 
+A doc comment says what a parameter is with `@param` and what a function gives back with `@return`, as C and C++ headers already do:
+
+```dz
+/// The area of a rectangle.
+/// @param w its width
+/// @param h its height
+/// @return how much it covers
+fn area(w: i32, h: i32) -> i32 {
+    return w * h
+}
+```
+
+Hover lays the commands out, and signature help shows the `@param` of the argument you are typing. Typing `///` above a function writes the lines for you, one `@param` per parameter.
+
 After each block's closing brace, a hint says what dies there, in the order it does: `drop snd, tex`, the last declared first, with a `?` on a value a move may have taken. The `dazzle.inlayHints.drops` setting turns these off.
 
 The VS Code extension adds syntax highlighting, run and debug buttons, and debugger views of Dazzle's types. [Install](/start/install/) shows how to set it up.
