@@ -157,6 +157,67 @@ error[DZ0436]: the ownership check cannot follow this: a raw pointer is passed t
   = help: a raw pointer says nothing of what it points at, so the check cannot tell what this call ends; keep a C library's handle in a struct that owns it (an `own ^T` field, freed in its `drop`), call C from its methods, and pass the struct by `&mut` instead (spec §15.2); or put the call in `unsafe { … }` if you vouch for it
 ```
 
+### Generating a binding
+
+You don't have to write a binding from nothing. `dz bind` writes a first draft from the header your project already imports:
+
+```sh
+dz bind rl
+```
+
+That reads `rl = { cpp = "raylib" }` and writes a module to `bindings/rl`. Its `dazzle.toml` carries raylib's recipe, and its source has a function for every one of the header's, with the header's comment. For raylib that is 598 functions. Where the types show a call is safe, the function is a plain call: numbers, enums, structs of numbers, and text raylib doesn't keep.
+
+```dz
+/// Draw text (using default font)
+///
+/// The library's `DrawText`.
+#[main_thread]
+pub fn draw_text(text: &cstr, pos_x: i32, pos_y: i32, font_size: i32, color: Color) {
+    native::DrawText(text, pos_x, pos_y, font_size, color_to_c(color))
+}
+```
+
+`Color`, `Vector2` and raylib's other structs of numbers become the binding's own types, converted at each call, so the binding can give them methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
+
+The other 311 functions take or return a pointer, or a struct holding one, or a callback. The types alone can't show those are safe, so each is set apart under `#[review]`, with what is still to be decided:
+
+```dz
+/// Load image from file into CPU memory (RAM)
+///
+/// The library's `LoadImage`.
+#[review("returns an `Image`, which holds a pointer: who frees it, and with what?")]
+pub fn load_image(file_name: &cstr) -> Image {
+    // return native::LoadImage(file_name)
+    panic!("`load_image` awaits review")
+}
+```
+
+A draft can't pass for a finished binding. A program that calls one of these doesn't compile:
+
+```text
+error[DZ0327]: `load_image` has not been reviewed yet
+  ┌─ src/main.dz:3:19
+  │
+3 │     let img = rl::load_image("hero.png")
+  │                   ^^^^^^^^^^ returns an `Image`, which holds a pointer: who frees it, and with what?
+  │
+  = help: `rl` marks it `#[review]`: what makes it safe to call is not decided yet. Review it there and remove the marker, or call something else (spec §15.2)
+```
+
+And `dz check bindings/rl` gives the binding's author the list of what's left to review, one warning for each function:
+
+```text
+warning[DZ0328]: `load_image` awaits review
+     ┌─ src/rl.dz:3501:8
+     │
+3501 │ pub fn load_image(file_name: &cstr) -> Image {
+     │        ^^^^^^^^^^ a program cannot call this yet
+     │
+     = help: decide what its `#[review]` asks, make the function safe, and remove the marker (spec §15.2)
+```
+
+Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Running `dz bind` again doesn't write over a binding that's already there.
+
 ## Fetching a library from git
 
 A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib):
