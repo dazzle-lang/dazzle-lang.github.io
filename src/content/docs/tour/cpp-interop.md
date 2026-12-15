@@ -218,7 +218,14 @@ warning[DZ0328]: `load_image` awaits review
 
 Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Each function's doc comment ends with the C declaration it calls. That's what a reviewer checks against, and it's how `dz bind` keeps up with a new version of the library. Run again on a binding that's already there, it keeps everything a person wrote, finding each function by the declaration it names, even one renamed or moved into a method. It writes what the header added to `src/added.dz`, and marks a function whose declaration changed, or that the header dropped, `#[review("…")]` with what it was and is now, so no program calls it until someone has looked.
 
-The repository's raylib binding, [`bindings/raylib`](https://github.com/dazzle-lang/Dazzle/tree/master/bindings/raylib), is that draft partly reviewed, and the examples call raylib through it. `Image`, `Font`, `Sound`, `Music`, `Wave` and `Shader` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
+A binding is a module like any other, published in a repository of its own. raylib's, [`dazzle-lang/raylib`](https://github.com/dazzle-lang/raylib), is that draft partly reviewed, and the examples call raylib through it, as any program can:
+
+```toml
+[dependencies]
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.1.0" }
+```
+
+`Image`, `Font`, `Sound`, `Music`, `Wave` and `Shader` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
 
 ```dz
 let mut image = rl::Image::gen_color(200, 120, rl::DARKBLUE)
