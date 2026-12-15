@@ -38,7 +38,7 @@ The [release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.4.0) h
 
 ## Next: 0.5
 
-**Games in a browser.** `dz build --target web` builds a game written for the desktop into a web page, through Emscripten, from the same source, and `dz run --target web` opens it in a browser. Breakout plays there, and threads run there too, on the browser's Web Workers; the roguelike is next. Alongside it: the roguelike finished at ten thousand lines, what the specification's rewrite found and what keeps it and the compiler in step, fixes for safe code that the compiler accepts and that does the wrong thing, what 0.4 decided and did not build, and speed. [The roadmap](/project/roadmap/) shows each part and where it stands.
+**Games in a browser.** `dz build --target web` builds a game written for the desktop into a web page, through Emscripten, from the same source, and `dz run --target web` opens it in a browser. Breakout plays there, and so does the roguelike, ten thousand lines with its saves, its hall of fame and its eight games side by side on the browser's Web Workers. Alongside it: the roguelike finished at ten thousand lines, what the specification's rewrite found and what keeps it and the compiler in step, fixes for safe code that the compiler accepts and that does the wrong thing, what 0.4 decided and did not build, and speed. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
