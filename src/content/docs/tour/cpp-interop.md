@@ -118,6 +118,45 @@ Two more entries let the recipe say what a C header can't:
 
 The compiler also checks what the header itself says. Passing `null` where the header marks a pointer `nonnull` is an error. A library's functions run on the main thread unless its recipe says they are `thread_safe`, since many, like raylib's and SDL's, must; [Threads](/tour/threads/) explains why.
 
+## Wrapping a library that hands out handles
+
+Some libraries hand out handles and take them back: SDL's windows, ImGui's contexts, a physics world's bodies. Each library has its own rules for a handle's life: which call makes it, which frees it, and what you may do with it in between. A recipe can't list all of that, so a library like this gets a **binding**: a Dazzle module, written once, that wraps each handle in a struct that owns it. Programs use the binding, not the library.
+
+```dz
+pub struct Window {
+    handle: own ^mut sdl::SDL_Window = null
+}
+
+impl Window {
+    pub fn new(title: String, width: i32, height: i32) -> Window {
+        return Window{ handle: unsafe { sdl::SDL_CreateWindow(title, width, height, 0) } }
+    }
+
+    pub fn show(&mut self) {
+        sdl::SDL_ShowWindow(handle)
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        sdl::SDL_DestroyWindow(handle)
+    }
+}
+```
+
+The `own` field says the struct frees the pointer, and its `drop` does. Taking ownership of a pointer C made is the one `unsafe` in the binding: that is where its author vouches for what the library does. The rest is safe. A `Window` has one owner, is destroyed once, and can't be used after. Your code passes `&mut window` to its own functions, and the binding's methods call SDL.
+
+Passing the raw pointer through your own functions instead doesn't work, because a raw pointer says nothing of what it points at:
+
+```text
+error[DZ0436]: the ownership check cannot follow this: a raw pointer is passed to a function that kills through it
+  │
+7 │     start(h)
+  │     ^^^^^^^^ not followed
+  │
+  = help: a raw pointer says nothing of what it points at, so the check cannot tell what this call ends; keep a C library's handle in a struct that owns it (an `own ^T` field, freed in its `drop`), call C from its methods, and pass the struct by `&mut` instead (spec §15.2); or put the call in `unsafe { … }` if you vouch for it
+```
+
 ## Fetching a library from git
 
 A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib):
