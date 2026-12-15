@@ -218,17 +218,30 @@ warning[DZ0328]: `load_image` awaits review
 
 Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Running `dz bind` again doesn't write over a binding that's already there.
 
+The repository's raylib binding, [`bindings/raylib`](https://github.com/dazzle-lang/Dazzle/tree/master/bindings/raylib), is that draft partly reviewed, and the examples call raylib through it. `Image`, `Font`, `Sound`, `Music`, `Wave` and `Shader` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
+
+```dz
+let mut image = rl::Image::gen_color(200, 120, rl::DARKBLUE)
+image.draw_circle(140, 60, 30, rl::GREEN)
+image.flip_horizontal()
+let texture = image.texture()
+let font = rl::Font::load("DejaVuSans.ttf")
+font.draw_text_ex("Hello", rl::Vector2{ x: 260.0, y: 40.0 }, 32.0, 1.0, rl::GOLD)
+```
+
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check bindings/raylib` lists it.
+
 ## Fetching a library from git
 
-A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib):
+A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib binding](https://github.com/dazzle-lang/Dazzle/tree/master/bindings/raylib), the part every system builds; each system's section adds GLFW and its own libraries:
 
 ```toml
 [cpp.libs.raylib]
 git          = "https://github.com/raysan5/raylib"
 version      = "6.0"
 root         = "src"
-sources      = ["*.c"]
-include_dirs = [".", "external/glfw/include"]
+sources      = ["rcore.c", "rshapes.c", "rtextures.c", "rtext.c", "rmodels.c", "raudio.c"]
+include_dirs = ["."]
 import       = ["raylib.h"]
 keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadMusicStreamFromMemory"]
 ```
