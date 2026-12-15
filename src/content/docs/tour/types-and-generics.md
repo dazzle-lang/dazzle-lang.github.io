@@ -50,6 +50,18 @@ struct Point {
 let p = Point{ x: 3 }       // p.y is 0
 ```
 
+Where the compiler already knows which struct is wanted, a parameter's type, a `return` or a typed `let`, the literal can leave the name out and start with a dot. Its fields may be named or in order, and a constant of that struct is `.NAME`:
+
+```dz
+fn draw_at(p: Point) { … }
+
+draw_at(.{ x: 10, y: 20 })
+draw_at(.{10, 20})
+let start: Point = .ORIGIN       // Point::ORIGIN
+```
+
+With nothing to say which struct, `let p = .{1, 2}`, it is an error that asks for the name.
+
 A field with no `= …` takes its type's default: 0 for a number, an empty `List` or `String`. A local declared without a value gets the defaults too, so `let origin: Point` is the point (0, 0). There is no uninitialised memory anywhere in Dazzle, so the C++ bug of reading a variable nobody set can't happen.
 
 The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
@@ -151,6 +163,24 @@ enum Color { Red  Green = 5  Blue }
 let c = Color::Blue
 println!("{} {}", c.name(), c as i32)       // prints Blue 6
 ```
+
+Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)` gives a `Color?`.
+
+C's flags are numbers that hold several names at once. `#[flags]` on an enum makes it one of those, each variant a bit, and `.{ … }` lists the ones a value holds:
+
+```dz
+#[flags]
+enum Window : u32 {
+    Resizable = 0x4
+    Vsync = 0x40
+}
+
+let mut w: Window = .{ .Resizable, .Vsync }
+w.remove(.Resizable)
+if w.has(.Vsync) { … }
+```
+
+A set of flags has no `switch`, since a value may be several flags that no case names, and a variant that is not a single bit is an error. Any number converts to one with `as`, which is how a value C returns becomes one.
 
 ## Traits
 

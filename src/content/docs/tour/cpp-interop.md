@@ -222,28 +222,30 @@ A binding is a module like any other, published in a repository of its own. rayl
 
 ```toml
 [dependencies]
-rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.2.0" }
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.0" }
 ```
 
 `Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
 
 ```dz
-let mut image = rl::Image::gen_color(200, 120, rl::DARKBLUE)
-image.draw_circle(140, 60, 30, rl::GREEN)
+let mut image = rl::Image::gen_color(200, 120, .DARKBLUE)
+image.draw_circle(140, 60, 30, .GREEN)
 image.flip_horizontal()
 let texture = image.texture()
 let font = rl::Font::load("DejaVuSans.ttf")
-font.draw_text_ex("Hello", rl::Vector2{ x: 260.0, y: 40.0 }, 32.0, 1.0, rl::GOLD)
+font.draw_text_ex("Hello", .{ x: 260.0, y: 40.0 }, 32.0, 1.0, .GOLD)
 ```
 
-Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. What is left, such as a sound alias that must not outlive the sound it shares samples with, is still set apart, and `dz check` in the binding's folder lists it.
+raylib's enums are its parameters' types, so a key is `.KEY_LEFT`, and its window flags are a `#[flags]` enum: `rl::is_key_down(.KEY_LEFT)`, `rl::set_config_flags(.{ .FLAG_VSYNC_HINT, .FLAG_WINDOW_RESIZABLE })`.
+
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle.
 
 A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.2.0" }
-gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.2.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.0" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.0" }
 ```
 
 ## Fetching a library from git
