@@ -255,7 +255,7 @@ A binding needn't draw anything. [`dazzle-lang/cgltf`](https://github.com/dazzle
 ```toml
 [dependencies]
 rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
-gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.0" }
+gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.1" }
 ```
 
 ## Fetching a library from git
