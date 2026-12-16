@@ -109,7 +109,7 @@ src/main.dz:2:21: List<String>  region: `main`; drop skipped
 src/main.dz:3:16: String  region: `main`; drop skipped
 ```
 
-(The string is long on purpose. A string of 15 bytes or fewer is stored inside the `String` itself and allocates nothing.)
+(The string is long on purpose. A string of 15 bytes or fewer, on a 64-bit target, is stored inside the `String` itself and allocates nothing.)
 
 Across a call, the compiler doesn't look inside the function. It reads the function's first line, as it does for `kills`.
 
