@@ -185,7 +185,7 @@ The generated C carries `#line` directives that point back at your `.dz` files, 
 
 `--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
 
-## A game's files
+## Shipping a game
 
 A game names the files and folders it reads in its manifest, and reads them at those paths on every target:
 
@@ -199,6 +199,15 @@ let level = File::read_text(&Path("assets/levels/1.txt")) or return
 ```
 
 A desktop build copies them beside the program, so `build/c/bin/` is the whole game, ready to zip: after every build only what changed is copied, and what the project no longer has is taken away, while what the game wrote there itself, its saves, stays. A program that names `files` starts in its own folder, so `assets/` is found however it is started, by `dz run`, a double click, a shortcut or a terminal anywhere. One that names none starts where it was started, as a tool reading the paths it is given must. A file can also be part of the program itself, with `#load_bytes("../assets/icon.png")`: nothing to copy, but every byte of it is compiled into the program each time its module is.
+
+On Windows a game opens no console beside its window when its manifest says so:
+
+```toml
+[build.target.windows]
+console = false
+```
+
+Started from Explorer it opens its window and nothing else, and if it panics, the message is shown in a message box rather than lost. `dz run` still shows what it prints, since it hands the game its terminal.
 
 ## A game in a browser
 
