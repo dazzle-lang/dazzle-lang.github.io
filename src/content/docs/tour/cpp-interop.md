@@ -222,7 +222,7 @@ A binding is a module like any other, published in a repository of its own. rayl
 
 ```toml
 [dependencies]
-rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.1" }
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
 ```
 
 `Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
@@ -236,16 +236,18 @@ let font = rl::Font::load("DejaVuSans.ttf")
 font.draw_text_ex("Hello", .{ x: 260.0, y: 40.0 }, 32.0, 1.0, .GOLD)
 ```
 
+raylib compiles three more headers into itself, and the binding covers them too. raymath is the vectors', matrices' and quaternions' methods and operators, `v.normalized()`, `Matrix::look_at(…)`, `q.slerp(r, t)`, `m * v`; rcamera is `Camera3D`'s, `camera.yaw(angle, true)`; and rlgl, raylib's layer over OpenGL, is `rl::gl_begin(.TRIANGLES)`, `rl::gl_push_matrix()` and the rest. Every field of raylib's structs a C program reads or writes is reached too, a mesh's vertices, a model's bones, a font's texture, each through a method that checks what it is given.
+
 raylib's enums are the binding's own, and its parameters' types. Their variants drop the prefix raylib gives them, so a key is `.LEFT`, not `KEY_LEFT`, and the window flags are a `#[flags]` enum: `rl::is_key_down(.LEFT)`, `rl::set_config_flags(.{ .VSYNC_HINT, .WINDOW_RESIZABLE })`. A number raylib hands back is checked with `from_value`, `rl::KeyboardKey::from_value(rl::get_key_pressed())`, which is `none` for a key the enum doesn't name. The binding exports nothing of the header, so a program reaches raylib through it alone.
 
-Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle.
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle. Two were bugs in raylib 6.0 itself: `IsModelValid` reads past a skinned mesh's buffer ids, and `UnloadModel` leaks a model's pose. The binding checks the one in Dazzle and frees the other itself.
 
 A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its enums are its own too: a control returns a `gui::Result`, so `gui::button(rect, "Save") == .PRESSED`, an icon is a `gui::Icon`, `.FILE_SAVE`, and each control's style has its own setter, `gui::set_slider_style(.WIDTH, 24)`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.1" }
-gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.1" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.3" }
 ```
 
 ## Fetching a library from git
