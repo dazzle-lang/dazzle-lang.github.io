@@ -66,6 +66,24 @@ A field with no `= …` takes its type's default: 0 for a number, an empty `List
 
 The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
 
+## Arguments by name
+
+A call can name its arguments the way a struct literal names its fields. Those passed by position come first, then those passed by name, in any order, and a parameter with a default can be left out wherever it is:
+
+```dz
+fn rect(x: i32, y: i32, w: i32 = 10, h: i32 = 20, color: Color = WHITE) { … }
+
+rect(1, 2)                       // w, h and color take their defaults
+rect(1, 2, h: 5)                 // w still takes its default
+rect(y: 2, x: 1, color: RED)
+```
+
+It's most useful against C functions that take many numbers in a row, where swapping two still compiles: `draw_rectangle(x, y, width: 50, height: 20, color: RED)`. Naming is the caller's choice, and a call written by position stays as it is.
+
+The arguments run in the order you write them, and the compiler checks moves in that order too, so `join(b: s.clone(), a: s)` copies `s` before it moves it. A name the function doesn't have, or a parameter given twice, is an error. Through a trait, a method's parameters have the trait's names; called on the type itself, they have the names its `impl` gives them. A function value or a closure has no names, so pass its arguments by position.
+
+The names of a public function's parameters are part of what it promises: renaming one breaks a caller that names it.
+
 ## Private by default
 
 A field without `pub` is private. Only the struct's own methods can read or change it, and that is checked by the compiler:
