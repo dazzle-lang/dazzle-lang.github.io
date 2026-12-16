@@ -250,6 +250,14 @@ rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
 gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.3" }
 ```
 
+A binding needn't draw anything. [`dazzle-lang/cgltf`](https://github.com/dazzle-lang/cgltf) is cgltf, the glTF 2.0 reader in one header, which reads a scene made in Blender object by object: `gltf::Asset::load("level.glb")`, then `level.find_node("Door")`, a node's `world_transform()` as `std`'s `Mat4`, its mesh's `positions()` and `bounds()`, and the object's custom properties, `node.extras().number("health")`. Its nodes, meshes and materials are views of the asset, which they can't outlive. raylib compiles its own copy of cgltf into itself, so the binding's recipe renames cgltf's functions with defines that reach its source and its header alike, and a program uses both:
+
+```toml
+[dependencies]
+rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.0" }
+```
+
 ## Fetching a library from git
 
 A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
