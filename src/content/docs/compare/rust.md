@@ -30,9 +30,9 @@ In short:
 | References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
 | Memory | The global allocator; per-collection allocators are not stable yet | **Chosen by the compiler**: the function's region when that is safe, otherwise the heap. No code names an allocator |
 | Threads | `Send` and `Sync`; `Arc` to share between threads | `Send` and `Share`; `parallel` loops and blocks; no `Arc`: `parallel` code may share an `Rc` |
-| Raw pointers | `unsafe` to dereference | The same: `^T` is read or written inside `unsafe` |
+| Raw pointers | `unsafe` to dereference; since edition 2024, an `unsafe fn`'s body warns on an unsafe operation outside a block of its own | The same: `^T` is read or written inside `unsafe`, and an `unsafe fn`'s body is checked like any other, so each unsafe operation in it needs its own block (an error, not a warning) |
 | Integer overflow | Panics in debug builds, wraps in release | Wraps in every build; division by zero panics in every build |
-| Errors | `Result<T, E>`, `?`, and an error type per library | `!->` on the signature and one `or` clause; one `Error` type, 32 bytes, which never allocates |
+| Errors | `Result<T, E>`, `?`, and an error type per library | `!->` on the signature and one `or` clause; one `Error` type, 40 bytes, whose message is a `String` placed where the caller keeps the error |
 | Absence | `Option<T>` | `T?`, handled by the same `or` clause |
 | Copies | `Copy` is bitwise; `Clone` is explicit | Plain data copies; everything else moves, and `a.clone()` copies |
 | Inheritance | None | Single struct inheritance with `virtual` and `override`, opt-in |

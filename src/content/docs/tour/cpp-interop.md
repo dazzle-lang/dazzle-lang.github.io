@@ -76,7 +76,9 @@ What has no Dazzle form yet, such as a macro that takes arguments, is left out r
 
 Reading a header only tells the compiler what exists. Whether a call is safe depends on what it hands to C.
 
-A function that takes only values is always safe to call: numbers, enums, a string, a struct with no pointer in it, or a handle. None of them can give C a pointer into your program's memory. `clamp` and `midpoint` are like this, and so is most of raylib.
+A function that takes only values is always safe to call: numbers, enums, a struct with no pointer in it, or a handle. None of them can give C a pointer into your program's memory. `clamp` and `midpoint` are like this, and so is most of raylib.
+
+A string is a pointer to its text, and C may keep it after the call. Text that lasts as long as the program, such as a literal, is always safe to pass. Text from a `String`, such as what `format!` makes, needs `unsafe` where it is passed, until the recipe says with `keeps` which functions keep a pointer.
 
 A function that takes a pointer to your memory is different. C could keep that pointer after the call returns, and nothing would tell Dazzle when the memory it points at is freed. So by default the call is refused outside `unsafe`:
 
@@ -116,19 +118,162 @@ Two more entries let the recipe say what a C header can't:
 
 The compiler also checks what the header itself says. Passing `null` where the header marks a pointer `nonnull` is an error. A library's functions run on the main thread unless its recipe says they are `thread_safe`, since many, like raylib's and SDL's, must; [Threads](/tour/threads/) explains why.
 
+## Wrapping a library that hands out handles
+
+Some libraries hand out handles and take them back: SDL's windows, ImGui's contexts, a physics world's bodies. Each library has its own rules for a handle's life: which call makes it, which frees it, and what you may do with it in between. A recipe can't list all of that, so a library like this gets a **binding**: a Dazzle module, written once, that wraps each handle in a struct that owns it. Programs use the binding, not the library.
+
+```dz
+pub struct Window {
+    handle: own ^mut sdl::SDL_Window = null
+}
+
+impl Window {
+    pub fn new(title: String, width: i32, height: i32) -> Window {
+        return Window{ handle: unsafe { sdl::SDL_CreateWindow(title, width, height, 0) } }
+    }
+
+    pub fn show(&mut self) {
+        sdl::SDL_ShowWindow(handle)
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        sdl::SDL_DestroyWindow(handle)
+    }
+}
+```
+
+The `own` field says the struct frees the pointer, and its `drop` does. Taking ownership of a pointer C made is the one `unsafe` in the binding: that is where its author vouches for what the library does. The rest is safe. A `Window` has one owner, is destroyed once, and can't be used after. Your code passes `&mut window` to its own functions, and the binding's methods call SDL.
+
+Passing the raw pointer through your own functions instead doesn't work, because a raw pointer says nothing of what it points at:
+
+```text
+error[DZ0436]: the ownership check cannot follow this: a raw pointer is passed to a function that kills through it
+  │
+7 │     start(h)
+  │     ^^^^^^^^ not followed
+  │
+  = help: a raw pointer says nothing of what it points at, so the check cannot tell what this call ends; keep a C library's handle in a struct that owns it (an `own ^T` field, freed in its `drop`), call C from its methods, and pass the struct by `&mut` instead (spec §15.2); or put the call in `unsafe { … }` if you vouch for it
+```
+
+### Generating a binding
+
+You don't have to write a binding from nothing. `dz bind` writes a first draft from the header your project already imports:
+
+```sh
+dz bind rl
+```
+
+That reads `rl = { cpp = "raylib" }` and writes a module to `bindings/rl`. Its `dazzle.toml` carries raylib's recipe, and its source has a function for every one of the header's, with the header's comment. For raylib that is 598 functions. Where the types show a call is safe, the function is a plain call: numbers, enums, structs of numbers, and text raylib doesn't keep.
+
+```dz
+/// Draw text (using default font)
+///
+/// The library's `DrawText`: `void DrawText(const char *text, int posX, int posY, int fontSize, Color color)`.
+#[main_thread]
+pub fn draw_text(text: &cstr, pos_x: i32, pos_y: i32, font_size: i32, color: Color) {
+    native::DrawText(text, pos_x, pos_y, font_size, color_to_c(color))
+}
+```
+
+`Color`, `Vector2` and raylib's other structs of numbers become the binding's own types, converted at each call, so the binding can give them methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
+
+The other 311 functions take or return a pointer, or a struct holding one, or a callback. The types alone can't show those are safe, so each is set apart under `#[review]`, with what is still to be decided:
+
+```dz
+/// Load image from file into CPU memory (RAM)
+///
+/// The library's `LoadImage`: `Image LoadImage(const char *fileName)`.
+#[review("returns an `Image`, which holds a pointer: who frees it, and with what?")]
+pub fn load_image(file_name: &cstr) -> Image {
+    // return native::LoadImage(file_name)
+    panic!("`load_image` awaits review")
+}
+```
+
+A draft can't pass for a finished binding. A program that calls one of these doesn't compile:
+
+```text
+error[DZ0327]: `load_image` has not been reviewed yet
+  ┌─ src/main.dz:3:19
+  │
+3 │     let img = rl::load_image("hero.png")
+  │                   ^^^^^^^^^^ returns an `Image`, which holds a pointer: who frees it, and with what?
+  │
+  = help: `rl` marks it `#[review]`: what makes it safe to call is not decided yet. Review it there and remove the marker, or call something else (spec §15.2)
+```
+
+And `dz check bindings/rl` gives the binding's author the list of what's left to review, one warning for each function:
+
+```text
+warning[DZ0328]: `load_image` awaits review
+     ┌─ src/rl.dz:3501:8
+     │
+3501 │ pub fn load_image(file_name: &cstr) -> Image {
+     │        ^^^^^^^^^^ a program cannot call this yet
+     │
+     = help: decide what its `#[review]` asks, make the function safe, and remove the marker (spec §15.2)
+```
+
+Reviewing `load_image` means making `Image` a struct that owns its pixels and frees them in `drop` with `UnloadImage`, the way `Window` does above. The draft groups the set-apart functions by the type they touch, so all of `Image`'s are in one place. Names only make suggestions, such as that `UnloadImage` looks like `Image`'s `drop`. They never decide what's safe. Each function's doc comment ends with the C declaration it calls. That's what a reviewer checks against, and it's how `dz bind` keeps up with a new version of the library. Run again on a binding that's already there, it keeps everything a person wrote, finding each function by the declaration it names, even one renamed or moved into a method. It writes what the header added to `src/added.dz`, and marks a function whose declaration changed, or that the header dropped, `#[review("…")]` with what it was and is now, so no program calls it until someone has looked. What a binding leaves out on purpose it says in a comment, ``// Not bound: `rlglInit`, `rlglClose`: why.``, the same form the draft uses for a function that takes a `va_list`, and a later run leaves those out too.
+
+A binding is a module like any other, published in a repository of its own. raylib's, [`dazzle-lang/raylib`](https://github.com/dazzle-lang/raylib), is that draft reviewed whole, and the examples call raylib through it, as any program can:
+
+```toml
+[dependencies]
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+```
+
+`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
+
+```dz
+let mut image = rl::Image::gen_color(200, 120, .DARKBLUE)
+image.draw_circle(140, 60, 30, .GREEN)
+image.flip_horizontal()
+let texture = image.texture()
+let font = rl::Font::load("DejaVuSans.ttf")
+font.draw_text_ex("Hello", .{ x: 260.0, y: 40.0 }, 32.0, 1.0, .GOLD)
+```
+
+raylib compiles three more headers into itself, and the binding covers them too. raymath is the vectors', matrices' and quaternions' methods and operators, `v.normalized()`, `Matrix::look_at(…)`, `q.slerp(r, t)`, `m * v`; rcamera is `Camera3D`'s, `camera.yaw(angle, true)`; and rlgl, raylib's layer over OpenGL, is `rl::gl_begin(.TRIANGLES)`, `rl::gl_push_matrix()` and the rest. Every field of raylib's structs a C program reads or writes is reached too, a mesh's vertices, a model's bones, a font's texture, each through a method that checks what it is given.
+
+raylib's enums are the binding's own, and its parameters' types. Their variants drop the prefix raylib gives them, so a key is `.LEFT`, not `KEY_LEFT`, and the window flags are a `#[flags]` enum: `rl::is_key_down(.LEFT)`, `rl::set_config_flags(.{ .VSYNC_HINT, .WINDOW_RESIZABLE })`. A number raylib hands back is checked with `from_value`, `rl::KeyboardKey::from_value(rl::get_key_pressed())`, which is `none` for a key the enum doesn't name. The binding exports nothing of the header, so a program reaches raylib through it alone.
+
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle. Two were bugs in raylib 6.0 itself: `IsModelValid` reads past a skinned mesh's buffer ids, and `UnloadModel` leaks a model's pose. The binding checks the one in Dazzle and frees the other itself.
+
+A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its enums are its own too: a control returns a `gui::Result`, so `gui::button(rect, "Save") == .PRESSED`, an icon is a `gui::Icon`, `.FILE_SAVE`, and each control's style has its own setter, `gui::set_slider_style(.WIDTH, 24)`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
+
+```toml
+[dependencies]
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.3" }
+```
+
+A binding needn't draw anything. [`dazzle-lang/cgltf`](https://github.com/dazzle-lang/cgltf) is cgltf, the glTF 2.0 reader in one header, which reads a scene made in Blender object by object: `gltf::Asset::load("level.glb")`, then `level.find_node("Door")`, a node's `world_transform()` as `std`'s `Mat4`, its mesh's `positions()` and `bounds()`, and the object's custom properties, `node.extras().number("health")`. Its nodes, meshes and materials are views of the asset, which they can't outlive. raylib compiles its own copy of cgltf into itself, so the binding's recipe renames cgltf's functions with defines that reach its source and its header alike, and a program uses both:
+
+```toml
+[dependencies]
+rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.1" }
+```
+
 ## Fetching a library from git
 
-A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the repository's [raylib example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/raylib):
+A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
 
 ```toml
 [cpp.libs.raylib]
 git          = "https://github.com/raysan5/raylib"
 version      = "6.0"
 root         = "src"
-sources      = ["*.c"]
-include_dirs = [".", "external/glfw/include"]
+sources      = ["rcore.c", "rshapes.c", "rtextures.c", "rtext.c", "rmodels.c", "raudio.c"]
+include_dirs = ["."]
 import       = ["raylib.h"]
+keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadMusicStreamFromMemory"]
 ```
+
+The `keeps` line is raylib's documentation written down: those four functions hold on to a pointer they are given, such as the window title, and the rest do not. Every other call is then safe, and the four stay safe with text that lasts as long as the program, so `InitWindow(800, 450, "Dazzle")` needs nothing.
 
 The first build writes the exact commit it fetched into `dazzle.lock`. Check that file in, and every machine builds the same raylib:
 
@@ -138,10 +283,11 @@ git = [
 ]
 ```
 
-The example then calls raylib with no `unsafe` anywhere, since its drawing functions take only values:
+Calls to raylib then need no `unsafe`, text made at run time included:
 
 ```dz
 rl::DrawCircleV(rl::GetMousePosition(), 8, rl::MAROON)
+rl::DrawText(format!("Score {}", score), 10, 10, 20, rl::DARKGRAY)
 ```
 
 A larger library with its own CMake build, such as SDL, names that build instead of its source files, and `dz` runs CMake for it. `dz fetch` builds every library a project uses ahead of time, since the first build of a large one can take minutes.

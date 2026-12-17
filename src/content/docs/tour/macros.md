@@ -19,7 +19,11 @@ A macro is declared with `macro`, its name, and the kind of code it stands for. 
 ```dz
 macro max -> expr {
     pattern { ( $a: expr , $b: expr ) }
-    expand { if $a > $b { $a } else { $b } }
+    expand {
+        let a = $a
+        let b = $b
+        if a > b { a } else { b }
+    }
 }
 ```
 
@@ -29,9 +33,11 @@ You call it with a `!` after its name:
 println!("{}", max!(3, 7))          // prints 7
 ```
 
-`$a: expr` is a **capture**. It reads like a parameter: a name, then what it matches, here any expression. Every other token in the pattern, like `(` and `,`, has to be there exactly as written. In `expand`, `$a` puts back the code that was captured.
+`$a: expr` is a **capture**. It reads like a parameter: a name, then what it matches, here any expression. Every other token in the pattern, like `(` and `,`, has to be there exactly as written. In `expand`, `$a` puts back the code that was captured, exactly as it was written.
 
-A capture can match an expression (`expr`), a name (`ident`), a `type`, a `literal` such as a number or a string, one statement (`stmt`), a `{ … }` `block`, the statements inside a block (`code`), or one declaration (`decl`). Each one is read by the compiler's ordinary parser. So a type you pass to a macro gets the same error messages and the same completion as a type written anywhere else.
+So a capture written twice runs twice: `if $a > $b { $a } else { $b }` would call `roll()` twice in `max!(roll(), 1)`. That is why `max!` binds each capture once with `let`. An expression macro may start with `let`s, and its last expression is its value, as in any `{ … }` block used as a value: `let total = { let base = price * count; base + base / 10 }`. The `a` and `b` belong to the macro, so `max!(a, 7)` still reads your own `a` (see hygiene, below).
+
+A capture can match an expression (`expr`), a name (`ident`), a `type`, a `literal` such as a number or a string, one statement (`stmt`), a `{ … }` `block`, the statements inside a block (`code`), or one declaration (`decl`). Each one is read by the compiler's ordinary parser. So a type you pass to a macro gets the same error messages and the same completion as a type written anywhere else. Between the captures, the editor completes the words of the macro's pattern that may come next where you are typing.
 
 ## Repeating parts
 
@@ -186,6 +192,6 @@ Macros are also expanded early: after a file is parsed, before any name in it is
 - **No code runs at compile time.** A macro rearranges the code it is given, but it can't compute anything, such as filling a lookup table in a loop. Generic code covers what changes by type ([Types and generics](/tour/types-and-generics/)), `#if` covers build settings, and `#load` brings in data.
 - **A macro can't ask about a type.** It can't be given a type `T` and loop over its fields. A macro that writes code for each field has to be given the struct's declaration itself, and read the fields from that.
 - **Names can't be glued together.** Every name a macro declares is either written in it or passed to it, so there is no way to build `get_hp` out of `get_` and `hp`.
-- **A capture is copied, not evaluated once.** `max!` writes `$a` twice, so `max!(roll(), 1)` may call `roll()` twice. When that matters, write a function instead.
+- **A capture is code, not a value.** If a macro writes it twice, it runs twice, as in C's and Rust's macros. Bind it once with `let`, as `max!` does, or `let a = &$a` to only read it.
 
 The rules are in [§12 Metaprogramming](/spec/12-metaprogramming/), with hygiene in [§12.4](/spec/12-metaprogramming/#124-hygiene) and format strings in [§12.9](/spec/12-metaprogramming/#129-format-strings). Next: [the standard library](/tour/standard-library/).

@@ -121,6 +121,24 @@ A normal build leaves tests and benchmarks out. `dz new` starts every project wi
 
 `dz lsp` is a language server. It gives any editor that speaks the protocol errors as you type, hover, go to definition, find references, rename, completion, signature help and inlay hints. It is not a second implementation: it runs the same code as `dz check`, so it never disagrees with the compiler. It keeps working on half-typed code, because Dazzle's parser never gives up on a file.
 
+Hover shows how big a type is and where each of its fields sits, as the C compiler lays them out, without building anything. It also says when a pointer is two words, as a pointer to a trait is, and what an `own` field owns.
+
+A doc comment says what a parameter is with `@param` and what a function gives back with `@return`, as C and C++ headers already do:
+
+```dz
+/// The area of a rectangle.
+/// @param w its width
+/// @param h its height
+/// @return how much it covers
+fn area(w: i32, h: i32) -> i32 {
+    return w * h
+}
+```
+
+Hover lays the commands out, and signature help shows the `@param` of the argument you are typing. Typing `///` above a function writes the lines for you, one `@param` per parameter.
+
+After each block's closing brace, a hint says what dies there, in the order it does: `drop snd, tex`, the last declared first, with a `?` on a value a move may have taken. The `dazzle.inlayHints.drops` setting turns these off.
+
 The VS Code extension adds syntax highlighting, run and debug buttons, and debugger views of Dazzle's types. [Install](/start/install/) shows how to set it up.
 
 What the language server knows can also be asked from a shell, which is how a [coding agent](/start/agents/) works with Dazzle:
@@ -163,14 +181,51 @@ This program built a list of 300,000 strings and sorted it, so most of its time 
 
 ## Debugging and release builds
 
-The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
+The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
 
 `--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
+
+## Shipping a game
+
+A game names the files and folders it reads in its manifest, and reads them at those paths on every target:
+
+```toml
+[build]
+files = ["assets"]
+```
+
+```dz
+let level = File::read_text(&Path("assets/levels/1.txt")) or return
+```
+
+A desktop build copies them beside the program, so `build/c/bin/` is the whole game, ready to zip: after every build only what changed is copied, and what the project no longer has is taken away, while what the game wrote there itself, its saves, stays. A program that names `files` starts in its own folder, so `assets/` is found however it is started, by `dz run`, a double click, a shortcut or a terminal anywhere. One that names none starts where it was started, as a tool reading the paths it is given must. A file can also be part of the program itself, with `#load_bytes("../assets/icon.png")`: nothing to copy, but every byte of it is compiled into the program each time its module is.
+
+On Windows a game opens no console beside its window when its manifest says so:
+
+```toml
+[build.target.windows]
+console = false
+```
+
+Started from Explorer it opens its window and nothing else, and if it panics, the message is shown in a message box rather than lost. `dz run` still shows what it prints, since it hands the game its terminal.
+
+## A game in a browser
+
+`--target web` builds the same program for a browser, through [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), which you install once; `dz` finds its `emcc` on the `PATH` or through `EMSDK`, and says how to install it when it cannot.
+
+```sh
+dz build --target web     # build/web/: index.html, breakout.js and breakout.wasm
+dz run --target web       # serve that folder on localhost and open it in a browser
+```
+
+A game's `while !WindowShouldClose()` loop needs no change: the build lets the browser draw between frames, through Emscripten's Asyncify. A game that hands the browser its frame function itself, under `#if OS_WEB`, turns that off with `asyncify = false` in its manifest's `[build.target.web]`, for a smaller and faster page. What changes is the C library's recipe, whose `target.web` table builds it for the web: raylib takes `PLATFORM_WEB`, OpenGL ES 2 and Emscripten's own GLFW. `#if OS_WEB` chooses what only the web does, and `#if POINTER_32` what depends on its 32-bit `usize`. A project that is a web game says `target = "web"` in its manifest's `[build]`, so `dz run` and the editor's F5 build for the browser with nothing typed. Files work as on the desktop: what `files` names is packed beside the page, which shows a bar of how much has come while it downloads, before the game starts, and whatever the game writes, its saves, is kept in the browser and there on the next visit. Threads work too, on the browser's Web Workers: a game that starts one needs its page served with two headers, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, which `dz run --target web` sends and itch.io sends when its "SharedArrayBuffer support" option is ticked. Served without them, the page says so instead of starting. A game that starts no thread is built without them and runs on any host. A browser keeps some keys for itself whatever the page does, F5 among them, which reloads it: a game meant for the browser saves with a letter, not a function key. The folder `build/web/` is the whole game, ready for any web server: its page is `index.html`, the game's canvas and nothing else, so for itch.io you zip the folder and upload it as it is.
 
 ## What this costs
 
 - **`dz fix` only does what is certain.** If a fix leads to a new error, that one is yours. Turning `auto p` into `let p` is safe, but if the code then changes `p`, the compiler asks for `let mut p`, and `dz fix` leaves that choice to you.
 - **The format is not yours to tune.** Two settings is all a project gets. That is the point, but a team with a house style has to give it up.
+- **A web build is larger and slower than it has to be, unless you write the frame loop the browser's way.** Letting a loop that never returns hand the browser its frames rewrites every function that can reach one, about a fifth more code for a small program; `asyncify = false` takes that back, for a game that hands the browser its frame itself. A web build is not yet optimised across modules.
+- **A web game with threads needs a host that isolates its page.** GitHub Pages cannot send the two headers, so a game that starts a thread cannot be put there. A page also has a fixed number of threads, four more than the machine's cores, and starting one past them stops the program.
 - **The profiler doesn't see small functions.** A function of under 40 expressions, or one marked `#[inline]`, is counted in its caller's time, so a hot little helper shows up as its caller.
 
 The toolchain is described in [§17](/spec/17-compiler-architecture-and-toolchain/) of the specification. This is the last page of the tour; the [specification](/spec/) has the rest.

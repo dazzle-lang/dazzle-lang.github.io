@@ -33,16 +33,16 @@ cd hello
 dz run
 ```
 
-A release holds `dz` and, on Linux and Windows, the libclang it reads C and C++ headers with, so nothing else from LLVM needs to be installed. Releases are built for Linux on x86-64 and ARM64 (glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35 and later), macOS on Apple silicon, and Windows on x86-64. On anything else, [build from source](#build-from-source).
+A release holds `dz` and the libclang it reads C and C++ headers with, so nothing else from LLVM needs to be installed. Releases are built for Linux on x86-64 and ARM64 (glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35 and later), macOS on Apple silicon, and Windows on x86-64. On anything else, [build from source](#build-from-source).
 
 The installer reads three settings from the environment: `DAZZLE_HOME`, where to install; `DAZZLE_VERSION`, a release tag such as `v0.4.1` rather than the latest; and `DAZZLE_NO_MODIFY_PATH=1`, to leave your shell's startup files or your Windows `PATH` alone.
 
 ## A C compiler
 
-`dz` writes C and has a C compiler build it ([why C](/start/why-dazzle/#why-compile-to-c)). On Linux and Windows a release carries one, TCC, which `dz` uses for a debug build when you name no other. An optimised build (`--release`, `--shipping`) needs an optimising compiler, and on macOS every build needs one of your own:
+`dz` writes C and has a C compiler build it ([why C](/start/why-dazzle/#why-compile-to-c)). On Linux and Windows a release carries one, TCC, which `dz` uses for a debug build when you name no other. On Windows it comes with the Windows API's headers, MinGW-w64's, so it builds a program with a window, such as the raylib, RGFW and sokol examples, with no compiler of your own. An optimised build (`--release`, `--shipping`) needs an optimising compiler, and on macOS every build needs one of your own:
 
 - **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`. Even the TCC a release carries needs the C library's development files, its headers and what a program is linked with: `sudo apt install libc6-dev`, `sudo dnf install glibc-devel` or `sudo pacman -S glibc`. Without them, `dz` says which to install.
-- **macOS:** Xcode's command line tools, `xcode-select --install`. They also hold the libclang `dz` uses there.
+- **macOS:** Xcode's command line tools, `xcode-select --install`. `dz` reads the Mac's own headers with their libclang, which matches the SDK they come with; the one a release carries reads a web build's, which Apple's is too old for.
 - **Windows:** LLVM's clang, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for the C library; or Visual Studio's `cl.exe`, which `--cc cl` uses from a regular shell.
 
 Which compiler `dz` uses: the one named by `--cc`, else by the `DZ_CC` environment variable, else by `cc` in the manifest's `[build]` table. With none named, a debug build uses the TCC it ships with, and an optimised build the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows. A compiler you name is used or the build fails: `dz` never quietly picks another.

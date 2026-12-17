@@ -145,7 +145,15 @@ error[DZ0311]: `start` is public, but `Point` comes from the private dependency 
    │                   ^^^^^^^^^^^ modules that use this one cannot name this type
 ```
 
-To make the dependency part of the library's interface, its manifest marks it `pub = true`. Users then reach it through the library, as `phys::geom::Point`.
+To hand out just that type, the library's manifest exports it from the dependency:
+
+```toml
+geom = { path = "../geom", export = ["Point"] }
+```
+
+Users then write `phys::Point`, as if physics declared it, and see nothing else of geometry. An export list can name types, functions, constants and statics. It's how a library that wraps another shows its users the types it needs and keeps the rest behind its own functions.
+
+To make the whole dependency part of the library's interface, its manifest marks it `pub = true` instead. Users then reach it through the library, as `phys::geom::Point`.
 
 A dependency that nothing in the module uses is a warning, `DZ0313`, so the list stays honest.
 

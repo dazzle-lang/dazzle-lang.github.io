@@ -10,7 +10,7 @@ In short:
 - `!->` in a signature marks a function that can fail. It belongs to the signature, not to the return type, so there is no "result" value you can keep and look at later. In C++ an exception is invisible at the call; in Rust a `Result` is a value you can store and pass around.
 - Every call to such a function ends in `or`, which says what to do if it fails: use another value, pass the failure up, or handle it in a block. Leaving it out is a compile error.
 - The same `or` takes the value out of an optional (`T?`), a value that may be missing.
-- Every failure has the same type, `Error`: a code, a message and the line that made it. It never allocates.
+- Every failure has the same type, `Error`: a code, a message and the line that made it. It is a value like any other, which you can keep in a list.
 
 ## A function that can fail
 
@@ -96,7 +96,7 @@ half(7) or { e ->
 }
 ```
 
-The location tells you most of what a stack trace would, and costs nothing at run time. An `Error` is 32 bytes and never allocates, so making one is safe even where memory has run out. Every function that can fail uses this one type, so passing a failure up never needs a conversion from one error type to another.
+The location tells you most of what a stack trace would, and costs nothing at run time. The message is a `String` the error owns, so an error can be kept, put in a `List<Error>` to report at the end, or sent to another thread, and its message stays its own. The compiler puts the message where the caller keeps the error, as it places any value: an error handled on each pass of a loop goes in that pass's memory, and one passed up with `or return` goes where the caller's caller keeps it. A message of up to fifteen bytes fits inside the `String` and allocates nothing. Every function that can fail uses this one type, so passing a failure up never needs a conversion from one error type to another.
 
 ## A fallback that can fail
 
@@ -170,7 +170,7 @@ A function that can't fail, like `double`, may be passed where one that can is e
 
 ## Panics are not errors
 
-Some things should never happen in a correct program: an index out of range, a failed assertion, a broken invariant, running out of stack. These are bugs, not errors, and they **panic**: the program stops with a message and the line. You can panic yourself with `panic!`:
+Some things should never happen in a correct program: an index out of range, a failed assertion, a broken invariant, running out of stack. These are bugs, not errors, and they **panic**: the program stops with a message and the line, and in a debug build with each function that was running, innermost first, at the line it had reached. You can panic yourself with `panic!`:
 
 ```dz
 if amount < 0 {
@@ -181,6 +181,9 @@ if amount < 0 {
 ```text
 panic: negative damage: -1
   at src/main.dz:3:9
+stack, innermost first:
+  game::take_damage at src/main.dz:3
+  game::main at src/main.dz:9
 ```
 
 Errors are for what your program doesn't control: files, parsing, user input. Running out of memory is a panic too, so ordinary code doesn't need `or return` on every allocation. A panic never unwinds the stack, and a C++ exception that reaches Dazzle from a library becomes a panic at the call.
@@ -189,6 +192,6 @@ Errors are for what your program doesn't control: files, parsing, user input. Ru
 
 - **One error type.** A function can't declare its own kinds of error, so the compiler can't check that a caller has handled each kind. You compare `e.code` instead. A syntax for typed errors is reserved, should a real need appear.
 - **`or` at every call.** An exception passes through a function with nothing written; in Dazzle, each call that can fail says what happens, even if it is only `or return`.
-- **A message doesn't last for ever.** Since `error` never allocates, it keeps the text of the last four errors in fixed slots. An `Error` kept while four newer ones are made loses its message, and reading it then panics, except in a shipping build. To keep an error for later, copy its message into a `String`, which is also what collecting every failure to report at the end takes.
+- **A message is written when the error is made.** A function that fails on most calls of a hot loop writes its message each time, into memory the error owns. A program that never fails pays nothing.
 
 The full rules are in [§9 Errors and absence](/spec/09-errors-and-absence/). Next: [Types and generics](/tour/types-and-generics/).

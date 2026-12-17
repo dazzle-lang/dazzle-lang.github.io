@@ -93,7 +93,7 @@ The compiler doesn't know what a hash table is. It only reads `insert`'s signatu
 
 ## Text
 
-A `String` owns its text. A `&str` is a view of text that something else owns: a literal, a `String`, or part of one. Text is UTF-8. Short text, up to 15 bytes, is kept inside the `String` itself, with nothing allocated, as C++'s `std::string` does.
+A `String` owns its text. A `&str` is a view of text that something else owns: a literal, a `String`, or part of one. Text is UTF-8. Short text, up to 15 bytes on a 64-bit target and 7 on a 32-bit one, is kept inside the `String` itself, with nothing allocated, as C++'s `std::string` does.
 
 Both have the same reading functions: `find`, `contains`, `starts_with`, `trim`, `split`, `lines`, `replace`, `parse_i64`, `parse_f32` and more. A piece that `split` or `trim` gives you is a view of the original text, not a copy:
 
