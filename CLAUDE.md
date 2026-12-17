@@ -24,10 +24,22 @@ branch documents (`scripts/channel.mjs`):
 - **Publishing**: the deploy runs from `master` only (Pages lets no other branch deploy),
   building both branches. A push to `master` publishes; after a push to `release` alone,
   run `gh workflow run deploy.yml --ref master`, or wait for the daily run.
-- **At a release** (when the user asks for one, after the compiler's tag exists): on
-  `release`, `git merge master`, write the tag into `dazzle.ref`, build and check, push,
-  and run the deploy as above. The
-  history of what changed is the "What's new" page, made from the Dazzle repository's
+- **At a release** (when the user asks for one, after the compiler's tag exists), every
+  step, in this order:
+  1. **The benchmark graph gets the release's run.** On `master`, the Dazzle repository's
+     `tests/bench_programs/latest.json` (the Current run `/next/` shows) is copied into
+     `src/data/benchmarks/<date>-<commit>.json` with `version` set to the release's
+     (`"0.5"`) and its summary saying which commit it was measured at; the benchmarks
+     page's "Version by version" names the new version, and its "After 0.N" heading
+     becomes the release's. The page's "Adding a run" says how a run is made. It was
+     missing from this list and forgotten release after release (the user's rule,
+     2026-12-17).
+  2. Any page that names the current version (`index.mdx`, `project/status.md`) says the
+     new one.
+  3. On `release`, `git merge master`, write the tag into `dazzle.ref`, build and check,
+     push both branches, and run the deploy as above.
+
+  The history of what changed is the "What's new" page, made from the Dazzle repository's
   `docs/releases/`; nothing on a page says what used to be true.
 
 - **Never edit `src/content/docs/spec/` or `src/content/docs/project/roadmap.mdx`.** They
