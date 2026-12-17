@@ -67,6 +67,7 @@ In C++, an `int` that overflows is undefined, and so are some shifts and divisio
 | A shift by the number's width or more | the count wraps too: `1 << 40` on an `i32` is `1 << 8`, which is 256 |
 | A float converted to an integer | stops at the integer's smallest or largest value, and NaN becomes 0 |
 | A float divided by zero | infinity or NaN, as in C |
+| `%` on floats | the remainder with the dividend's sign, as C's `fmod` and Rust's `%`: `-1.5 % 1.0` is `-0.5`, and NaN for a divisor of zero |
 
 So adding one to the largest `i32` gives the smallest:
 
