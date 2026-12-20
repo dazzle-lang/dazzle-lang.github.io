@@ -258,6 +258,43 @@ rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
 gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.1" }
 ```
 
+[`dazzle-lang/sdl2`](https://github.com/dazzle-lang/sdl2) is SDL 2: windows, a 2D renderer, OpenGL contexts, input, game controllers and sound. `sdl::Window`, `Renderer`, `Texture`, `GLContext` and the rest each own what SDL made and free it when they go out of scope, and each create that can fail is fallible, so a null handle never reaches a program: `sdl::Window::create(…) or panic!("{}", sdl::get_error())`. An event is a value of one of SDL's event types, which a `switch` takes apart, `case KeyboardEvent(k)`, and a point is `std`'s `Vec2`.
+
+A C++ library is bound the same way. [`dazzle-lang/imgui`](https://github.com/dazzle-lang/imgui) is Dear ImGui's core, read from its C++ header: an `imgui::Context` that destroys itself, and widgets that take what they change as a `&mut`, `imgui::checkbox("demo window", &mut show_demo)`. It knows nothing of any window or renderer. ImGui's own backends are bindings over it, each its own repository, so a program fetches only the ones it uses: [`imgui-sdl2`](https://github.com/dazzle-lang/imgui-sdl2) feeds a context an SDL 2 window's size and input, and [`imgui-opengl3`](https://github.com/dazzle-lang/imgui-opengl3) draws what each frame renders:
+
+```toml
+[dependencies]
+sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
+imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0" }
+imgui_sdl2    = { git = "https://github.com/dazzle-lang/imgui-sdl2", version = "0.1.0" }
+imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.1.0" }
+```
+
+```dz
+let mut ctx = imgui::Context::create()
+let mut platform = imgui_sdl2::Platform::for_opengl(&mut ctx, &window, &gl) or { e ->
+    panic!("{}", e.message)
+}
+let mut renderer = imgui_opengl3::Renderer::create(&mut ctx, "#version 150") or { e ->
+    panic!("{}", e.message)
+}
+while running {
+    // …the frame's events, through platform.poll_event()
+    renderer.new_frame()
+    platform.new_frame()
+    ctx.new_frame()
+    if imgui::begin("Dazzle") {
+        imgui::slider_float("stripes", &mut stripes, 1, 24, "%.0f")
+    }
+    imgui::end()
+    let data = ctx.render()
+    renderer.render(&data)
+    window.gl_swap()
+}
+```
+
+The [imgui example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/imgui) is that whole: ImGui's demo window and a panel of its own in an SDL 2 window.
+
 ## Fetching a library from git
 
 A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:

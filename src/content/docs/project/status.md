@@ -17,7 +17,7 @@ Every change to the language is a row in the [changelog](/spec/21-changelog/). [
 
 ## What you can build today
 
-The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game and a roguelike on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, physics on Box2D and on Jolt, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
+The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game and a roguelike on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, Dear ImGui's demo in an SDL 2 window through its bindings, physics on Box2D and on Jolt, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
 
 ## What 0.5 brought
 
