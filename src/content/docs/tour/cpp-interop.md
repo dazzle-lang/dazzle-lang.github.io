@@ -177,7 +177,7 @@ pub fn draw_text(text: &cstr, pos_x: i32, pos_y: i32, font_size: i32, color: Col
 }
 ```
 
-`Color`, `Vector2` and raylib's other structs of numbers become the binding's own types, converted at each call, so the binding can give them methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
+A struct that is only a vector, two to four `float`s or `int`s named `x, y`, `x, y, z` or `x, y, z, w`, becomes `std`'s: raylib's `Vector2` is a `Vec2` and `Vector3` a `Vec3`, so every binding a program uses has the same vectors. `Color`, `Rectangle` and raylib's other structs of numbers become the binding's own types. Both are converted at each call, field by field, so the binding can give its own types methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
 
 The other 311 functions take or return a pointer, or a struct holding one, or a callback. The types alone can't show those are safe, so each is set apart under `#[review]`, with what is still to be decided:
 
