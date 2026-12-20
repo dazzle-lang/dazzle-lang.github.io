@@ -45,6 +45,8 @@ C++ allows this too, and game code relies on it all the time. An enemy reads the
 
 It is safe because changing a number breaks nothing. `hp` is still in the same place in memory, and `reader` still points at it. It just sees the new value.
 
+The same goes for a reference given a new name. With `i: &mut usize`, `let start = i` is another reference, not a copy of the number, so `start` moves when `i` does. To keep the old value, write its type, `let start: usize = i`. A parser that saves where a token starts is where this bites, so the compiler warns when such a name is read after a write through the reference it came from (`DZ0927`).
+
 So what does break a reference?
 
 ## The bug a reference can have

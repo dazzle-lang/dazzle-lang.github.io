@@ -111,7 +111,9 @@ A character outside ASCII takes more than one byte, so every length says what it
 println!("{} {}", "héllo".byte_len, "héllo".len())    // prints 6 5
 ```
 
-A `String` also keeps a zero after its text, so it can be passed to a C function that wants a `const char*` without being copied.
+A `String` also keeps a zero after its text, so it can be passed to a C function that wants a `const char*` without being copied. `as_bytes()` gives the text's UTF-8 as a `&[]u8`, for what takes bytes: `file.write(line.as_bytes())`.
+
+A character outside ASCII is written `\u{…}` in a literal: `"\u{e9}"` is `é`. `\x` takes only `\x00` to `\x7F`, as in Rust. In C, `"\xEE\x83\x97"` is three bytes, the UTF-8 of an icon, but a Dazzle literal holds characters, so it is an error, and the compiler tells you the `\u{e0d7}` to write.
 
 ## Sorting and formatting
 
