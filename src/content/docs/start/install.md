@@ -47,7 +47,7 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 
 Which compiler `dz` uses: the one named by `--cc`, else by the `DZ_CC` environment variable, else by `cc` in the manifest's `[build]` table. With none named, a debug build uses the TCC it ships with, and an optimised build the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows. A compiler you name is used or the build fails: `dz` never quietly picks another.
 
-A project that uses a C++ library, such as Dear ImGui, needs a C++ compiler as well, for the library and for the C wrappers `dz` writes over its header. It is named the same way, with `--cxx`, `DZ_CXX` or `cxx` under `[build]`. With none named, it is the C compiler's own C++ driver (`clang++` for `clang`, `g++` for `gcc`), else the first of `clang++`, `g++` and `c++`.
+A project that uses a C++ library, such as Dear ImGui, needs a C++ compiler as well, for the library and for the C wrappers `dz` writes over its header. It is named the same way, with `--cxx`, `DZ_CXX` or `cxx` under `[build]`. With none named, it is the C compiler's own C++ driver (`clang++` for `clang`, `g++` for `gcc`), else the first of `clang++`, `g++` and `c++`. On Windows, where the Windows SDK is installed, a project with a C++ library or one built with CMake takes the clang that comes with Visual Studio when it is there (the installer calls it "C++ Clang tools for Windows"), then the first of `cc`, `clang` and `gcc` that is not MinGW's, then `cl.exe`. Visual Studio's own clang is always new enough for its C++ headers; one installed apart may not be.
 
 Some C libraries are built by their own CMake project, such as SDL3 in the `sdl3` example. Those need **CMake** too.
 
