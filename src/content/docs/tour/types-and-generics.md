@@ -217,6 +217,31 @@ impl HasArea for Square {
 
 Built-in types can implement traits too: `impl HasArea for f32` is allowed. An `impl` may be written in the module that declares the trait or in the one that declares the type, so a module can add its own trait to a type it did not write, and two libraries can never both implement the same trait for the same type.
 
+One of the standard library's traits, `As<T>`, gives a type a conversion of its own, written with the same `as` numbers use:
+
+```dz
+struct Meters {
+    pub v: f32
+}
+
+struct Feet {
+    pub v: f32
+}
+
+impl As<Meters> for Feet {
+    fn convert(&self) -> Meters {
+        return Meters{ v: v * 0.3048 }
+    }
+}
+
+fn main() {
+    let height = Feet{ v: 10 } as Meters
+    println!("{}", height.v)                 // prints 3.048
+}
+```
+
+A type that also has `impl ImplicitAs<T>` converts on its own where it is passed as an argument, and nowhere else. That is how a `String` can be passed where a `&str` is wanted.
+
 There are two ways to use a trait. As a **bound** on a generic (next section), the call is resolved when the program is compiled. As a reference, `&HasArea`, it is resolved while the program runs, so one function takes any type that implements it:
 
 ```dz

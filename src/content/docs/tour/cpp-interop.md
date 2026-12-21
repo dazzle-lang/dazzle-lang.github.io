@@ -368,6 +368,43 @@ A C++ class is a Dazzle value: it can be a field or a `List` item, and its publi
 
 Calls into C++ follow the same safety rules as C calls. A method or constructor is handed the object's address, so calling one needs a recipe with `keeps`, or `unsafe`. The `tally` recipe says `keeps = []`.
 
+## Calling Dazzle from C
+
+A module can also be a library that a C or C++ program links. Say so in its manifest, with `"static-lib"` or `"shared-lib"`:
+
+```toml
+[build]
+output = "static-lib"
+```
+
+Then mark the functions C may call with `#[export]`:
+
+```dz
+/// Points for one hit, more in a long combo.
+#[export]
+fn score_hit(points: i32, combo: i32) -> i32 {
+    return points * (1 + combo / 10)
+}
+```
+
+For a module named `score`, `dz build` writes the library and a header, `score.h`, into `build/`. An exported function keeps its own name, and C calls it like any other:
+
+```c
+#include <stdio.h>
+#include "score.h"
+
+int main(void) {
+    score_init();
+    printf("%d\n", score_hit(50, 20));    // prints 150
+    score_shutdown();
+    return 0;
+}
+```
+
+`score_init` makes the library's statics and runs its `main`, if it has one. C calls it once, before anything else, and `score_shutdown` once at the end. A debug build panics if an exported function is called before the init. `[build] init` and `shutdown` give the two other names.
+
+An exported function takes and returns only what C can spell: numbers, `bool`, `char`, enums, `&cstr`, pointers and references, plain functions, and structs of the library's own, which the header writes out. A `&str`, a slice, a `List`, a generic function or one that can fail is an error that says so. C checks none of Dazzle's rules, so a pointer it passes has to be valid.
+
 ## Why it works this way
 
 **Why read the header with libclang?** Only a C compiler really understands a header: its macros, its `#if` branches, its platform defines. So Dazzle asks one, with the same flags your program is built with. There is no separate binding file that can fall out of step with the library.
@@ -382,6 +419,6 @@ Calls into C++ follow the same safety rules as C calls. A method or constructor 
 - **The first build is slow.** A library is compiled from source the first time, and a C++ library's wrappers the first time it is used. Both are cached after that.
 - **Some of C++ stays in C++.** Standard library types need a shim you write. A class with a destructor is never copied, even when C++ would call its copy constructor. A class that C++ cannot move by copying its bytes is kept on the heap.
 - **Not everything imports.** Macros that take arguments, and variadic functions other than `printf`'s kind, are left out.
-- **The other direction isn't built yet.** `#[export]`, which will let C call a Dazzle function by a plain C name, is planned.
+- **A library's interface is C.** Text, slices and lists don't cross as they are, and one program can link only one Dazzle static library, since each brings its own runtime. Shared ones have no such limit.
 
 [§15](/spec/15-c-interoperability/) of the specification has the full rules. Next: [Macros](/tour/macros/).
