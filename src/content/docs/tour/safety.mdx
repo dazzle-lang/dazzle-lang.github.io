@@ -87,6 +87,8 @@ let small: u32 = 0
 println!("{}", small.saturating_sub(1))   // prints 0
 ```
 
+A count that wrapped never gives a container too little room. Asked for more memory than there can be, as `List<i32>(n as usize)` does when `n` is negative, it panics with "capacity overflow" at that line.
+
 ## No null references
 
 A reference in Dazzle always points at something. A lookup that may find nothing returns an **optional**: a reference, or nothing. In C++ a `find` might hand back a null pointer, which crashes when it is read. In Dazzle you can't use what an optional holds until you have dealt with the nothing. A list's `get` is such a lookup:
