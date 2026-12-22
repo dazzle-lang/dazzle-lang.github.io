@@ -155,6 +155,8 @@ Users then write `phys::Point`, as if physics declared it, and see nothing else 
 
 To make the whole dependency part of the library's interface, its manifest marks it `pub = true` instead. Users then reach it through the library, as `phys::geom::Point`.
 
+A program has one module of each name. Two libraries that each bring their own `util`, from different folders, are an error (`DZ0010`), and so are two versions of one library: have every module depend on the same one.
+
 A dependency that nothing in the module uses is a warning, `DZ0313`, so the list stays honest.
 
 ## A type's methods across files

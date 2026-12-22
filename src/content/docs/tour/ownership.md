@@ -91,7 +91,7 @@ let b = Noisy{ name: String("b") }
                                   // at the end of the function: drop 'b', then drop 'a'
 ```
 
-`drop` is never called by name. It runs exactly once for each value, when its owner's scope ends, or when the struct or list holding it is dropped. A file is closed and memory is freed at a line you can point to, not whenever a garbage collector gets round to it. This is the C++ idea of RAII: a value that holds a resource releases it when it goes out of scope.
+`drop` is never called by name. It runs exactly once for each value, when its owner's scope ends, when the variable is given another value, or when the struct or list holding it is dropped. An assignment stores the new value first and then drops the old one, so a `drop` that looks at the variable finds the new value. A file is closed and memory is freed at a line you can point to, not whenever a garbage collector gets round to it. This is the C++ idea of RAII: a value that holds a resource releases it when it goes out of scope.
 
 ## The three special members
 

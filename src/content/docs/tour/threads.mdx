@@ -58,6 +58,8 @@ Add up the total after the loop instead, or keep it in an [atomic](#threads-of-t
 
 Two more rules follow from the passes running at once. A pass can't stop the others, so `break` and `return` are errors in the body (`continue` is fine: it ends that pass). And a pass may reach the list it loops over only through its own element, since other passes are writing the rest.
 
+The list holds the values themselves. A `List<&mut Unit>` is refused, because it may hold one `&mut` twice, and two passes would then write one unit.
+
 The threads that run the passes are started by the first parallel loop or block, one per core, and kept for the rest of the program, so a loop run every frame starts no new thread.
 
 ## Calls side by side: `parallel { }`
@@ -168,7 +170,7 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
 
 The same goes for C libraries. A C function is main-thread only unless its library is marked thread-safe in the project's manifest. raylib and SDL must be called from the main thread, so a game's drawing code is `#[main_thread]` and its update code is not. You don't have to add the attribute by hand: the compiler says where it is missing, and `dz fix` writes it.
 
-A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy.
+A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name.
 
 A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List<Texture>()`. A function's result is filled in from `main`, or built on first use by a `Once`.
 
@@ -198,6 +200,8 @@ COUNT.add(1)
 ```
 
 Back in `main`, after both joins, `COUNT.load()` is 2 and the total is 499500.
+
+A `Thread` you don't join runs on by itself, and ends with the program. Join the threads when a static's `drop` matters: statics are dropped at the end of the program only if no thread it started is still running, because that thread may be using one.
 
 A reference into a mutex's value can't outlive the lock, by the same rule that stops a reference outliving a list's memory. A mutex can't be "poisoned" as in Rust, because a panic on any thread ends the whole program.
 

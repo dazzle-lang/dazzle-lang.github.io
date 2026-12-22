@@ -11,7 +11,7 @@ In short:
 - **cpp2** is a new syntax for C++, with C++'s meaning. It mixes with ordinary C++ in one file.
 - **Carbon** is a new language built for two-way use with C++, so that a large C++ codebase can move to it one file at a time.
 - **Dazzle** is a new language with its own rules. It uses C++ libraries through C wrappers, so its safety checks hold up to the call, and it builds fast.
-- cpp2 and Carbon are experimental. Dazzle is at 0.4 and still changing, but you can write programs in it today.
+- cpp2 and Carbon are experimental. Dazzle is at 0.5 and still changing, but you can write programs in it today.
 
 ## Three routes
 

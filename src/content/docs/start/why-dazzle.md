@@ -66,7 +66,7 @@ Each of these is a choice, made on purpose:
 - **Checks at run time.** Every index and every integer division is checked, release builds included.
 - **Some optimisation lost.** References may point at the same value, so the C compiler can't assume they don't. Rust can, and sometimes generates faster code because of it.
 - **Trust in a few places.** The standard library's containers are written with `unsafe` code, and the compiler trusts what they say about themselves. The C libraries you call keep their own rules.
-- **It is young.** Dazzle is at 0.4 and still changing, its standard library is small, and it runs on Windows, Linux and macOS for now. [Where Dazzle stands](/project/status/)
+- **It is young.** Dazzle is at 0.5 and still changing, its standard library is small, and it runs on Windows, Linux and macOS for now. [Where Dazzle stands](/project/status/)
 
 [Safety](/tour/safety/) lists exactly where the promise ends.
 
