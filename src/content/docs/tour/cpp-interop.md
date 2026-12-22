@@ -297,7 +297,7 @@ The [imgui example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/i
 
 ## Fetching a library from git
 
-A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
+A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into the project's `build/deps/`, read-only. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
 
 ```toml
 [cpp.libs.raylib]
