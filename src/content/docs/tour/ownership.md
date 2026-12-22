@@ -167,7 +167,7 @@ let p: ^i32
 println!("{} {} {}", n, names.len(), p == null)   // prints 0 0 true
 ```
 
-A struct's fields take their declared defaults, like `hp: i32 = 100`, or zero. A type whose constructors all take arguments, like `Player`, has no default, so `let p: Player` is an error and you must give it a value. These defaults are also what a moved-from value is reset to.
+A struct's fields take their declared defaults, like `hp: i32 = 100`, or zero. A type whose constructors all take arguments, like `Player`, has no default, so `let p: Player` is an error and you must give it a value. The parts of a tuple and the elements of an array get their own defaults the same way, so in `let p: (String, i32)` the `String` is empty and ready to use. These defaults are also what a moved-from value is reset to.
 
 ## You can only move what you own
 

@@ -171,7 +171,9 @@ error[DZ0513]: `switch` on `Shape` is not exhaustive
    │ ╰─────^ `Dot` not covered
 ```
 
-So when you add a variant to a union, the compiler lists every `switch` that has to handle it. A `default` case covers the rest when that is what you mean. A union owns what its variant holds, so a variant with a `String` frees it when the union is dropped.
+So when you add a variant to a union, the compiler lists every `switch` that has to handle it. A `default` case covers the rest when that is what you mean. A `switch` can also be on a number, a `char` or a `&str`, and there it may leave values out; one whose value you use, like `let x = switch n { … }`, needs a `default` so that there always is one.
+
+Write `Shape::Dot` for a variant with no fields. `Shape::Rect` alone means `Shape::Rect{}`, with each field at its default. A union owns what its variant holds, so a variant with a `String` frees it when the union is dropped.
 
 When all you need is a set of names for numbers, that is an `enum`:
 
