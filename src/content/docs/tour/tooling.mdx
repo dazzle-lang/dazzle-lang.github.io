@@ -181,6 +181,23 @@ by own time:
 
 This program built a list of 300,000 strings and sorted it, so most of its time went into the sort. The full report, as text and as JSON, is written to `build/profile/`, and `dz test --profile` adds up the profiles of every test. The profiler measures what timing a call costs and leaves it out of every number.
 
+The report also says where the memory went. An allocation belongs to the line of your program that caused it, so a list that grows is charged to your `push`, not to a line inside the standard library:
+
+```text
+memory: 192.0 KiB held at the most; 1 allocation of 112 B on the heap, 1290 of 5827.9 KiB in regions
+
+allocated, by line, the heap's and the regions':
+         heap      times     regions      times  line
+          0 B          0  5783.0 KiB       1227  pm::sum  src/main.dz:20
+          0 B          0    44.0 KiB         45  pm::World::fill  src/main.dz:11
+
+held when the program held the most:
+    144.0 KiB  pm::sum  src/main.dz:17, its region
+     48.0 KiB  pm::main  src/main.dz:35, its region
+```
+
+If anything was never freed, such as two `Rc`s that point at each other, the report names the line that allocated it.
+
 ## Debugging and release builds
 
 The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.

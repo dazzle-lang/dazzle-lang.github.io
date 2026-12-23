@@ -33,7 +33,7 @@ Before it, 0.4 made C Dazzle's output in place of C++, built by clang, GCC, MSVC
 
 ## Next: 0.6
 
-**The profiler, in the language**: memory by line, an API a running program reads, logging and a trace for Perfetto, beside the function times `--profile` gives today. With it, what 0.5 moved: `#for` over a type's fields, conversions of a program's own written with `as`, and static and shared libraries built from Dazzle. [The roadmap](/project/roadmap/) shows each part and where it stands.
+**The profiler, in the language**: an API a running program reads, logging and a trace for Perfetto, beside the function times and the memory by line `--profile` gives today. With it, what 0.5 moved: `#for` over a type's fields, conversions of a program's own written with `as`, and static and shared libraries built from Dazzle. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
