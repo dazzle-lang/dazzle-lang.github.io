@@ -40,6 +40,8 @@ geo   = { path = "libs/geometry", open = true }
 sound = { path = "libs/audio" }
 ```
 
+`dz` refuses a key it does not know, and names the one you probably meant, so a misspelled setting is never quietly ignored.
+
 Every file matched by `sources` is part of the module and sees what every other file declares. `Player` is declared in `gameplay/player.dz`, and `main.dz` uses it with no import. The order of declarations doesn't matter either.
 
 So moving a file never breaks anything: move `player.dz` to another folder and the program builds as before. Folders are there for the people reading the code, not for the compiler. This is how C# projects and CMake targets work; in Rust and Go, the folders are the module tree.

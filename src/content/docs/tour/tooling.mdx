@@ -121,6 +121,8 @@ A normal build leaves tests and benchmarks out. `dz new` starts every project wi
 
 `dz lsp` is a language server. It gives any editor that speaks the protocol errors as you type, hover, go to definition, find references, rename, completion, signature help and inlay hints. It is not a second implementation: it runs the same code as `dz check`, so it never disagrees with the compiler. It keeps working on half-typed code, because Dazzle's parser never gives up on a file.
 
+Completion offers what fits where you are: after a dot, only what may be called from there; in a struct literal, the fields you have not given; after `case`, the variants no arm names yet. A rename is tried on the compiler before anything is written, so one that would change what the program means is refused.
+
 Hover shows how big a type is and where each of its fields sits, as the C compiler lays them out, without building anything. It also says when a pointer is two words, as a pointer to a trait is, and what an `own` field owns.
 
 A doc comment says what a parameter is with `@param` and what a function gives back with `@return`, as C and C++ headers already do:

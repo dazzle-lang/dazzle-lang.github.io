@@ -68,6 +68,8 @@ A function and a reference have no default, since neither is ever null. A field 
 
 The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
 
+A struct can't hold another of itself, which would have no size. `Box<Node>` holds one kept elsewhere, or none, and `List<Node>` any number of them.
+
 ## Arguments by name
 
 A call can name its arguments the way a struct literal names its fields. Those passed by position come first, then those passed by name, in any order, and a parameter with a default can be left out wherever it is:
@@ -186,7 +188,7 @@ let c = Color::Blue
 println!("{} {}", c.name(), c as i32)       // prints Blue 6
 ```
 
-Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)` gives a `Color?`.
+Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)` gives a `Color?`. Two names may share a value, as in many C enums, and then a `case` on one covers the other.
 
 C's flags are numbers that hold several names at once. `#[flags]` on an enum makes it one of those, each variant a bit, and `.{ … }` lists the ones a value holds:
 
