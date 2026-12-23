@@ -105,7 +105,7 @@ error[DZ0424]: `double_all` writes `a`, which `total` reads at the same time
 
 Run those two one after the other, or give each call memory of its own.
 
-The check needs nothing but the arguments. `&mut a` means the call may write `a`, and `&a` means it only reads it. That is why the call is written in the block itself, and not hidden in a closure handed to a library function.
+The check needs nothing but the arguments. `&mut a` means the call may write `a`, and `&a` means it only reads it. That is why the call is written in the block itself, and not hidden in a closure handed to a library function. A closure the block calls is checked by what it captures: two calls of one that writes `n` are refused.
 
 ## What may cross: `Send` and `Share`
 
@@ -170,7 +170,7 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
 
 The same goes for C libraries. A C function is main-thread only unless its library is marked thread-safe in the project's manifest. raylib and SDL must be called from the main thread, so a game's drawing code is `#[main_thread]` and its update code is not. You don't have to add the attribute by hand: the compiler says where it is missing, and `dz fix` writes it.
 
-A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name.
+A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
 
 A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List<Texture>()`. A function's result is filled in from `main`, or built on first use by a `Once`.
 

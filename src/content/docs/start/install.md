@@ -65,7 +65,7 @@ It runs the `dz` on your `PATH`.
 
 ## Build from source
 
-You need a current stable **Rust** toolchain, a C compiler as above (a build from source carries no TCC), and **libclang** from any recent LLVM: LLVM's installer on Windows, the `libclang-dev` package on Ubuntu and Debian, Xcode's command line tools or Homebrew's `llvm` on macOS.
+You need a current stable **Rust** toolchain, a C compiler as above (a build from source carries no TCC), and **libclang** from any recent LLVM: LLVM's installer on Windows, the `libclang-dev` package on Ubuntu and Debian, Xcode's command line tools or Homebrew's `llvm` on macOS. On Windows, a C++ header may need a newer clang than the LLVM you have; `dz` then uses the libclang of Visual Studio's "C++ Clang tools" component, if it is installed.
 
 ```bash
 git clone https://github.com/dazzle-lang/Dazzle.git
