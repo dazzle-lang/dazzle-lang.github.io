@@ -64,7 +64,7 @@ With nothing to say which struct, `let p = .{1, 2}`, it is an error that asks fo
 
 A field with no `= …` takes its type's default: 0 for a number, an empty `List` or `String`. A local declared without a value gets the defaults too, so `let origin: Point` is the point (0, 0). There is no uninitialised memory anywhere in Dazzle, so the C++ bug of reading a variable nobody set can't happen.
 
-A function and a reference have no default, since neither is ever null. A field `on_click: fn()` must be given a value, or a default of its own, `= nothing`. Write `(fn())?` for a function that may be missing.
+A function and a reference have no default, since neither is ever null. A field `on_click: fn()` must be given a value, or a default of its own, `= nothing`. Write `(fn())?` for a function that may be missing. An `enum` starts as its variant that is 0, so one with no such variant has no default either.
 
 The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
 

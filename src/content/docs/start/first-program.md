@@ -32,6 +32,7 @@ hello/
 ```toml
 [module]
 name    = "hello"
+dazzle  = "0.5"    # the oldest Dazzle it is for
 sources = ["src/**/*.dz"]
 
 [dependencies]
@@ -41,7 +42,7 @@ std = { open = true }
 output = "executable"
 ```
 
-`sources` lists the project's files. Every file sees every other file's declarations without an import, and the order of declarations never matters. Folders under `src/` are only there to organise files. `std = { open = true }` lets you write the standard library's names, like `String` and `List`, without a `std::` prefix.
+`sources` lists the project's files. Every file sees every other file's declarations without an import, and the order of declarations never matters. Folders under `src/` are only there to organise files. `std = { open = true }` lets you write the standard library's names, like `String` and `List`, without a `std::` prefix. `dazzle` is the oldest version the project is for: 0.5 and everything after it. An older `dz` says it is too old, instead of failing on something it doesn't know.
 
 `dz new` also writes a `[fmt]` table, which sets how `dz fmt` lays out code. [Modules](/tour/modules/) has the rest of the manifest.
 

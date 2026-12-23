@@ -25,6 +25,18 @@ println!("{} {}", a.x, b.x)       // prints 1 10
 
 A copy of plain data is a few bytes, so Dazzle does not make you ask for it.
 
+Reading an element out of a list copies it the same way, so a tuple holds the values as they were, and a swap is what it looks like:
+
+```dz
+let mut xs = List<i32>()
+xs.push(1)
+xs.push(2)
+let t = (xs[0], xs[1])
+xs[0] = t.1
+xs[1] = t.0
+println!("{} {}", xs[0], xs[1])     // prints 2 1
+```
+
 ## Everything else moves
 
 A `String` keeps its text in memory it owns, and a `List` its items. Copying one means copying all of that, so Dazzle doesn't do it unless you ask. Instead, `let b = a` **moves** the string: `b` takes over its memory, nothing is copied, and `a` can't be used any more:

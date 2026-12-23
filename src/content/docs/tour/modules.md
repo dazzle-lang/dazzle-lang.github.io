@@ -157,6 +157,8 @@ Users then write `phys::Point`, as if physics declared it, and see nothing else 
 
 To make the whole dependency part of the library's interface, its manifest marks it `pub = true` instead. Users then reach it through the library, as `phys::geom::Point`.
 
+A module says which versions of Dazzle it is for with `dazzle` in its `[module]` table. `dazzle = "0.5"` is 0.5 or anything newer, patch releases included. Add a patch number, `"0.5.1"`, only when the module uses something that release added. `dazzle = ">=0.5, <0.7"` stops before 0.7, for when you know that a newer version breaks the module. If a library needs another version than the one you have, the error names it (`DZ0011`), and nothing else is reported. Leave the line out and any version will do.
+
 A program has one module of each name. Two libraries that each bring their own `util`, from different folders, are an error (`DZ0010`), and so are two versions of one library: have every module depend on the same one.
 
 A dependency that nothing in the module uses is a warning, `DZ0313`, so the list stays honest.
