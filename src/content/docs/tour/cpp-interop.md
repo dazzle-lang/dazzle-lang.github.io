@@ -350,7 +350,7 @@ The first build compiles the library and then its wrappers:
 destructor ran
 ```
 
-The whole header is wrapped, not only what you call, and the wrappers are kept in a per-user cache. Calling a method you never called before compiles nothing new, and another project that uses the same library reuses them.
+The whole header is wrapped, not only what you call, and the wrappers are kept in the project's `build/wrap/`. Calling a method you never called before compiles nothing new.
 
 A C++ class is a Dazzle value: it can be a field or a `List` item, and its public fields are read without a call. A few rules follow from going through C:
 
@@ -416,7 +416,7 @@ An exported function takes and returns only what C can spell: numbers, `bool`, `
 ## What this costs
 
 - **`dz` needs libclang** to read headers, and CMake for a library whose recipe names a CMake build.
-- **The first build is slow.** A library is compiled from source the first time, and a C++ library's wrappers the first time it is used. Both are cached after that.
+- **The first build is slow.** A library is compiled from source the first time, and a C++ library's wrappers the first time it is used. Both are kept in the project's `build/` after that.
 - **Some of C++ stays in C++.** Standard library types need a shim you write. A class with a destructor is never copied, even when C++ would call its copy constructor. A class that C++ cannot move by copying its bytes is kept on the heap.
 - **Not everything imports.** Macros that take arguments, and variadic functions other than `printf`'s kind, are left out.
 - **A library's interface is C.** Text, slices and lists don't cross as they are, and one program can link only one Dazzle static library, since each brings its own runtime. Shared ones have no such limit.
