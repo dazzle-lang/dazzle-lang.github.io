@@ -198,6 +198,22 @@ held when the program held the most:
 
 If anything was never freed, such as two `Rc`s that point at each other, the report names the line that allocated it.
 
+It also tells what dropping your values cost, type by type, and, for a program with threads, which line waited for a lock and for how long. This one has two threads that build lists of units and add up a score behind a `Mutex`:
+
+```text
+drops, by type, their own time and with the drops inside them:
+         own      total       drops  type
+    24.55 ms   24.55 ms      160000  std::String
+    18.40 ms   55.37 ms      160000  crowd::Unit
+    15.97 ms   71.34 ms         400  std::List<crowd::Unit>
+
+waited, by line, every thread's added up:
+       waited    longest     waits         of threads  for               line
+      4.73 ms    4.15 ms         9        400       2  a Mutex           crowd::march  src/main.dz:15
+```
+
+The lock was taken 400 times and only 9 of those had to wait, so the lock is not what to fix here. The report says the same of channels, of `Once` and of the end of a `parallel` block, and says what starting and joining the threads took.
+
 ## Debugging and release builds
 
 The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
