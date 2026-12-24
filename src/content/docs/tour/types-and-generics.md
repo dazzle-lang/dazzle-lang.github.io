@@ -276,7 +276,7 @@ fn count_above<T: Ord>(xs: &[]T, limit: &T) -> i32 {
 }
 ```
 
-`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`.
+`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`. A bound on its parameter is checked wherever the type is named: with `struct Job<T: Send>`, a `Job<Rc<i32>>` is an error in a field or a `let` as much as in a call.
 
 The body is checked once, against the bound, and not again for each type it is used with. Leave out the bound, writing `<T>`, and the mistake is reported on the line inside the generic function, where you can fix it:
 
