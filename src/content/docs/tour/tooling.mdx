@@ -95,7 +95,7 @@ fn clamp_keeps_values_in_range() {
 }
 ```
 
-`dz test` runs each test in its own process, so one crash can't hide the others, and it shows where each failing test stopped:
+`dz test` runs each test in its own process, so one crash can't hide the others. For each failing test it shows what the test printed and where it stopped:
 
 ```text
 running 2 tests

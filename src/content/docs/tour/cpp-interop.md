@@ -312,7 +312,7 @@ keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadM
 
 The `keeps` line is raylib's documentation written down: those four functions hold on to a pointer they are given, such as the window title, and the rest do not. Every other call is then safe, and the four stay safe with text that lasts as long as the program, so `InitWindow(800, 450, "Dazzle")` needs nothing.
 
-The first build writes the exact commit it fetched into `dazzle.lock`. Check that file in, and every machine builds the same raylib:
+The first build writes the exact commit it fetched into `dazzle.lock`, or into `demo.lock` for a manifest called `demo.toml`. Check that file in, and every machine builds the same raylib:
 
 ```toml
 git = [
