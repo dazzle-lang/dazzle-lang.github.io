@@ -37,7 +37,7 @@ In short:
 | Copies | `Copy` is bitwise; `Clone` is explicit | Plain data copies; everything else moves, and `a.clone()` copies |
 | Inheritance | None | Single struct inheritance with `virtual` and `override`, opt-in |
 | Any number of type parameters | None: a trait over tuples is implemented once per length, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as in C++ |
-| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is planned |
+| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
 | C libraries | Bindings, through bindgen or by hand | Built from source and used from their headers, with no bindings |
 | C++ libraries | Bindings, through cxx or a C API | Used from their headers, through C wrappers `dz` writes |
 | Packages | Cargo and crates.io | `dz`, with a `dazzle.toml` per module; dependencies fetched with git, no registry |

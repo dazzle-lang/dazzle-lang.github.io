@@ -37,6 +37,8 @@ Silent conversions are one of the most common sources of bugs in C++ game code: 
 
 Integer overflow wraps around, as it does in C, in every build. Adding 1 to an `i8` holding 127 gives -128. In C++ that is undefined for signed numbers; in Dazzle it is defined, and methods like `checked_add` are there when you want to catch it.
 
+Float arithmetic gives the same bits everywhere, whatever the processor and the C compiler, in debug and release builds alike. So a game that saves a seed and the player's input can play the same match again on another machine. That covers `+`, `-`, `*`, `/`, `%` and `sqrt`. `sin`, `exp` and their like come from the system's C library, and their last digits may differ.
+
 ## Structs and default values
 
 A struct's fields can have default values. A struct literal may leave fields out, and they take their defaults:
@@ -324,6 +326,49 @@ println!("{}", total_size(String("hello"), 7))      // prints 9
 `String`'s `size` is its length in bytes, 5 here, and `i32`'s is 4.
 
 A pack is checked once, like any generic: `args.size()` is allowed only because the bound says every type in `A` is a `Measure`. Structs, unions and traits can take packs too. The standard library's `spawn`, which starts a thread with any number of arguments, is written with one.
+
+## `#for`: a trait that writes itself
+
+Saving a struct, comparing it or showing it in an editor is one line for each field, written again for every struct and forgotten when a field is added. `#for` goes over a type's fields while the program is built, so a trait's default method can do it for all of them:
+
+```dz
+trait Save {
+    fn save(&self, out: &mut String) kills out {
+        #for f: Save in Self::fields {
+            out.push_str(f.name())
+            out.push_str("=")
+            self[f].save(out)
+            out.push_str(";")
+        }
+    }
+}
+
+impl Save for i32 {
+    fn save(&self, out: &mut String) kills out {
+        out.push_str(format!("{}", self))
+    }
+}
+
+struct Player {
+    pub hp:    i32
+    pub level: i32
+}
+
+// Nothing to write: the default does it.
+impl Save for Player {}
+
+fn main() {
+    let mut text = String()
+    Player{ hp: 80, level: 3 }.save(&mut text)
+    println!("{}", text)                     // prints hp=80;level=3;
+}
+```
+
+`#for` writes its block once for each field: `self[f]` is the field, `f.name()` its name and `f::Type` its type. Nothing is looked up while the program runs, so it costs what the same lines written by hand cost.
+
+The `Save` after `f` is what every field's type must implement. The block is checked against it once, where you wrote it, so a mistake in it is one error, on its own line. A struct with a field that cannot be saved does not compile, and the error names the field. No field is ever skipped.
+
+Rust does this with derive macros, programs of their own that run inside the compiler, and Zig by running the function's code at compile time.
 
 ## Reflection with no per-object cost
 

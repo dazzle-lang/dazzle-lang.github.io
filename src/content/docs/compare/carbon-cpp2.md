@@ -18,7 +18,7 @@ In short:
 | | cpp2 (cppfront) | Carbon | Dazzle |
 |---|---|---|---|
 | What it is | A new syntax for C++, with C++'s meaning | A new language with its own toolchain | A new language that compiles to C |
-| Toolchain | Translates to C++ | Its own, built on LLVM | Any C compiler (clang, GCC, MSVC, TCC); Cranelift is planned |
+| Toolchain | Translates to C++ | Its own, built on LLVM | Any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
 | Rules | C++'s | Its own | Its own |
 | Mixing with C++ | In the same file | Both ways, deeply, templates and inheritance included | Through C: a C++ header is imported and called through C wrappers `dz` writes, and a Dazzle library is called through the C header `dz` writes for it |
 | Status | Experimental | Experimental | 0.4, released in December 2026 |

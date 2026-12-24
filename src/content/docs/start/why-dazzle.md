@@ -91,7 +91,7 @@ So from 0.4, Dazzle compiles to C. It still imports C++ headers, through C wrapp
 | 0.4, through C and clang | 511 ms | 124 MB |
 | 0.4, through C and TCC | 263 ms | 103 MB |
 
-The C builds with any C compiler: clang, GCC, MSVC, or TCC, which a release carries on Linux and Windows. A second backend, **Cranelift**, is planned. It will generate code inside `dz` itself, with no C compiler, for faster builds, and it can compile into memory while a program runs, so a game could reload a changed module without restarting. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning.
+The C builds with any C compiler: clang, GCC, MSVC, or TCC, which a release carries on Linux and Windows. A second backend, **Cranelift**, is being built. It generates code inside `dz` itself, with no C compiler, for faster builds: on Windows it already runs programs that use no C library, though no release has it yet. It could also compile into memory while a program runs, so a game could reload a changed module without restarting. [D-0145](https://github.com/dazzle-lang/Dazzle/blob/master/docs/decisions/D-0145-c-is-the-foreign-interface-and.md) has the full reasoning.
 
 ## Next
 

@@ -151,7 +151,11 @@ error[DZ0526]: this format string has 2 placeholders but 1 argument was given
   │              ^^^^^^^^^^ 2 `{}` here
 ```
 
-So a function of your own that takes a format string, a `log` with levels for example, is written as a macro. It hands the string on to `println!`, which checks it against the arguments the caller wrote.
+So are `log_debug!`, `log_info!`, `log_warn!` and `log_error!`, which write to the program's log ([Tooling](/tour/tooling/#logging)).
+
+A function of your own that takes a format string is written as a macro too. It hands the string on to `println!`, which checks it against the arguments the caller wrote.
+
+`#profile("physics") { … }`, which times a block ([Tooling](/tour/tooling/#profiling)), is the compiler's own as well. None of these names can be given to a macro of yours.
 
 ## Choosing code when the program is built
 

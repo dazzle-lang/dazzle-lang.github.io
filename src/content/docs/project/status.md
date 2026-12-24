@@ -37,7 +37,7 @@ Before it, 0.4 made C Dazzle's output in place of C++, built by clang, GCC, MSVC
 
 ## Later
 
-A second backend, Cranelift, beside C, for faster builds and a JIT for hot reload; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+A second backend, Cranelift, beside C, for faster builds and a JIT for hot reload: its first stage is built, and runs programs that use no C library on Windows; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 ## How fast it is
 

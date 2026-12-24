@@ -172,7 +172,7 @@ The same goes for C libraries. A C function is main-thread only unless its libra
 
 A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
 
-A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List<Texture>()`. A function's result is filled in from `main`, or built on first use by a `Once`.
+A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List()`. A function's result is filled in from `main`, or built on first use by a `Once`.
 
 ## Threads of their own, atomics and a mutex
 

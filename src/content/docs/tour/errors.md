@@ -106,7 +106,18 @@ If the fallback can fail too, it gets its own `or`, inside braces:
 let b = half(5) or { half(7) or -1 }
 ```
 
-Writing the two in a row, `half(5) or half(7) or -1`, is an error (`DZ0211`). Once the first `or` has run, nothing is left that can fail, so the second would be misleading. The braces show which `or` belongs to which call.
+Writing the two in a row, `half(5) or half(7) or -1`, is an error (`DZ0510`): the first call's `Error` would be lost without a word. The braces show which `or` belongs to which call.
+
+## A `main` that can fail
+
+`main` may be written `!-> void`, and then every call in it can end in `or return`. If it fails, the program prints the error and where it was made to standard error, and exits with 1:
+
+```dz
+fn main() !-> void {
+    let level = File::read_text(&Path("level.txt")) or return
+    println!("{} bytes", level.byte_len)
+}
+```
 
 ## Leaving without the error
 
@@ -138,6 +149,13 @@ The value comes out with the same `or`, which here has no `Error` to name:
 let a = find(&numbers, 7) or 99
 let b = find(&numbers, 5) or 99
 println!("{} {}", a, b)           // prints 1 99
+```
+
+Several can be tried in a row, and the first that holds a value gives it. Where the last is a `T?` too, so is the whole:
+
+```dz
+let c = find(&numbers, 7) or find(&numbers, 5) or 99    // the first found, or 99
+let d = find(&numbers, 7) or find(&numbers, 5)          // still a `usize?`
 ```
 
 To ask without taking it out, compare it: `at == none` is whether it is missing, and `at == 1` whether it holds 1. When both cases go on, `if let` takes the value out for one block, with `else` for the other:

@@ -130,14 +130,21 @@ players.sort_by(by_hp)    // fn by_hp(a: &Player, b: &Player) -> bool
 println!("{:.2} {:x} {:5}|", 3.14159, 255, 42)    // prints 3.14 ff    42|
 ```
 
+A number after the colon is the least width. Numbers go at its right and everything else at its left, unless `<` or `>` says otherwise:
+
+```dz
+println!("[{:<8}] [{:>8.2}]", "ada", 1.5)    // prints [ada     ] [    1.50]
+```
+
 A type of your own can be printed with `{}` by implementing the `Format` trait.
 
 ## The rest, in one list
 
 - **Handles.** `Box<T>` owns one value on its own. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. A call that would free, through one `Rc`, what another of its arguments still refers to is refused (`DZ0420`): copy what you need first, or free it after the call. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
-- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. They have the operators, `a + b`, `2.0 * v`, `v += w`, and what game code reaches for, such as `move_towards`, `angle_to`, `slerp` and `Mat4::compose`. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps.
+- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. They have the operators, `a + b`, `2.0 * v`, `v += w`, and what game code reaches for, such as `move_towards`, `angle_to`, `slerp` and `Mat4::compose`. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps. `x.to_bits()` and `f32::from_bits(n)` go from a float to its bits and back.
 - **Files.** `Path`, `File` and `Directory`: `File::read_text`, `File::write_text`, `Directory::list`. Every call that touches the disk can fail, and says so ([Errors](/tour/errors/)).
 - **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly.
+- **Logging and profiling.** `Log::set_sink` sends the log's lines to a function of yours, and `Profile::now()` reads the program's own profile while it runs ([Tooling](/tour/tooling/#logging)).
 - **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
 - **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
 - **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).

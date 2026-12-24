@@ -118,14 +118,15 @@ A normal build leaves the tests out.
 | Command | What it does |
 |---|---|
 | `dz new <dir>` | make a project: a manifest, a hello world and a test |
-| `dz run [dir]` | build and run |
+| `dz run [dir]` | build and run (`--log debug` to see the log's debug lines) |
 | `dz build [dir]` | build an executable into `build/c/bin/` |
-| `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
+| `dz test [dir] [filter]` | run the project's `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions, in a release build |
 | `dz check [dir]` | check the code without building it (`--format=json` for JSON) |
 | `dz fix [dir]` | apply the fixes the compiler is sure of (`--dry-run` to list them) |
 | `dz explain <code>` | what an error means, with a wrong and a right program |
 | `dz fmt [file]` | format the files given, or the whole project (`--check` to only report) |
+| `dz profile diff <a> <b>` | what got slower, bigger or more frequent between two profiles |
 | `dz placements [dir]` | where each value's memory comes from, and why |
 | `dz c [dir]` | write the C to `build/c/` without building it |
 | `dz fetch [dir]` | fetch and build the project's C and C++ libraries |

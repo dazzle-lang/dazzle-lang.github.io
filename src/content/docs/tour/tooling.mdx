@@ -198,6 +198,39 @@ held when the program held the most:
 
 If anything was never freed, such as two `Rc`s that point at each other, the report names the line that allocated it.
 
+A stretch of code gets a row of its own in the report with `#profile`:
+
+```dz
+#profile("physics") {
+    update_physics()
+}
+```
+
+It ends where the block does, by `return` or `break` too, and without `--profile` it is the plain block.
+
+Beside the report is a trace, `build/profile/<name>.trace.json`: a timeline of each thread's blocks, its longer calls and the log's lines, which [Perfetto](https://ui.perfetto.dev) opens. And `dz profile diff before.json after.json` compares two reports, with the largest change first.
+
+A program can also read its own profile while it runs, for a frame counter on the screen or a test that a loop allocates nothing: `Profile::now() - before` is what was allocated since `before`, and how long it took.
+
+## Logging
+
+`log_debug!`, `log_info!`, `log_warn!` and `log_error!` take a format string, as `println!` does, and add where they were written:
+
+```dz
+log_info!("loaded {} levels", 3)
+log_debug!("hp is {}", hp)
+log_warn!("hp is low: {}", hp)
+```
+
+```text
+info: loaded 3 levels (src/main.dz:32:5)
+warn: hp is low: 7 (src/main.dz:34:5)
+```
+
+The debug line is missing because a build says `info` and above. `dz run --log debug` shows it. A call below the chosen level is checked by the compiler and is not in the program, so it costs nothing to leave one in.
+
+The lines go to standard error. `Log::set_sink` sends them to a function of yours instead, to write them to a file or draw them in the game's own console, and it is told of a panic too.
+
 It also tells what dropping your values cost, type by type, and, for a program with threads, which line waited for a lock and for how long. This one has two threads that build lists of units and add up a score behind a `Mutex`:
 
 ```text
