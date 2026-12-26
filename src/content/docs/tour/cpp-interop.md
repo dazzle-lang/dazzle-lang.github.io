@@ -60,13 +60,14 @@ The compiler asks libclang what each declaration means, with the same include pa
 |---|---|
 | `int`, `unsigned`, `float`, `double` | `i32`, `u32`, `f32`, `f64` |
 | `size_t` | `usize` |
+| `typedef float GLfloat;` | a name for the same type: `c::GLfloat` is `f32` |
 | `struct Point` | a struct, its fields read by name: `m.x` |
 | `enum Color` | an enum, `c::Color::GREEN`; each value is also a plain constant, `c::GREEN` |
 | `#define TINY_MAX 100` | a constant |
 | `const char*` | `^cstr`, C's string pointer; a string literal is passed as one |
 | `int*`, `const int*` | `^mut i32`, `^i32`: Dazzle's raw pointers |
 | a struct the header only declares | a **handle**: something you hold and pass back by pointer, but never look inside |
-| a function pointer | an optional function, `(fn(i32) -> i32)?`, since C's may be null |
+| a function pointer | an optional function, `(unsafe fn(i32) -> i32)?`: C's may be null, and is called in `unsafe` |
 
 Text C returns is C's, so reading it as a Dazzle string, `c::color_name(c::Color::GREEN) as &str`, is `unsafe`: C may change or free it. A recipe can name the functions whose text lasts as long as the program, with `static_text`, and those return a Dazzle string directly.
 
@@ -95,7 +96,7 @@ Usually you know the answer from the library's documentation, and you write it o
 
 The claim sits in one place, in the manifest, where a reviewer can find it, instead of an `unsafe` at every call.
 
-Two more entries let the recipe say what a C header can't:
+A few more entries let the recipe say what a C header can't:
 
 - **`frees`** names functions that free what they are given. After `c::bag_free(bag)`, using `bag` is an error, the same one as using a moved value:
 
@@ -108,6 +109,10 @@ Two more entries let the recipe say what a C header can't:
     │                ^^^ used here after it was freed
   ```
 
+  A pointer freed out of a field, or through a `&mut`, has to be replaced before the function ends, or the type's `drop` would free it again: `c::bag_free(self.bag)`, then `self.bag = null`.
+
+- **`send`** names the library's types that may move to another thread, `send = ["SDL_AudioStream"]`. A struct that owns one can then be given to a thread, which it otherwise can't be, since most libraries tie a handle to the thread that made it.
+
 - **`spans`** pairs a pointer with the count of items it points at. `spans = ["fill(out, n)", "sum(xs, n)"]` turns C's `fill(int *out, int n, int value)` and `sum(const int *xs, int n)` into functions that take one Dazzle slice, so the pointer and its length can't disagree:
 
   ```dz
@@ -116,7 +121,36 @@ Two more entries let the recipe say what a C header can't:
   println!("{}", c::sum(&xs))                // prints 12
   ```
 
+  A slice longer than the C parameter can count, 200 items where it is an `int8_t`, is a panic, never a wrong length.
+
 The compiler also checks what the header itself says. Passing `null` where the header marks a pointer `nonnull` is an error. A library's functions run on the main thread unless its recipe says they are `thread_safe`, since many, like raylib's and SDL's, must; [Threads](/tour/threads/) explains why.
+
+A function pointer that came from C is called in `unsafe`, whatever its recipe says. A recipe vouches for the functions a header names, and nothing says which function a pointer holds. That is every OpenGL function a loader such as glad finds, so an OpenGL program keeps those calls in a few functions of its own. To vouch for one pointer once, instead of at each call, cast it: `unsafe { f as ^void as fn(i32) -> i32 }`.
+
+It goes the other way too: a function of yours can be given to C as a callback. C may run it at any later moment, so it can't be one that frees or moves what a static holds (`DZ0568`): a reference into that static might be in use when C calls. Have the callback put what happened in a queue of plain values, and act on it from your own loop.
+
+A struct the header packs, with `#pragma pack` for instance, is read, written and passed like any other, but nothing can refer to one of its members (`DZ0706`), since the member may be at an address its type doesn't allow. Copy it out first: `let size = header.size`.
+
+### Unions with a tag
+
+Many C libraries describe an event with a union and a number, the **tag**, that says which member is there. Reading the wrong member reads another's bytes, so C trusts you to look at the tag first. A recipe can say which values of the tag mean which member, with `tags`:
+
+```toml
+[cpp.libs.pad]
+tags = { "PadEvent.type" = { key = ["PAD_KEY_DOWN", "PAD_KEY_UP"], motion = "PAD_MOTION" } }
+```
+
+Then a `switch` reads the union by the tag, with no `unsafe`, and only the member that is there has a name:
+
+```dz
+switch ev {
+    case key(&k) { println!("key {} {}", k.code, k.down) }
+    case motion(m) { println!("moved to {} {}", m.x, m.y) }
+    case other(t) { println!("something else, {}", t) }
+}
+```
+
+`other` is every value the recipe doesn't name, so an event a newer version of the library adds still has somewhere to go. Nothing is copied: `k` is a reference into the event, and it ends when the event is written over, by the next poll for instance. Writing the tag, or a member, takes `unsafe`, since a `switch` trusts them.
 
 ## Wrapping a library that hands out handles
 

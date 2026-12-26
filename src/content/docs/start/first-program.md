@@ -11,6 +11,22 @@ In short:
 - `dz run` builds and runs it. `dz test` runs its tests.
 - Tests are functions marked `#[test]`, written beside the code they check.
 
+## One file, no project
+
+To try something out, a single file is enough. Save this as `hello.dz`, anywhere:
+
+```dz
+fn main() {
+    println!("Hello, Ada!")
+}
+```
+
+```bash
+dz run hello.dz
+```
+
+It uses the standard library and nothing else, and leaves nothing beside the file. Once a program has a second file, a library or a test, give it a project.
+
 ## Making a project
 
 ```bash

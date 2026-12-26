@@ -130,22 +130,22 @@ players.sort_by(by_hp)    // fn by_hp(a: &Player, b: &Player) -> bool
 println!("{:.2} {:x} {:5}|", 3.14159, 255, 42)    // prints 3.14 ff    42|
 ```
 
-A number after the colon is the least width. Numbers go at its right and everything else at its left, unless `<` or `>` says otherwise:
+A number after the colon is the least width. Numbers go at its right and everything else at its left, unless `<`, `^` or `>` puts them at the left, in the middle or at the right:
 
 ```dz
-println!("[{:<8}] [{:>8.2}]", "ada", 1.5)    // prints [ada     ] [    1.50]
+println!("[{:<8}] [{:^8}] [{:>8.2}]", "ada", "bo", 1.5)    // prints [ada     ] [   bo   ] [    1.50]
 ```
 
 A type of your own can be printed with `{}` by implementing the `Format` trait.
 
 ## The rest, in one list
 
-- **Handles.** `Box<T>` owns one value on its own. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. A call that would free, through one `Rc`, what another of its arguments still refers to is refused (`DZ0420`): copy what you need first, or free it after the call. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
-- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. They have the operators, `a + b`, `2.0 * v`, `v += w`, and what game code reaches for, such as `move_towards`, `angle_to`, `slerp` and `Mat4::compose`. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps. `x.to_bits()` and `f32::from_bits(n)` go from a float to its bits and back.
+- **Handles.** `Box<T>` owns one value on its own, and `b.clone()` is a second box with a copy of it, unless `T` has a `virtual` method: the box may then hold a type derived from `T`, which a copy would cut short. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. A call that would free, through one `Rc`, what another of its arguments still refers to is refused (`DZ0420`): copy what you need first, or free it after the call. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
+- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. They have the operators, `a + b`, `2.0 * v`, `v += w`, and what game code reaches for, such as `move_towards`, `angle_to`, `slerp` and `Mat4::compose`. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps. `i32::MAX` and `i32::MIN` are an integer type's limits. `x.to_bits()` and `f32::from_bits(n)` go from a float to its bits and back.
 - **Files.** `Path`, `File` and `Directory`: `File::read_text`, `File::write_text`, `Directory::list`. Every call that touches the disk can fail, and says so ([Errors](/tour/errors/)).
 - **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly.
 - **Logging and profiling.** `Log::set_sink` sends the log's lines to a function of yours, and `Profile::now()` reads the program's own profile while it runs ([Tooling](/tour/tooling/#logging)).
-- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
+- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`. What `print!` writes into a pipe or a file is held until there is enough of it, and `Process::flush()` sends it out now.
 - **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
 - **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).
 - **The traits the language uses.** `Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits such as `Add`, `Iterate` for `for` loops and `Format` for `{}`. Your own types implement them to work with the language's syntax.

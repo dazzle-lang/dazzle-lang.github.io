@@ -104,6 +104,8 @@ pub fn push(&mut self, v: T) kills self@items
 
 A function with no `kills` clause promises not to free or move anything you give it. `len` and `get` have none.
 
+Writing over a whole value frees what the old one owned, so it is a kill too. A function that does `w.items = List<Trail>()`, where `items` is a `&mut` field, says `kills w.items`, as it would for `w.items.clear()`. `kills w` alone says less: that `w` itself may be written over, and nothing about the list `items` refers to.
+
 Your own functions follow the same rule. This one grows the list it is given:
 
 ```dz
@@ -133,7 +135,7 @@ Why put this in the signature instead of letting the compiler look inside every 
 
 ## References can't be stored
 
-One more rule, and it is the one that keeps everything above simple. A reference can be a local variable, a parameter, or a return value, but never a field of a struct or an item in a list:
+One more rule, and it is the one that keeps everything above simple. A reference can be a local variable, a parameter, or a return value, but never a field of a plain struct:
 
 ```dz
 struct Camera {
@@ -153,7 +155,18 @@ struct Camera {
 println!("{}", players[camera.target].hp)
 ```
 
-The one exception is a **view struct**, which holds references and so lives only where a reference can: in a local variable, a parameter or a return value. An iterator is one.
+The one exception is a **view struct**, which holds references and so lives only where a reference can: in a local variable, a parameter or a return value. An iterator is one. A container of references, such as a `List<&Player>` of the players in view, is held to the same rule.
+
+A view struct can also have a `drop`, which gives something back when it ends: the lock on a texture's pixels, say. What you got from it ends with it, although the memory is still there:
+
+```dz
+let lock = texture.lock()
+let pixels = lock.pixels
+let _ = lock                    // unlocks the texture
+pixels[0] = 255                 // error: used after `lock`, which it was got from, ended
+```
+
+A `drop` can write through the references its struct holds, but it can't free or move what they refer to, by clearing a list it was lent for instance (`DZ0415`). Nothing where the value ends would say that the list's other references are now dead. Do it in a method, whose `kills` says so.
 
 ## What this costs, compared with Rust
 

@@ -52,6 +52,8 @@ struct Point {
 let p = Point{ x: 3 }       // p.y is 0
 ```
 
+A literal names all of its values or none of them: `Point{ 3, 4 }` goes by the fields' order, and `Point{ x, y: 4 }` is an error (`DZ0558`), so write `x: x`. The values run in the order you write them, then the defaults of the fields you left out.
+
 Where the compiler already knows which struct is wanted, a parameter's type, a `return` or a typed `let`, the literal can leave the name out and start with a dot. Its fields may be named or in order, and a constant of that struct is `.NAME`:
 
 ```dz
@@ -164,7 +166,7 @@ return switch s {
 }
 ```
 
-There is no fallthrough between cases, and a `switch` must cover every variant. Leave one out and the program does not compile:
+Several variants can share a case, and `_` skips what they hold: `case Circle(_), Dot { … }`. A name there would have two types, so it is an error. There is no fallthrough between cases, and a `switch` must cover every variant. Leave one out and the program does not compile:
 
 ```text
 error[DZ0513]: `switch` on `Shape` is not exhaustive
@@ -190,7 +192,7 @@ let c = Color::Blue
 println!("{} {}", c.name(), c as i32)       // prints Blue 6
 ```
 
-Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)` gives a `Color?`. Two names may share a value, as in many C enums, and then a `case` on one covers the other.
+Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)`, with `n` of any integer type, gives a `Color?`. Two names may share a value, as in many C enums, and then a `case` on one covers the other.
 
 C's flags are numbers that hold several names at once. `#[flags]` on an enum makes it one of those, each variant a bit, and `.{ … }` lists the ones a value holds:
 
@@ -278,6 +280,8 @@ fn count_above<T: Ord>(xs: &[]T, limit: &T) -> i32 {
 
 `&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`. A bound on its parameter is checked wherever the type is named: with `struct Job<T: Send>`, a `Job<Rc<i32>>` is an error in a field or a `let` as much as in a call.
 
+Two arrays of the same length compare with `==` when their elements do, and `[]` is an empty slice wherever a slice is wanted, so a function that found nothing can `return []`.
+
 The body is checked once, against the bound, and not again for each type it is used with. Leave out the bound, writing `<T>`, and the mistake is reported on the line inside the generic function, where you can fix it:
 
 ```text
@@ -324,6 +328,8 @@ println!("{}", total_size(String("hello"), 7))      // prints 9
 ```
 
 `String`'s `size` is its length in bytes, 5 here, and `i32`'s is 4.
+
+Where a function takes any number of one type, `names: ..&str`, an array goes in the same way, `show(..names)`. It is lent, not moved, so you can use `names` again afterwards.
 
 A pack is checked once, like any generic: `args.size()` is allowed only because the bound says every type in `A` is a `Measure`. Structs, unions and traits can take packs too. The standard library's `spawn`, which starts a thread with any number of arguments, is written with one.
 

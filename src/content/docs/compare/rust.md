@@ -27,7 +27,7 @@ In short:
 
 | | Rust | Dazzle |
 |---|---|---|
-| References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
+| References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a plain struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
 | Memory | The global allocator; per-collection allocators are not stable yet | **Chosen by the compiler**: the function's region when that is safe, otherwise the heap. No code names an allocator |
 | Threads | `Send` and `Sync`; `Arc` to share between threads | `Send` and `Share`; `parallel` loops and blocks; no `Arc`: `parallel` code may share an `Rc` |
 | Raw pointers | `unsafe` to dereference; since edition 2024, an `unsafe fn`'s body warns on an unsafe operation outside a block of its own | The same: `^T` is read or written inside `unsafe`, and an `unsafe fn`'s body is checked like any other, so each unsafe operation in it needs its own block (an error, not a warning) |
@@ -317,7 +317,7 @@ Both languages refuse these, even though none of them reads freed memory:
 
 Rust's rules are stricter, and Rust gets things for them that Dazzle doesn't have:
 
-- **Structs that hold references.** `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust: a parser can keep pieces of the text it reads. Dazzle has no lifetimes, so no struct field can hold a reference (`DZ0517`). A `List<&str>` is fine in a local, a parameter or a return value. In a struct you keep `String`s, or indices.
+- **Structs that hold references.** `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust: a parser can keep pieces of the text it reads. Dazzle has no lifetimes, so no field of a plain struct can hold a reference (`DZ0517`). A `view struct` can, and so can a `List<&str>`, but each lives only in a local, a parameter or a return value. In a struct you keep `String`s, or indices.
 - **Pointers in structs need `unsafe`.** A struct can hold a raw pointer, such as a context's `^mut World`, but the compiler can't check what it points at, so using it is written `unsafe`.
 - **Short signatures.** A function that may free or move memory says so in a `kills` clause, and so does every function that calls it. A function that returns a reference says where it points with `in`, and one that hands memory to another value says so with `sends`. `dz fix` writes these clauses, but they are there to read.
 - **Some optimisation.** Two references may point at the same value, so the C compiler can't assume they don't. Rust tells LLVM that a `&mut` is the only way to its value (`noalias`), and sometimes generates faster code because of it.

@@ -170,6 +170,8 @@ error[DZ0598]: a pass of `parallel for` runs on another thread, and this needs t
 
 The same goes for C libraries. A C function is main-thread only unless its library is marked thread-safe in the project's manifest. raylib and SDL must be called from the main thread, so a game's drawing code is `#[main_thread]` and its update code is not. You don't have to add the attribute by hand: the compiler says where it is missing, and `dz fix` writes it.
 
+A `#[main_thread]` function can't be handed to C either, as a callback or in a C global, since C might call it from any thread. When the library's documentation says it calls back only on the thread that called it, the recipe says so with `same_thread`, naming the function that takes the callback or the global that keeps it.
+
 A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
 
 A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List()`. A function's result is filled in from `main`, or built on first use by a `Once`.
@@ -189,6 +191,8 @@ The arguments move to the new thread, so they must be `Send`. A spawned thread c
 
 - **`Atomic<T>`** holds a `bool` or an integer that any thread may read and change. `COUNT.add(1)` adds one, safely, even when two threads do it at the same moment.
 - **`Mutex<T>`** holds any value, and lets one thread at a time reach it. `lock()` waits for its turn, and the lock is released when the value it returns goes out of scope.
+
+A closure given to a thread is held to the same rules as arguments are: what it captured and reads must be `Share`, what it writes must be `Send`, and it may not need the main thread.
 
 Each `add_up` adds up its numbers, then adds its sum to a shared total and counts itself:
 
