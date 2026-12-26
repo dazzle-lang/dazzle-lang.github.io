@@ -7,8 +7,8 @@ Dazzle 0.5 was released on 17 December 2026. This page says what works today, wh
 
 In short:
 
-- **It works.** You can write real programs: the examples include a complete game, a roguelike of eleven thousand lines and a real-time 3D scene, on the desktop and in a browser. Safe code has no undefined behaviour, on one thread or many.
-- **It is young.** The language still changes, the standard library is still growing, and the editor lacks some code actions.
+- **It works.** You can write real programs: the examples include a complete game, a roguelike of eleven thousand lines and a real-time 3D scene, on the desktop and in a browser. Safe code is meant to have no undefined behaviour, on one thread or many, and a program that shows otherwise is the first bug to be fixed.
+- **It is young.** Audits still find safe programs that are accepted and wrong, the language still changes, the standard library is still growing, and the editor lacks some code actions.
 - **Next is 0.6**: the profiler in the language, and what 0.5 moved to it.
 
 :::note[0.5 is out]
