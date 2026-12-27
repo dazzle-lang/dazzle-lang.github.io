@@ -41,7 +41,7 @@ In short:
 | C libraries | Bindings, through bindgen or by hand | Built from source and used from their headers, with no bindings |
 | C++ libraries | Bindings, through cxx or a C API | Used from their headers, through C wrappers `dz` writes |
 | Packages | Cargo and crates.io | `dz`, with a `dazzle.toml` per module; dependencies fetched with git, no registry |
-| Maturity | Stable since 2015, with a large ecosystem | 0.4, released in December 2026 |
+| Maturity | Stable since 2015, with a large ecosystem | 0.6, released in December 2026 |
 
 ## How each keeps references safe
 
@@ -324,7 +324,7 @@ Rust's rules are stricter, and Rust gets things for them that Dazzle doesn't hav
 - **Some trust.** The standard library's containers are written over raw pointers, and their `kills` clauses are written by hand. The compiler trusts them, and debug builds check them while the program runs.
 - **A proof sketch, not a proof.** Why the rules are enough is argued in [the soundness argument](https://github.com/dazzle-lang/Dazzle/blob/master/docs/soundness-ties.md), a proof sketch that lists what it assumes. It is not machine-checked.
 - **`Rc` is checked coarsely.** Rust's `Rc<RefCell<T>>` checks each borrow while the program runs. Dazzle checks `Rc` at compile time, by where each one was made: every `Rc` that may come from the same `Rc<T>(…)` counts as one value. A reference into one `Rc`'s value ends when a call may write through another that came from the same place, even if at run time they are different values.
-- **Maturity.** Rust is stable, and crates.io has a library for almost everything. Dazzle is at 0.5 and still changing.
+- **Maturity.** Rust is stable, and crates.io has a library for almost everything. Dazzle is at 0.6 and still changing.
 
 ## Choose Rust if
 

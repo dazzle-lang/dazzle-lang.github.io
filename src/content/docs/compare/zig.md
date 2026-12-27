@@ -37,7 +37,7 @@ In short:
 | Operator overloading | None | Through traits (`Add`, `Mul`, …) |
 | Inheritance | None | Single struct inheritance, opt-in |
 | Backends | Its own, and LLVM | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
-| Maturity | Before 1.0, and widely used | 0.4, released in December 2026 |
+| Maturity | Before 1.0, and widely used | 0.6, released in December 2026 |
 
 ## The difference in one sentence
 

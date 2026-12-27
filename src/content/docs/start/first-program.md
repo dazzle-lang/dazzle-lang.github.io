@@ -48,7 +48,7 @@ hello/
 ```toml
 [module]
 name    = "hello"
-dazzle  = "0.5"    # the oldest Dazzle it is for
+dazzle  = "0.6"    # the oldest Dazzle it is for
 sources = ["src/**/*.dz"]
 
 [dependencies]

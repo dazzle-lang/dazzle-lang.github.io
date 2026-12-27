@@ -11,7 +11,7 @@ In short:
 - **cpp2** is a new syntax for C++, with C++'s meaning. It mixes with ordinary C++ in one file.
 - **Carbon** is a new language built for two-way use with C++, so that a large C++ codebase can move to it one file at a time.
 - **Dazzle** is a new language with its own rules. It uses C++ libraries through C wrappers, so its safety checks hold up to the call, and it builds fast.
-- cpp2 and Carbon are experimental. Dazzle is at 0.5 and still changing, but you can write programs in it today.
+- cpp2 and Carbon are experimental. Dazzle is at 0.6 and still changing, but you can write programs in it today.
 
 ## Three routes
 
@@ -21,7 +21,7 @@ In short:
 | Toolchain | Translates to C++ | Its own, built on LLVM | Any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
 | Rules | C++'s | Its own | Its own |
 | Mixing with C++ | In the same file | Both ways, deeply, templates and inheritance included | Through C: a C++ header is imported and called through C wrappers `dz` writes, and a Dazzle library is called through the C header `dz` writes for it |
-| Status | Experimental | Experimental | 0.4, released in December 2026 |
+| Status | Experimental | Experimental | 0.6, released in December 2026 |
 
 ## cpp2
 
