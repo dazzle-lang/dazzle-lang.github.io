@@ -27,7 +27,7 @@ In short:
 
 | | Rust | Dazzle |
 |---|---|---|
-| References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
+| References | Lifetimes, which a struct can carry as parameters; a `&mut` is the only way to reach its value | Never stored in a plain struct, so there are no lifetimes. A `&` and a `&mut` may point at the same value. Each function's **`kills` clause** says which references a call may end |
 | Memory | The global allocator; per-collection allocators are not stable yet | **Chosen by the compiler**: the function's region when that is safe, otherwise the heap. No code names an allocator |
 | Threads | `Send` and `Sync`; `Arc` to share between threads | `Send` and `Share`; `parallel` loops and blocks; no `Arc`: `parallel` code may share an `Rc` |
 | Raw pointers | `unsafe` to dereference; since edition 2024, an `unsafe fn`'s body warns on an unsafe operation outside a block of its own | The same: `^T` is read or written inside `unsafe`, and an `unsafe fn`'s body is checked like any other, so each unsafe operation in it needs its own block (an error, not a warning) |
@@ -37,11 +37,11 @@ In short:
 | Copies | `Copy` is bitwise; `Clone` is explicit | Plain data copies; everything else moves, and `a.clone()` copies |
 | Inheritance | None | Single struct inheritance with `virtual` and `override`, opt-in |
 | Any number of type parameters | None: a trait over tuples is implemented once per length, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as in C++ |
-| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is planned |
+| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
 | C libraries | Bindings, through bindgen or by hand | Built from source and used from their headers, with no bindings |
 | C++ libraries | Bindings, through cxx or a C API | Used from their headers, through C wrappers `dz` writes |
 | Packages | Cargo and crates.io | `dz`, with a `dazzle.toml` per module; dependencies fetched with git, no registry |
-| Maturity | Stable since 2015, with a large ecosystem | 0.4, released in December 2026 |
+| Maturity | Stable since 2015, with a large ecosystem | 0.6, released in December 2026 |
 
 ## How each keeps references safe
 
@@ -317,14 +317,14 @@ Both languages refuse these, even though none of them reads freed memory:
 
 Rust's rules are stricter, and Rust gets things for them that Dazzle doesn't have:
 
-- **Structs that hold references.** `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust: a parser can keep pieces of the text it reads. Dazzle has no lifetimes, so no struct field can hold a reference (`DZ0517`). A `List<&str>` is fine in a local, a parameter or a return value. In a struct you keep `String`s, or indices.
+- **Structs that hold references.** `struct Parsed<'a> { words: Vec<&'a str> }` is ordinary Rust: a parser can keep pieces of the text it reads. Dazzle has no lifetimes, so no field of a plain struct can hold a reference (`DZ0517`). A `view struct` can, and so can a `List<&str>`, but each lives only in a local, a parameter or a return value. In a struct you keep `String`s, or indices.
 - **Pointers in structs need `unsafe`.** A struct can hold a raw pointer, such as a context's `^mut World`, but the compiler can't check what it points at, so using it is written `unsafe`.
 - **Short signatures.** A function that may free or move memory says so in a `kills` clause, and so does every function that calls it. A function that returns a reference says where it points with `in`, and one that hands memory to another value says so with `sends`. `dz fix` writes these clauses, but they are there to read.
 - **Some optimisation.** Two references may point at the same value, so the C compiler can't assume they don't. Rust tells LLVM that a `&mut` is the only way to its value (`noalias`), and sometimes generates faster code because of it.
 - **Some trust.** The standard library's containers are written over raw pointers, and their `kills` clauses are written by hand. The compiler trusts them, and debug builds check them while the program runs.
 - **A proof sketch, not a proof.** Why the rules are enough is argued in [the soundness argument](https://github.com/dazzle-lang/Dazzle/blob/master/docs/soundness-ties.md), a proof sketch that lists what it assumes. It is not machine-checked.
 - **`Rc` is checked coarsely.** Rust's `Rc<RefCell<T>>` checks each borrow while the program runs. Dazzle checks `Rc` at compile time, by where each one was made: every `Rc` that may come from the same `Rc<T>(…)` counts as one value. A reference into one `Rc`'s value ends when a call may write through another that came from the same place, even if at run time they are different values.
-- **Maturity.** Rust is stable, and crates.io has a library for almost everything. Dazzle is at 0.4 and still changing.
+- **Maturity.** Rust is stable, and crates.io has a library for almost everything. Dazzle is at 0.6 and still changing.
 
 ## Choose Rust if
 

@@ -1,14 +1,14 @@
 {
 	"versions": {
-		"dz": "dz 0.4.0",
-		"dazzle_commit": "37c9282f",
+		"dz": "dz 0.5.0+1675ac5",
+		"dazzle_commit": "4e7261a0",
 		"g++": "g++ (Debian 14.2.0-19) 14.2.0",
 		"clang++": "Debian clang version 19.1.7 (3+b1)"
 	},
 	"dazzle": {
 		"command": "dz check .",
 		"exit": 1,
-		"output": "\u001b[0m\u001b[1m\u001b[38;5;9merror[DZ0403]\u001b[0m\u001b[1m: `Buffer` cannot be cloned\u001b[0m\n   \u001b[0m\u001b[36m┌─\u001b[0m src/main.dz:12:15\n   \u001b[0m\u001b[36m│\u001b[0m\n\u001b[0m\u001b[36m12\u001b[0m \u001b[0m\u001b[36m│\u001b[0m     let b = a.\u001b[0m\u001b[31mclone\u001b[0m()\n   \u001b[0m\u001b[36m│\u001b[0m               \u001b[0m\u001b[31m^^^^^\u001b[0m \u001b[0m\u001b[31mnot `Clone`\u001b[0m\n   \u001b[0m\u001b[36m│\u001b[0m\n   \u001b[0m\u001b[36m=\u001b[0m help: its field `m_data` is move-only: move the value instead, or give `Buffer` an `impl Clone` (spec §6.3)\n\n\n1 error emitted\n"
+		"output": "\u001b[0m\u001b[1m\u001b[38;5;9merror[DZ0401]\u001b[0m\u001b[1m: `a` was moved and cannot be used again\u001b[0m\n   \u001b[0m\u001b[36m┌─\u001b[0m src/main.dz:20:35\n   \u001b[0m\u001b[36m│\u001b[0m\n\u001b[0m\u001b[36m19\u001b[0m \u001b[0m\u001b[36m│\u001b[0m     let _b = a\n   \u001b[0m\u001b[36m│\u001b[0m              \u001b[0m\u001b[36m-\u001b[0m \u001b[0m\u001b[36mmoved here\u001b[0m\n\u001b[0m\u001b[36m20\u001b[0m \u001b[0m\u001b[36m│\u001b[0m     println!(\"copied, a sees {}\", \u001b[0m\u001b[31ma\u001b[0m.first())\n   \u001b[0m\u001b[36m│\u001b[0m                                   \u001b[0m\u001b[31m^\u001b[0m \u001b[0m\u001b[31mused here after the move\u001b[0m\n   \u001b[0m\u001b[36m│\u001b[0m\n   \u001b[0m\u001b[36m=\u001b[0m help: a value that is not plain data moves when it is used by value, and a moved-from value is left at its defaults (spec §6.4); to keep this one, move a copy of it: write `.clone()` where it moved\n\n\n1 error emitted\n"
 	},
 	"cpp": {
 		"g++": {

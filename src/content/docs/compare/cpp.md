@@ -37,7 +37,7 @@ In short:
 | Signed overflow, division by zero and oversized shifts are undefined | **Defined**: overflow wraps, division by zero panics, and a shift's count is taken modulo the type's width |
 | Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, data races included |
 | Function overloading and argument-dependent lookup | **One name, one function** |
-| Implicit constructors and conversion operators | A type opts in with `impl ImplicitAs<T>`, and it converts **only when passed as an argument**, at most once |
+| Implicit constructors and conversion operators | A conversion is written, `x as T`, which a type defines with `impl As<T>`. One that also has `impl ImplicitAs<T>` converts on its own **only when passed as an argument**, at most once |
 | `->` and `.` | `.` reaches through pointers on its own |
 | Raw pointers used anywhere | Reading or writing through a raw pointer happens in **`unsafe`** |
 | CMake, or another build system | `dz build`, with C libraries built from a few lines in the manifest, or by their own CMake |
@@ -81,13 +81,13 @@ Forget the `drop` and it is a compile error, `DZ0412`. [Ownership](/tour/ownersh
 
 Dazzle meets C++ through C. A C++ library's header is imported, and its classes and functions are called through C wrappers `dz` writes. That is a narrower boundary than calling C++ directly, and a deliberate one: Dazzle code never runs under C++'s rules, so its checks hold up to the call. [Why Dazzle compiles to C](/start/why-dazzle/#why-compile-to-c)
 
-The other direction is not built yet. A Dazzle function marked `#[export(c)]` will have a plain C name that C or C++ code can call, and a module will build into a static or shared library. Until then, Dazzle builds programs, not libraries for a C++ program to link.
+The other direction goes through C too. A module can build into a static or shared library, with a C header for its functions marked `#[export]`, which a C or C++ program includes and links like any C library. [Calling Dazzle from C](/tour/cpp-interop/#calling-dazzle-from-c)
 
 ## When to stay with C++
 
 - You need a mature, stable language today. Dazzle is [young](/project/status/) and still changing.
 - You need C++ templates used generically, or Dazzle types inheriting from C++ classes. Dazzle uses named template instances, and calls C++ classes through C.
-- You need to build a library that existing C++ code links.
+- You need a library whose interface is C++ itself, with classes and templates. A Dazzle library's is C.
 - You rely on exceptions crossing your code.
 
 ## Read next

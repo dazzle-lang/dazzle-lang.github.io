@@ -1,43 +1,43 @@
 ---
 title: Where Dazzle stands
-description: The status of the Dazzle programming language. What 0.5 brought, what comes next, supported platforms and compilers, and how Dazzle is made.
+description: The status of the Dazzle programming language. What 0.6 brought, what comes next, supported platforms and compilers, and how Dazzle is made.
 ---
 
-Dazzle 0.5 was released on 17 December 2026. This page says what works today, what comes next, and what it runs on.
+Dazzle 0.6 was released on 27 December 2026. This page says what works today, what comes next, and what it runs on.
 
 In short:
 
-- **It works.** You can write real programs: the examples include a complete game, a roguelike of eleven thousand lines and a real-time 3D scene, on the desktop and in a browser. Safe code has no undefined behaviour, on one thread or many.
-- **It is young.** The language still changes, the standard library is still growing, and the editor lacks some code actions.
-- **Next is 0.6**: the profiler in the language, and what 0.5 moved to it.
+- **It works.** You can write real programs: the examples include a complete game, a roguelike of eleven thousand lines and a real-time 3D scene, on the desktop and in a browser. Safe code is meant to have no undefined behaviour, on one thread or many, and a program that shows otherwise is the first bug to be fixed.
+- **It is young.** Audits still find safe programs that are accepted and wrong, the language still changes, the standard library is still growing, and the editor lacks some code actions.
+- **Next is 0.7**: libraries written for an older Dazzle that go on building, and deeper audits of the checks that make safe code safe.
 
-:::note[0.5 is out]
-Every change to the language is a row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.5.0) has its notes and the downloads, and [What's new](/project/whats-new/) lists what has changed since.
+:::note[0.6 is out]
+Every change to the language is a row in the [changelog](/spec/21-changelog/). [The release](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.6.0) has its notes and the downloads, and [What's new](/project/whats-new/) lists what has changed since.
 :::
 
 ## What you can build today
 
-The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game and a roguelike on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, physics on Box2D and on Jolt, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
+The [examples](https://github.com/dazzle-lang/Dazzle/tree/master/examples) include a complete game and a roguelike on raylib, a real-time 3D scene on SDL3 with a Dear ImGui panel, Dear ImGui's demo in an SDL 2 window through its bindings, physics on Box2D and on Jolt, and a synthesizer on miniaudio. Each is a project you can copy, and each builds its library from source.
 
-## What 0.5 brought
+## What 0.6 brought
 
-- **Games in a browser.** `dz build --target web` builds a game written for the desktop into a web page, through Emscripten, from the same source, and `dz run --target web` opens it in a browser. Breakout plays there, and so does the roguelike, eleven and a half thousand lines with its saves, its hall of fame and its eight games side by side on the browser's Web Workers.
-- **A program of eleven thousand lines.** The roguelike is finished: it uses nearly every feature of the language, each where a game would, which is what it's for, proving that a large program has no trouble with Dazzle.
-- **Libraries through bindings.** `dz bind` writes a first draft of a C library's binding from its header, with what the types can't show safe set apart for review, and a binding is a module in a repository of its own, such as [raylib's](https://github.com/dazzle-lang/raylib) and [cgltf's](https://github.com/dazzle-lang/cgltf).
-- **The language**: arguments passed by name, `.MAROON` and `.{ x: 1, y: 2 }` for a value of the type wanted, a block as a value, declarations inside a function, and errors that own their messages.
-- **Safe code that was wrong, fixed**, and a specification and a compiler held in step by tests.
+- **Safe code that was wrong, fixed.** Audits of the compiler, its library and its tools looked for programs with no `unsafe` that `dz` accepted and that went wrong when they ran, and each one found is refused now or does what it says.
+- **A second reference checker.** What a reference may point into is followed twice, by two checks written apart, and a program is accepted only where neither finds a mistake. Where the first could not follow a value, the second says whether anything is wrong, so more good programs build.
+- **The profiler, in the language.** `#profile("physics") { … }` times a block, `Profile::now()` reads a program that runs, `--profile` tells memory by line, lock waits and leaks, and a trace opens in Perfetto.
+- **The language**: `#for` over a type's fields, conversions of your own written with `as`, a log, and static and shared libraries that C can link.
+- **Builds.** On Windows a game over SDL and Dear ImGui rebuilds in about 2.5 seconds where it took 6.7, and what a project fetches is kept in the project.
 
-[Its release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.5.0) have the rest, and what a 0.4.1 program may notice.
+[Its release notes](https://github.com/dazzle-lang/Dazzle/releases/tag/v0.6.0) have the rest, and what a 0.5 program may notice.
 
 Before it, 0.4 made C Dazzle's output in place of C++, built by clang, GCC, MSVC, or the TCC a release ships with on Linux and Windows, so installing Dazzle is enough to build a program. [Why C](/start/why-dazzle/#why-compile-to-c)
 
-## Next: 0.6
+## Next: 0.7
 
-**The profiler, in the language**: memory by line, an API a running program reads, logging and a trace for Perfetto, beside the function times `--profile` gives today. With it, what 0.5 moved: `#for` over a type's fields, conversions of a program's own written with `as`, and static and shared libraries built from Dazzle. [The roadmap](/project/roadmap/) shows each part and where it stands.
+**Libraries made for an older Dazzle**: a module says which Dazzle it is for, and a release that changes the language uses that line to help the libraries written before it. With it, deeper audits of what safe code may do. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
-A second backend, Cranelift, beside C, for faster builds and a JIT for hot reload; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+A second backend, Cranelift, beside C, for faster builds and a JIT for hot reload: its first stage is built, and runs programs that use no C library on Windows; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 ## How fast it is
 

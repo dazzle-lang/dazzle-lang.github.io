@@ -37,6 +37,8 @@ Silent conversions are one of the most common sources of bugs in C++ game code: 
 
 Integer overflow wraps around, as it does in C, in every build. Adding 1 to an `i8` holding 127 gives -128. In C++ that is undefined for signed numbers; in Dazzle it is defined, and methods like `checked_add` are there when you want to catch it.
 
+Float arithmetic gives the same bits everywhere, whatever the processor and the C compiler, in debug and release builds alike. So a game that saves a seed and the player's input can play the same match again on another machine. That covers `+`, `-`, `*`, `/`, `%` and `sqrt`. `sin`, `exp` and their like come from the system's C library, and their last digits may differ.
+
 ## Structs and default values
 
 A struct's fields can have default values. A struct literal may leave fields out, and they take their defaults:
@@ -49,6 +51,8 @@ struct Point {
 
 let p = Point{ x: 3 }       // p.y is 0
 ```
+
+A literal names all of its values or none of them: `Point{ 3, 4 }` goes by the fields' order, and `Point{ x, y: 4 }` is an error (`DZ0558`), so write `x: x`. The values run in the order you write them, then the defaults of the fields you left out.
 
 Where the compiler already knows which struct is wanted, a parameter's type, a `return` or a typed `let`, the literal can leave the name out and start with a dot. Its fields may be named or in order, and a constant of that struct is `.NAME`:
 
@@ -64,7 +68,29 @@ With nothing to say which struct, `let p = .{1, 2}`, it is an error that asks fo
 
 A field with no `= …` takes its type's default: 0 for a number, an empty `List` or `String`. A local declared without a value gets the defaults too, so `let origin: Point` is the point (0, 0). There is no uninitialised memory anywhere in Dazzle, so the C++ bug of reading a variable nobody set can't happen.
 
+A function and a reference have no default, since neither is ever null. A field `on_click: fn()` must be given a value, or a default of its own, `= nothing`. Write `(fn())?` for a function that may be missing. An `enum` starts as its variant that is 0, so one with no such variant has no default either.
+
 The fields are laid out in memory in the order you write them, as C lays out the same struct. The compiler never reorders them, so a Dazzle struct can be passed to C code that declares the same fields.
+
+A struct can't hold another of itself, which would have no size. `Box<Node>` holds one kept elsewhere, or none, and `List<Node>` any number of them.
+
+## Arguments by name
+
+A call can name its arguments the way a struct literal names its fields. Those passed by position come first, then those passed by name, in any order, and a parameter with a default can be left out wherever it is:
+
+```dz
+fn rect(x: i32, y: i32, w: i32 = 10, h: i32 = 20, color: Color = WHITE) { … }
+
+rect(1, 2)                       // w, h and color take their defaults
+rect(1, 2, h: 5)                 // w still takes its default
+rect(y: 2, x: 1, color: RED)
+```
+
+It's most useful against C functions that take many numbers in a row, where swapping two still compiles: `draw_rectangle(x, y, width: 50, height: 20, color: RED)`. Naming is the caller's choice, and a call written by position stays as it is.
+
+The arguments run in the order you write them, and the compiler checks moves in that order too, so `join(b: s.clone(), a: s)` copies `s` before it moves it. A name the function doesn't have, or a parameter given twice, is an error. Through a trait, a method's parameters have the trait's names; called on the type itself, they have the names its `impl` gives them. A function value or a closure has no names, so pass its arguments by position.
+
+The names of a public function's parameters are part of what it promises: renaming one breaks a caller that names it.
 
 ## Private by default
 
@@ -140,7 +166,7 @@ return switch s {
 }
 ```
 
-There is no fallthrough between cases, and a `switch` must cover every variant. Leave one out and the program does not compile:
+Several variants can share a case, and `_` skips what they hold: `case Circle(_), Dot { … }`. A name there would have two types, so it is an error. There is no fallthrough between cases, and a `switch` must cover every variant. Leave one out and the program does not compile:
 
 ```text
 error[DZ0513]: `switch` on `Shape` is not exhaustive
@@ -153,7 +179,9 @@ error[DZ0513]: `switch` on `Shape` is not exhaustive
    │ ╰─────^ `Dot` not covered
 ```
 
-So when you add a variant to a union, the compiler lists every `switch` that has to handle it. A `default` case covers the rest when that is what you mean. A union owns what its variant holds, so a variant with a `String` frees it when the union is dropped.
+So when you add a variant to a union, the compiler lists every `switch` that has to handle it. A `default` case covers the rest when that is what you mean. A `switch` can also be on a number, a `char` or a `&str`, and there it may leave values out; one whose value you use, like `let x = switch n { … }`, needs a `default` so that there always is one.
+
+Write `Shape::Dot` for a variant with no fields. `Shape::Rect` alone means `Shape::Rect{}`, with each field at its default. A union owns what its variant holds, so a variant with a `String` frees it when the union is dropped.
 
 When all you need is a set of names for numbers, that is an `enum`:
 
@@ -164,7 +192,7 @@ let c = Color::Blue
 println!("{} {}", c.name(), c as i32)       // prints Blue 6
 ```
 
-Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)` gives a `Color?`.
+Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)`, with `n` of any integer type, gives a `Color?`. Two names may share a value, as in many C enums, and then a `case` on one covers the other.
 
 C's flags are numbers that hold several names at once. `#[flags]` on an enum makes it one of those, each variant a bit, and `.{ … }` lists the ones a value holds:
 
@@ -199,6 +227,31 @@ impl HasArea for Square {
 
 Built-in types can implement traits too: `impl HasArea for f32` is allowed. An `impl` may be written in the module that declares the trait or in the one that declares the type, so a module can add its own trait to a type it did not write, and two libraries can never both implement the same trait for the same type.
 
+One of the standard library's traits, `As<T>`, gives a type a conversion of its own, written with the same `as` numbers use:
+
+```dz
+struct Meters {
+    pub v: f32
+}
+
+struct Feet {
+    pub v: f32
+}
+
+impl As<Meters> for Feet {
+    fn convert(&self) -> Meters {
+        return Meters{ v: v * 0.3048 }
+    }
+}
+
+fn main() {
+    let height = Feet{ v: 10 } as Meters
+    println!("{}", height.v)                 // prints 3.048
+}
+```
+
+A type that also has `impl ImplicitAs<T>` converts on its own where it is passed as an argument, and nowhere else. That is how a `String` can be passed where a `&str` is wanted.
+
 There are two ways to use a trait. As a **bound** on a generic (next section), the call is resolved when the program is compiled. As a reference, `&HasArea`, it is resolved while the program runs, so one function takes any type that implements it:
 
 ```dz
@@ -225,7 +278,9 @@ fn count_above<T: Ord>(xs: &[]T, limit: &T) -> i32 {
 }
 ```
 
-`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`.
+`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`. A bound on its parameter is checked wherever the type is named: with `struct Job<T: Send>`, a `Job<Rc<i32>>` is an error in a field or a `let` as much as in a call.
+
+Two arrays of the same length compare with `==` when their elements do, and `[]` is an empty slice wherever a slice is wanted, so a function that found nothing can `return []`.
 
 The body is checked once, against the bound, and not again for each type it is used with. Leave out the bound, writing `<T>`, and the mistake is reported on the line inside the generic function, where you can fix it:
 
@@ -274,7 +329,52 @@ println!("{}", total_size(String("hello"), 7))      // prints 9
 
 `String`'s `size` is its length in bytes, 5 here, and `i32`'s is 4.
 
+Where a function takes any number of one type, `names: ..&str`, an array goes in the same way, `show(..names)`. It is lent, not moved, so you can use `names` again afterwards.
+
 A pack is checked once, like any generic: `args.size()` is allowed only because the bound says every type in `A` is a `Measure`. Structs, unions and traits can take packs too. The standard library's `spawn`, which starts a thread with any number of arguments, is written with one.
+
+## `#for`: a trait that writes itself
+
+Saving a struct, comparing it or showing it in an editor is one line for each field, written again for every struct and forgotten when a field is added. `#for` goes over a type's fields while the program is built, so a trait's default method can do it for all of them:
+
+```dz
+trait Save {
+    fn save(&self, out: &mut String) kills out {
+        #for f: Save in Self::fields {
+            out.push_str(f.name())
+            out.push_str("=")
+            self[f].save(out)
+            out.push_str(";")
+        }
+    }
+}
+
+impl Save for i32 {
+    fn save(&self, out: &mut String) kills out {
+        out.push_str(format!("{}", self))
+    }
+}
+
+struct Player {
+    pub hp:    i32
+    pub level: i32
+}
+
+// Nothing to write: the default does it.
+impl Save for Player {}
+
+fn main() {
+    let mut text = String()
+    Player{ hp: 80, level: 3 }.save(&mut text)
+    println!("{}", text)                     // prints hp=80;level=3;
+}
+```
+
+`#for` writes its block once for each field: `self[f]` is the field, `f.name()` its name and `f::Type` its type. Nothing is looked up while the program runs, so it costs what the same lines written by hand cost.
+
+The `Save` after `f` is what every field's type must implement. The block is checked against it once, where you wrote it, so a mistake in it is one error, on its own line. A struct with a field that cannot be saved does not compile, and the error names the field. No field is ever skipped.
+
+Rust does this with derive macros, programs of their own that run inside the compiler, and Zig by running the function's code at compile time.
 
 ## Reflection with no per-object cost
 

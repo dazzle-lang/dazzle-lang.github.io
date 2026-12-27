@@ -11,6 +11,22 @@ In short:
 - `dz run` builds and runs it. `dz test` runs its tests.
 - Tests are functions marked `#[test]`, written beside the code they check.
 
+## One file, no project
+
+To try something out, a single file is enough. Save this as `hello.dz`, anywhere:
+
+```dz
+fn main() {
+    println!("Hello, Ada!")
+}
+```
+
+```bash
+dz run hello.dz
+```
+
+It uses the standard library and nothing else, and leaves nothing beside the file. Once a program has a second file, a library or a test, give it a project.
+
 ## Making a project
 
 ```bash
@@ -32,6 +48,7 @@ hello/
 ```toml
 [module]
 name    = "hello"
+dazzle  = "0.6"    # the oldest Dazzle it is for
 sources = ["src/**/*.dz"]
 
 [dependencies]
@@ -41,7 +58,7 @@ std = { open = true }
 output = "executable"
 ```
 
-`sources` lists the project's files. Every file sees every other file's declarations without an import, and the order of declarations never matters. Folders under `src/` are only there to organise files. `std = { open = true }` lets you write the standard library's names, like `String` and `List`, without a `std::` prefix.
+`sources` lists the project's files. Every file sees every other file's declarations without an import, and the order of declarations never matters. Folders under `src/` are only there to organise files. `std = { open = true }` lets you write the standard library's names, like `String` and `List`, without a `std::` prefix. `dazzle` is the oldest version the project is for: 0.5 and everything after it. An older `dz` says it is too old, instead of failing on something it doesn't know.
 
 `dz new` also writes a `[fmt]` table, which sets how `dz fmt` lays out code. [Modules](/tour/modules/) has the rest of the manifest.
 
@@ -117,14 +134,15 @@ A normal build leaves the tests out.
 | Command | What it does |
 |---|---|
 | `dz new <dir>` | make a project: a manifest, a hello world and a test |
-| `dz run [dir]` | build and run |
+| `dz run [dir]` | build and run (`--log debug` to see the log's debug lines) |
 | `dz build [dir]` | build an executable into `build/c/bin/` |
-| `dz test [dir] [filter]` | run the `#[test]` functions, each in its own process |
+| `dz test [dir] [filter]` | run the project's `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions, in a release build |
 | `dz check [dir]` | check the code without building it (`--format=json` for JSON) |
 | `dz fix [dir]` | apply the fixes the compiler is sure of (`--dry-run` to list them) |
 | `dz explain <code>` | what an error means, with a wrong and a right program |
 | `dz fmt [file]` | format the files given, or the whole project (`--check` to only report) |
+| `dz profile diff <a> <b>` | what got slower, bigger or more frequent between two profiles |
 | `dz placements [dir]` | where each value's memory comes from, and why |
 | `dz c [dir]` | write the C to `build/c/` without building it |
 | `dz fetch [dir]` | fetch and build the project's C and C++ libraries |

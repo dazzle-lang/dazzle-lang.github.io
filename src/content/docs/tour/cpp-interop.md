@@ -60,13 +60,14 @@ The compiler asks libclang what each declaration means, with the same include pa
 |---|---|
 | `int`, `unsigned`, `float`, `double` | `i32`, `u32`, `f32`, `f64` |
 | `size_t` | `usize` |
+| `typedef float GLfloat;` | a name for the same type: `c::GLfloat` is `f32` |
 | `struct Point` | a struct, its fields read by name: `m.x` |
 | `enum Color` | an enum, `c::Color::GREEN`; each value is also a plain constant, `c::GREEN` |
 | `#define TINY_MAX 100` | a constant |
 | `const char*` | `^cstr`, C's string pointer; a string literal is passed as one |
 | `int*`, `const int*` | `^mut i32`, `^i32`: Dazzle's raw pointers |
 | a struct the header only declares | a **handle**: something you hold and pass back by pointer, but never look inside |
-| a function pointer | an optional function, `(fn(i32) -> i32)?`, since C's may be null |
+| a function pointer | an optional function, `(unsafe fn(i32) -> i32)?`: C's may be null, and is called in `unsafe` |
 
 Text C returns is C's, so reading it as a Dazzle string, `c::color_name(c::Color::GREEN) as &str`, is `unsafe`: C may change or free it. A recipe can name the functions whose text lasts as long as the program, with `static_text`, and those return a Dazzle string directly.
 
@@ -95,7 +96,7 @@ Usually you know the answer from the library's documentation, and you write it o
 
 The claim sits in one place, in the manifest, where a reviewer can find it, instead of an `unsafe` at every call.
 
-Two more entries let the recipe say what a C header can't:
+A few more entries let the recipe say what a C header can't:
 
 - **`frees`** names functions that free what they are given. After `c::bag_free(bag)`, using `bag` is an error, the same one as using a moved value:
 
@@ -108,6 +109,10 @@ Two more entries let the recipe say what a C header can't:
     │                ^^^ used here after it was freed
   ```
 
+  A pointer freed out of a field, or through a `&mut`, has to be replaced before the function ends, or the type's `drop` would free it again: `c::bag_free(self.bag)`, then `self.bag = null`.
+
+- **`send`** names the library's types that may move to another thread, `send = ["SDL_AudioStream"]`. A struct that owns one can then be given to a thread, which it otherwise can't be, since most libraries tie a handle to the thread that made it.
+
 - **`spans`** pairs a pointer with the count of items it points at. `spans = ["fill(out, n)", "sum(xs, n)"]` turns C's `fill(int *out, int n, int value)` and `sum(const int *xs, int n)` into functions that take one Dazzle slice, so the pointer and its length can't disagree:
 
   ```dz
@@ -116,7 +121,36 @@ Two more entries let the recipe say what a C header can't:
   println!("{}", c::sum(&xs))                // prints 12
   ```
 
+  A slice longer than the C parameter can count, 200 items where it is an `int8_t`, is a panic, never a wrong length.
+
 The compiler also checks what the header itself says. Passing `null` where the header marks a pointer `nonnull` is an error. A library's functions run on the main thread unless its recipe says they are `thread_safe`, since many, like raylib's and SDL's, must; [Threads](/tour/threads/) explains why.
+
+A function pointer that came from C is called in `unsafe`, whatever its recipe says. A recipe vouches for the functions a header names, and nothing says which function a pointer holds. That is every OpenGL function a loader such as glad finds, so an OpenGL program keeps those calls in a few functions of its own. To vouch for one pointer once, instead of at each call, cast it: `unsafe { f as ^void as fn(i32) -> i32 }`.
+
+It goes the other way too: a function of yours can be given to C as a callback. C may run it at any later moment, so it can't be one that frees or moves what a static holds (`DZ0568`): a reference into that static might be in use when C calls. Have the callback put what happened in a queue of plain values, and act on it from your own loop.
+
+A struct the header packs, with `#pragma pack` for instance, is read, written and passed like any other, but nothing can refer to one of its members (`DZ0706`), since the member may be at an address its type doesn't allow. Copy it out first: `let size = header.size`.
+
+### Unions with a tag
+
+Many C libraries describe an event with a union and a number, the **tag**, that says which member is there. Reading the wrong member reads another's bytes, so C trusts you to look at the tag first. A recipe can say which values of the tag mean which member, with `tags`:
+
+```toml
+[cpp.libs.pad]
+tags = { "PadEvent.type" = { key = ["PAD_KEY_DOWN", "PAD_KEY_UP"], motion = "PAD_MOTION" } }
+```
+
+Then a `switch` reads the union by the tag, with no `unsafe`, and only the member that is there has a name:
+
+```dz
+switch ev {
+    case key(&k) { println!("key {} {}", k.code, k.down) }
+    case motion(m) { println!("moved to {} {}", m.x, m.y) }
+    case other(t) { println!("something else, {}", t) }
+}
+```
+
+`other` is every value the recipe doesn't name, so an event a newer version of the library adds still has somewhere to go. Nothing is copied: `k` is a reference into the event, and it ends when the event is written over, by the next poll for instance. Writing the tag, or a member, takes `unsafe`, since a `switch` trusts them.
 
 ## Wrapping a library that hands out handles
 
@@ -177,7 +211,7 @@ pub fn draw_text(text: &cstr, pos_x: i32, pos_y: i32, font_size: i32, color: Col
 }
 ```
 
-`Color`, `Vector2` and raylib's other structs of numbers become the binding's own types, converted at each call, so the binding can give them methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
+A struct that is only a vector, two to four `float`s or `int`s named `x, y`, `x, y, z` or `x, y, z, w`, becomes `std`'s: raylib's `Vector2` is a `Vec2` and `Vector3` a `Vec3`, so every binding a program uses has the same vectors. `Color`, `Rectangle` and raylib's other structs of numbers become the binding's own types. Both are converted at each call, field by field, so the binding can give its own types methods and operators. Its constants, such as `RAYWHITE`, are the binding's too.
 
 The other 311 functions take or return a pointer, or a struct holding one, or a callback. The types alone can't show those are safe, so each is set apart under `#[review]`, with what is still to be decided:
 
@@ -222,45 +256,82 @@ A binding is a module like any other, published in a repository of its own. rayl
 
 ```toml
 [dependencies]
-rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
 ```
 
-`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods:
+`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods. So is the window, `rl::Window::open(800, 450, "title")`, which closes when it goes out of scope, and everything is drawn in a frame it begins, `let d = window.begin_drawing()`, which raylib shows when `d` goes out of scope:
 
 ```dz
 let mut image = rl::Image::gen_color(200, 120, .DARKBLUE)
 image.draw_circle(140, 60, 30, .GREEN)
 image.flip_horizontal()
-let texture = image.texture()
-let font = rl::Font::load("DejaVuSans.ttf")
-font.draw_text_ex("Hello", .{ x: 260.0, y: 40.0 }, 32.0, 1.0, .GOLD)
+let texture = rl::Texture::from_image(&image) or return
+let font = rl::Font::load("DejaVuSans.ttf") or return
+d.draw_text_ex(&font, "Hello", .{ x: 260.0, y: 40.0 }, 32.0, 1.0, .GOLD)
 ```
 
-raylib compiles three more headers into itself, and the binding covers them too. raymath is the vectors', matrices' and quaternions' methods and operators, `v.normalized()`, `Matrix::look_at(…)`, `q.slerp(r, t)`, `m * v`; rcamera is `Camera3D`'s, `camera.yaw(angle, true)`; and rlgl, raylib's layer over OpenGL, is `rl::gl_begin(.TRIANGLES)`, `rl::gl_push_matrix()` and the rest. Every field of raylib's structs a C program reads or writes is reached too, a mesh's vertices, a model's bones, a font's texture, each through a method that checks what it is given.
+raylib compiles three more headers into itself, and the binding covers them too. raylib's vectors, matrix and quaternion are `std`'s `Vec2`, `Vec3`, `Vec4`, `Mat4` and `Quat`, so `v.normalized()`, `Mat4::look_at(…)` and `q.slerp(r, t)` are `std`'s math, and what raymath does that `std` doesn't is a trait the binding implements for `std`'s types, `v.line_angle(end)`, `Mat4::frustum(…)`; rcamera is `Camera3D`'s, `camera.yaw(angle, true)`; and rlgl, raylib's layer over OpenGL, is `rl::gl::begin(.TRIANGLES)`, `rl::gl::push_matrix()` and the rest. Every field of raylib's structs a C program reads or writes is reached too, a mesh's vertices, a model's bones, a font's texture, each through a method that checks what it is given.
 
-raylib's enums are the binding's own, and its parameters' types. Their variants drop the prefix raylib gives them, so a key is `.LEFT`, not `KEY_LEFT`, and the window flags are a `#[flags]` enum: `rl::is_key_down(.LEFT)`, `rl::set_config_flags(.{ .VSYNC_HINT, .WINDOW_RESIZABLE })`. A number raylib hands back is checked with `from_value`, `rl::KeyboardKey::from_value(rl::get_key_pressed())`, which is `none` for a key the enum doesn't name. The binding exports nothing of the header, so a program reaches raylib through it alone.
+raylib's enums are the binding's own, and its parameters' types. Their variants drop the prefix raylib gives them, so a key is `.LEFT`, not `KEY_LEFT`, and the window flags are a `#[flags]` enum: `rl::is_key_down(.LEFT)`, `rl::Window::open(800, 450, "title", .{ .VSYNC_HINT, .WINDOW_RESIZABLE })`. A number raylib hands back is checked with `from_value`, `rl::KeyboardKey::from_value(rl::get_key_pressed())`, which is `none` for a key the enum doesn't name. The binding exports nothing of the header, so a program reaches raylib through it alone.
 
-Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after `close_window` or `close_audio_device` is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before `init_window`, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle. Two were bugs in raylib 6.0 itself: `IsModelValid` reads past a skinned mesh's buffer ids, and `UnloadModel` leaks a model's pose. The binding checks the one in Dazzle and frees the other itself.
+Reviewing them found what the header couldn't show: a font is freed through the window's GL context, and a sound through the audio device, so one still in scope after the window or the audio device has closed is left for the process to free rather than freed through what is gone. Reading every function against raylib's source found what it trusts its caller with: it draws through a null batch before a window is open, indexes gamepads and model meshes checked against the top alone, and sizes images in an `int` that can overflow. The binding checks each first and panics, saying why. Some needed more than a check. A sound alias shares its sound's samples, so it is a view of the sound, which it cannot outlive. raylib's text functions write into static buffers, and `TextInsert` copies from the wrong place, so the binding writes them in Dazzle. Two were bugs in raylib 6.0 itself: `IsModelValid` reads past a skinned mesh's buffer ids, and `UnloadModel` leaks a model's pose. The binding checks the one in Dazzle and frees the other itself.
 
 A binding can be written over another. raygui's header includes `raylib.h`, so `dz bind gui --strip-prefix Gui`, in a project that depends on raylib's binding, leaves raylib's declarations to that binding and spells raygui's functions with its types: [`dazzle-lang/raygui`](https://github.com/dazzle-lang/raygui) is `gui::button(rect, "Press")` with an `rl::Rectangle`, and `gui::check_box(rect, "Loud", &mut loud)`, whose state is a `&mut`. Its enums are its own too: a control returns a `gui::Result`, so `gui::button(rect, "Save") == .PRESSED`, an icon is a `gui::Icon`, `.FILE_SAVE`, and each control's style has its own setter, `gui::set_slider_style(.WIDTH, 24)`. Its recipe builds raygui against the raylib the raylib binding builds, `uses = ["raylib"]`, a recipe of a dependency's:
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
-gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.3.3" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.4.0" }
 ```
 
 A binding needn't draw anything. [`dazzle-lang/cgltf`](https://github.com/dazzle-lang/cgltf) is cgltf, the glTF 2.0 reader in one header, which reads a scene made in Blender object by object: `gltf::Asset::load("level.glb")`, then `level.find_node("Door")`, a node's `world_transform()` as `std`'s `Mat4`, its mesh's `positions()` and `bounds()`, and the object's custom properties, `node.extras().number("health")`. Its nodes, meshes and materials are views of the asset, which they can't outlive. raylib compiles its own copy of cgltf into itself, so the binding's recipe renames cgltf's functions with defines that reach its source and its header alike, and a program uses both:
 
 ```toml
 [dependencies]
-rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
-gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.1.1" }
+rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
+gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.3.0" }
 ```
+
+[`dazzle-lang/sdl2`](https://github.com/dazzle-lang/sdl2) is SDL 2: windows, a 2D renderer, OpenGL contexts, input, game controllers and sound. `sdl::Window`, `Renderer`, `Texture`, `GLContext` and the rest each own what SDL made and free it when they go out of scope, and each create that can fail is fallible, so a null handle never reaches a program: `sdl::Window::create(…) or panic!("{}", sdl::get_error())`. An event is a value of one of SDL's event types, which a `switch` takes apart, `case KeyboardEvent(k)`, and a point is `std`'s `Vec2`.
+
+A C++ library is bound the same way. [`dazzle-lang/imgui`](https://github.com/dazzle-lang/imgui) is Dear ImGui's core, read from its C++ header: an `imgui::Context` that destroys itself, and widgets that take what they change as a `&mut`, `imgui::checkbox("demo window", &mut show_demo)`. It knows nothing of any window or renderer. ImGui's own backends are bindings over it, each its own repository, so a program fetches only the ones it uses: [`imgui-sdl2`](https://github.com/dazzle-lang/imgui-sdl2) feeds a context an SDL 2 window's size and input, and [`imgui-opengl3`](https://github.com/dazzle-lang/imgui-opengl3) draws what each frame renders:
+
+```toml
+[dependencies]
+sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
+imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0" }
+imgui_sdl2    = { git = "https://github.com/dazzle-lang/imgui-sdl2", version = "0.1.0" }
+imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.1.0" }
+```
+
+```dz
+let mut ctx = imgui::Context::create()
+let mut platform = imgui_sdl2::Platform::for_opengl(&mut ctx, &window, &gl) or { e ->
+    panic!("{}", e.message)
+}
+let mut renderer = imgui_opengl3::Renderer::create(&mut ctx, "#version 150") or { e ->
+    panic!("{}", e.message)
+}
+while running {
+    // …the frame's events, through platform.poll_event()
+    renderer.new_frame()
+    platform.new_frame()
+    ctx.new_frame()
+    if imgui::begin("Dazzle") {
+        imgui::slider_float("stripes", &mut stripes, 1, 24, "%.0f")
+    }
+    imgui::end()
+    let data = ctx.render()
+    renderer.render(&data)
+    window.gl_swap()
+}
+```
+
+The [imgui example](https://github.com/dazzle-lang/Dazzle/tree/master/examples/imgui) is that whole: ImGui's demo window and a panel of its own in an SDL 2 window.
 
 ## Fetching a library from git
 
-A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into a per-user cache. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
+A library doesn't have to be copied into your repository. Its recipe can name a git URL and a release, and `dz` fetches it into the project's `build/deps/`, read-only. This is raylib's recipe in the [raylib binding](https://github.com/dazzle-lang/raylib/blob/master/dazzle.toml), the part every system builds; each system's section adds GLFW and its own libraries:
 
 ```toml
 [cpp.libs.raylib]
@@ -275,7 +346,7 @@ keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadM
 
 The `keeps` line is raylib's documentation written down: those four functions hold on to a pointer they are given, such as the window title, and the rest do not. Every other call is then safe, and the four stay safe with text that lasts as long as the program, so `InitWindow(800, 450, "Dazzle")` needs nothing.
 
-The first build writes the exact commit it fetched into `dazzle.lock`. Check that file in, and every machine builds the same raylib:
+The first build writes the exact commit it fetched into `dazzle.lock`, or into `demo.lock` for a manifest called `demo.toml`. Check that file in, and every machine builds the same raylib:
 
 ```toml
 git = [
@@ -313,7 +384,7 @@ The first build compiles the library and then its wrappers:
 destructor ran
 ```
 
-The whole header is wrapped, not only what you call, and the wrappers are kept in a per-user cache. Calling a method you never called before compiles nothing new, and another project that uses the same library reuses them.
+The whole header is wrapped, not only what you call, and the wrappers are kept in the project's `build/wrap/`. Calling a method you never called before compiles nothing new.
 
 A C++ class is a Dazzle value: it can be a field or a `List` item, and its public fields are read without a call. A few rules follow from going through C:
 
@@ -331,6 +402,43 @@ A C++ class is a Dazzle value: it can be a field or a `List` item, and its publi
 
 Calls into C++ follow the same safety rules as C calls. A method or constructor is handed the object's address, so calling one needs a recipe with `keeps`, or `unsafe`. The `tally` recipe says `keeps = []`.
 
+## Calling Dazzle from C
+
+A module can also be a library that a C or C++ program links. Say so in its manifest, with `"static-lib"` or `"shared-lib"`:
+
+```toml
+[build]
+output = "static-lib"
+```
+
+Then mark the functions C may call with `#[export]`:
+
+```dz
+/// Points for one hit, more in a long combo.
+#[export]
+fn score_hit(points: i32, combo: i32) -> i32 {
+    return points * (1 + combo / 10)
+}
+```
+
+For a module named `score`, `dz build` writes the library and a header, `score.h`, into `build/`. An exported function keeps its own name, and C calls it like any other:
+
+```c
+#include <stdio.h>
+#include "score.h"
+
+int main(void) {
+    score_init();
+    printf("%d\n", score_hit(50, 20));    // prints 150
+    score_shutdown();
+    return 0;
+}
+```
+
+`score_init` makes the library's statics and runs its `main`, if it has one. C calls it once, before anything else, and `score_shutdown` once at the end. A debug build panics if an exported function is called before the init. `[build] init` and `shutdown` give the two other names.
+
+An exported function takes and returns only what C can spell: numbers, `bool`, `char`, enums, `&cstr`, pointers and references, plain functions, and structs of the library's own, which the header writes out. A `&str`, a slice, a `List`, a generic function or one that can fail is an error that says so. C checks none of Dazzle's rules, so a pointer it passes has to be valid.
+
 ## Why it works this way
 
 **Why read the header with libclang?** Only a C compiler really understands a header: its macros, its `#if` branches, its platform defines. So Dazzle asks one, with the same flags your program is built with. There is no separate binding file that can fall out of step with the library.
@@ -342,9 +450,9 @@ Calls into C++ follow the same safety rules as C calls. A method or constructor 
 ## What this costs
 
 - **`dz` needs libclang** to read headers, and CMake for a library whose recipe names a CMake build.
-- **The first build is slow.** A library is compiled from source the first time, and a C++ library's wrappers the first time it is used. Both are cached after that.
+- **The first build is slow.** A library is compiled from source the first time, and a C++ library's wrappers the first time it is used. Both are kept in the project's `build/` after that.
 - **Some of C++ stays in C++.** Standard library types need a shim you write. A class with a destructor is never copied, even when C++ would call its copy constructor. A class that C++ cannot move by copying its bytes is kept on the heap.
 - **Not everything imports.** Macros that take arguments, and variadic functions other than `printf`'s kind, are left out.
-- **The other direction isn't built yet.** `#[export]`, which will let C call a Dazzle function by a plain C name, is planned.
+- **A library's interface is C.** Text, slices and lists don't cross as they are, and one program can link only one Dazzle static library, since each brings its own runtime. Shared ones have no such limit.
 
 [§15](/spec/15-c-interoperability/) of the specification has the full rules. Next: [Macros](/tour/macros/).

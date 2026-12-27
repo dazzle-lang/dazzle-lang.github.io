@@ -3,7 +3,7 @@ title: Safety
 description: What Dazzle means by "no undefined behaviour", the rules that keep that promise, and where the promise ends.
 ---
 
-Dazzle makes one promise about safety: **a program with no `unsafe` code has no undefined behaviour.** This page explains what that means and the rules that keep it.
+Dazzle makes one promise about safety: **a program with no `unsafe` code has no undefined behaviour.** This page explains what that means and the rules that keep it. A program that breaks the promise and still compiles is a bug in the compiler. Such bugs are still being found, and each is fixed before anything else.
 
 In short:
 
@@ -86,6 +86,8 @@ println!("{}", sum)                       // prints -1
 let small: u32 = 0
 println!("{}", small.saturating_sub(1))   // prints 0
 ```
+
+A count that wrapped never gives a container too little room. Asked for more memory than there can be, as `List<i32>(n as usize)` does when `n` is negative, it panics with "capacity overflow" at that line.
 
 ## No null references
 

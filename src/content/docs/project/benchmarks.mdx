@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Fourteen whole programs, each written in Dazzle, C++ and Rust, built with matching flags, checked to compute the same result, and timed end to end, with how long each takes to build and how much memory the build needs, and a project of 100 modules against Rust. One run for each version, so the numbers show how the compiler and the standard library improve.
+description: Sixteen whole programs, each written in Dazzle, C++ and Rust, built with matching flags, checked to compute the same result, and timed end to end, with how long each takes to build and how much memory the build needs, and a project of 100 modules against Rust. One run for each version, so the numbers show how the compiler and the standard library improve.
 ---
 
 import Benchmarks from '../../../components/Benchmarks.astro';
@@ -25,6 +25,8 @@ Five more were written for where Dazzle's regions keep a program's memory, and a
 - **A frame of fresh temporaries**: 500 frames, each building 100,000 to 130,000 particles, about 4 MiB, and a label for every 64th, in lists made in the loop's body and thrown away at its end.
 - **A large temporary, used once**: a 128 MiB list filled in a function and dropped, as loading a level's file might, then another 128 MiB the program keeps. The peak should be one list, not two.
 - **Parsing, then building what is kept**: 2,000,000 small strings built in a function and dropped, as parsing a file might, then 2,000,000 more the program keeps.
+- **A game's event queue, a double buffer**: every frame takes the events queued so far and handles them, and handling one queues more for the next frame, into the list just emptied.
+- **Systems stored in an ECS world, run at once**: 60,000 units over 200 frames, on the battle's library. The systems are stored in the world as one function type, one of them runs three others at once in a `parallel` block, and a snapshot of every unit is built fresh each frame and replaces the last.
 - **A short thread for each small job**: 20,000 threads started one after another, each filling a list of 1,000 numbers and adding its sum to an atomic total.
 
 Every version prints a checksum over its whole result, and a run whose versions disagree is refused. The ray tracer's checksum is over every byte of the image and the battle's over every surviving unit's position, so both of their halves are also built with `-ffp-contract=off`, which keeps either compiler from fusing a multiply and an add in one half and not the other. Since 0.4, every half, in all three languages, is built with each function and loop starting on a 64-byte boundary. Where a hot loop lands against the processor's 64-byte fetch blocks moved the battle's time by up to 9% with no change to its code; aligned, it holds still. On every other program, aligning changed no half's time by more than 2%. Each C++ half is written as a C++ reviewer would accept it: `std::vector`, `std::unordered_map`, `std::priority_queue`, `std::string` and `std::string_view`, `std::variant`, `std::unique_ptr` and `std::sort`. Each language uses its own standard library, as benchmarks between languages usually do, so a ratio includes each library's design choices; the note below says where one decides it. Each Rust version is safe Rust with the standard library alone, used the obvious way, `HashMap` with its default hasher (SipHash) included, built with `cargo build --release` at `opt-level = 2` with whole-program LTO and `panic = "abort"`. Its output is the C++ half's byte for byte. The [rules and sources](https://github.com/dazzle-lang/Dazzle/tree/master/tests/bench_programs) are in the repository.
@@ -149,7 +151,7 @@ In the latest run Dazzle takes 0.43–0.54× the time of the two versions that k
 
 ## Version by version
 
-One run for each version: 0.1, 0.2 and 0.3, each compiled to C++, and 0.4 and 0.5, compiled to C ([why C](/start/why-dazzle/#why-compile-to-c)). Each was made at its release's tag but 0.5's, which is the last run recorded before its tag, at 9ca65ca on 2026-12-13. Then Current, the language as it is being built, from the last run recorded on `master` once one is newer than the newest release's. The suite grew with the versions, so a program added later has no figure for the versions before it.
+One run for each version: 0.1, 0.2 and 0.3, each compiled to C++, and 0.4 and 0.5, compiled to C ([why C](/start/why-dazzle/#why-compile-to-c)). Each was made at its release's tag but 0.5's, which is the last run recorded before its tag, at 9ca65ca on 2026-12-13. 0.6 has no run yet: it is to be made on the machine the others were, and until then what was measured of it is [below](#06). Then Current, the language as it is being built, from the last run recorded on `master` once one is newer than the newest release's. The suite grew with the versions, so a program added later has no figure for the versions before it.
 
 <Benchmarks view="versions" />
 
@@ -214,6 +216,13 @@ Against 0.4:
 - **`sort` compares in place and partitions without branches.** `List`'s sort is generic over the order it sorts by, so `sort()` compares the elements where clang had called a function through a pointer for every comparison, and elements of up to 32 bytes that move as bytes are split by a partition with no branch on the comparison, as Rust's sort does. 300 sorts of 85,000 random `u32`s take 488 ms with clang, from 1,640, against `std::sort`'s 972 and Rust's 242; `frame_systems`, most of whose time was the sort, 0.54 of C++'s time, from 1.24 ([T-0486](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0486-list-sort-comparisons-inlined-branchless-partition.md)).
 - **A region that recurs is always known to.** The region stack tells a region that recurs from a one-off by where it is in the source, and it had room for one such place in each slot of a small table: two regions that both recurred and shared a slot each looked new every time, and gave their memory back every frame. Which shared a slot depended on the folder a program was built in. `frame_systems`, built where its two did, took 612 thousand page faults and 21% longer ([T-0490](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0490-two-recurring-region-sites-that-share.md)).
 - **A library's small methods are inlined without `#[inline]`.** An optimised build copies each function or method of fewer than 40 expressions into every file that calls it, as a C++ library's are in its headers, and the C compiler decides whether to inline it; before, a call into another module was left to link-time optimisation, which kept the calls of a query through its storages. The ECS benchmark with its library's `#[inline]`s taken out ran 1.59× the marked version's time with clang and 1.41× with gcc; now 1.06× and 1.10×. The standard library's own functions are left as they were: it marks its hot ones by hand ([T-0523](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0523-small-generic-methods-inline-without-inline.md)).
+
+### 0.6
+
+Against 0.5:
+
+- **Programs run as fast as they did.** 0.6 went into what `dz` refuses, and not into the code that it makes. Each program of the suite was built by both, with clang, and run in turn: on Windows every one took within 4% of what it took with 0.5, which is about what one build differs by there from run to run, with the same peak memory and page faults. On Linux 20 of the 22 rows run within 1% of 0.5's instructions, and the other two, forms of `ecs_frames`, 1.5% more in the same time.
+- **Checking takes about as long, with a second check of references in it.** `dz check` of the roguelike, eleven and a half thousand lines, takes 0.88 s on an i5-13500, and took 0.83 with 0.5 ([T-1442](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-1442-dz-check-takes-twice-what-0.md)).
 
 </details>
 

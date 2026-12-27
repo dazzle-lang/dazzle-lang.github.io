@@ -25,6 +25,18 @@ println!("{} {}", a.x, b.x)       // prints 1 10
 
 A copy of plain data is a few bytes, so Dazzle does not make you ask for it.
 
+Reading an element out of a list copies it the same way, so a tuple holds the values as they were, and a swap is what it looks like:
+
+```dz
+let mut xs = List<i32>()
+xs.push(1)
+xs.push(2)
+let t = (xs[0], xs[1])
+xs[0] = t.1
+xs[1] = t.0
+println!("{} {}", xs[0], xs[1])     // prints 2 1
+```
+
 ## Everything else moves
 
 A `String` keeps its text in memory it owns, and a `List` its items. Copying one means copying all of that, so Dazzle doesn't do it unless you ask. Instead, `let b = a` **moves** the string: `b` takes over its memory, nothing is copied, and `a` can't be used any more:
@@ -91,7 +103,7 @@ let b = Noisy{ name: String("b") }
                                   // at the end of the function: drop 'b', then drop 'a'
 ```
 
-`drop` is never called by name. It runs exactly once for each value, when its owner's scope ends, or when the struct or list holding it is dropped. A file is closed and memory is freed at a line you can point to, not whenever a garbage collector gets round to it. This is the C++ idea of RAII: a value that holds a resource releases it when it goes out of scope.
+`drop` is never called by name. It runs exactly once for each value, when its owner's scope ends, when the variable is given another value, or when the struct or list holding it is dropped. An assignment stores the new value first and then drops the old one, so a `drop` that looks at the variable finds the new value. A file is closed and memory is freed at a line you can point to, not whenever a garbage collector gets round to it. This is the C++ idea of RAII: a value that holds a resource releases it when it goes out of scope.
 
 ## The three special members
 
@@ -167,7 +179,7 @@ let p: ^i32
 println!("{} {} {}", n, names.len(), p == null)   // prints 0 0 true
 ```
 
-A struct's fields take their declared defaults, like `hp: i32 = 100`, or zero. A type whose constructors all take arguments, like `Player`, has no default, so `let p: Player` is an error and you must give it a value. These defaults are also what a moved-from value is reset to.
+A struct's fields take their declared defaults, like `hp: i32 = 100`, or zero. A type whose constructors all take arguments, like `Player`, has no default, so `let p: Player` is an error and you must give it a value. The parts of a tuple and the elements of an array get their own defaults the same way, so in `let p: (String, i32)` the `String` is empty and ready to use. These defaults are also what a moved-from value is reset to.
 
 ## You can only move what you own
 

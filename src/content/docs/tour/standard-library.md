@@ -95,7 +95,7 @@ The compiler doesn't know what a hash table is. It only reads `insert`'s signatu
 
 A `String` owns its text. A `&str` is a view of text that something else owns: a literal, a `String`, or part of one. Text is UTF-8. Short text, up to 15 bytes on a 64-bit target and 7 on a 32-bit one, is kept inside the `String` itself, with nothing allocated, as C++'s `std::string` does.
 
-Both have the same reading functions: `find`, `contains`, `starts_with`, `trim`, `split`, `lines`, `replace`, `parse_i64`, `parse_f32` and more. A piece that `split` or `trim` gives you is a view of the original text, not a copy:
+Both have the same reading functions: `find`, `contains`, `starts_with`, `trim`, `split`, `lines`, `replace`, `parse_i64`, `parse_f32` and more. `parse_f32` and `parse_f64` read back whatever `{}` writes, `inf`, `-inf` and `NaN` too. A piece that `split` or `trim` gives you is a view of the original text, not a copy:
 
 ```dz
 let mut total = 0
@@ -111,9 +111,11 @@ A character outside ASCII takes more than one byte, so every length says what it
 println!("{} {}", "héllo".byte_len, "héllo".len())    // prints 6 5
 ```
 
-A `String` also keeps a zero after its text, so it can be passed to a C function that wants a `const char*` without being copied.
+A `String` also keeps a zero after its text, so it can be passed to a C function that wants a `const char*` without being copied. `as_bytes()` gives the text's UTF-8 as a `&[]u8`, for what takes bytes: `file.write(line.as_bytes())`.
 
-## Sorting and formatting
+A character outside ASCII is written `\u{…}` in a literal: `"\u{e9}"` is `é`. `\x` takes only `\x00` to `\x7F`, as in Rust. In C, `"\xEE\x83\x97"` is three bytes, the UTF-8 of an icon, but a Dazzle literal holds characters, so it is an error, and the compiler tells you the `\u{e0d7}` to write.
+
+## Sorting, filtering and formatting
 
 `sort()` sorts a `List` by `<`, and `sort_by` takes a function that says which of two items comes first:
 
@@ -122,21 +124,37 @@ numbers.sort()
 players.sort_by(by_hp)    // fn by_hp(a: &Player, b: &Player) -> bool
 ```
 
+`retain` keeps the items a function says yes to and removes the others. Both take a closure too, which may use the names around it:
+
+```dz
+players.sort_by(fn(a, b) { return a.hp < b.hp })
+players.retain(fn(p) { return p.id != leaving })
+```
+
+A `HashMap`, a `HashSet` and a `SlotMap` have `retain` as well.
+
 `println!` and `format!` are macros, so their format strings are checked when the program is compiled ([Macros](/tour/macros/)). The set of format specs is small:
 
 ```dz
 println!("{:.2} {:x} {:5}|", 3.14159, 255, 42)    // prints 3.14 ff    42|
 ```
 
+A number after the colon is the least width. Numbers go at its right and everything else at its left, unless `<`, `^` or `>` puts them at the left, in the middle or at the right:
+
+```dz
+println!("[{:<8}] [{:^8}] [{:>8.2}]", "ada", "bo", 1.5)    // prints [ada     ] [   bo   ] [    1.50]
+```
+
 A type of your own can be printed with `{}` by implementing the `Format` trait.
 
 ## The rest, in one list
 
-- **Handles.** `Box<T>` owns one value on its own. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
-- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps.
+- **Handles.** `Box<T>` owns one value on its own, and `b.clone()` is a second box with a copy of it, unless `T` has a `virtual` method: the box may then hold a type derived from `T`, which a copy would cut short. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. A call that would free, through one `Rc`, what another of its arguments still refers to is refused (`DZ0420`): copy what you need first, or free it after the call. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
+- **Math.** `Vec2`, `Vec3` and `Vec4` of `f32`, `Vec2i` and `Vec3i` of `i32`, `Quat` for rotations and `Mat4`, laid out the way OpenGL, Vulkan and Direct3D read it. They have the operators, `a + b`, `2.0 * v`, `v += w`, and what game code reaches for, such as `move_towards`, `angle_to`, `slerp` and `Mat4::compose`. Numbers have methods: `x.sqrt()`, `hp.clamp(0, max)`, and `a.checked_add(b)` for when you don't want plain integer arithmetic, which wraps. `i32::MAX` and `i32::MIN` are an integer type's limits. `x.to_bits()` and `f32::from_bits(n)` go from a float to its bits and back.
 - **Files.** `Path`, `File` and `Directory`: `File::read_text`, `File::write_text`, `Directory::list`. Every call that touches the disk can fail, and says so ([Errors](/tour/errors/)).
 - **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly.
-- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
+- **Logging and profiling.** `Log::set_sink` sends the log's lines to a function of yours, and `Profile::now()` reads the program's own profile while it runs ([Tooling](/tour/tooling/#logging)).
+- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`. What `print!` writes into a pipe or a file is held until there is enough of it, and `Process::flush()` sends it out now.
 - **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
 - **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).
 - **The traits the language uses.** `Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits such as `Add`, `Iterate` for `for` loops and `Format` for `{}`. Your own types implement them to work with the language's syntax.

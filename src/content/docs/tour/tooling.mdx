@@ -95,7 +95,7 @@ fn clamp_keeps_values_in_range() {
 }
 ```
 
-`dz test` runs each test in its own process, so one crash can't hide the others, and it shows where each failing test stopped:
+`dz test` runs each test in its own process, so one crash can't hide the others. For each failing test it shows what the test printed and where it stopped:
 
 ```text
 running 2 tests
@@ -120,6 +120,8 @@ A normal build leaves tests and benchmarks out. `dz new` starts every project wi
 ## The editor
 
 `dz lsp` is a language server. It gives any editor that speaks the protocol errors as you type, hover, go to definition, find references, rename, completion, signature help and inlay hints. It is not a second implementation: it runs the same code as `dz check`, so it never disagrees with the compiler. It keeps working on half-typed code, because Dazzle's parser never gives up on a file.
+
+Completion offers what fits where you are: after a dot, only what may be called from there; in a struct literal, the fields you have not given; after `case`, the variants no arm names yet. A rename is tried on the compiler before anything is written, so one that would change what the program means is refused.
 
 Hover shows how big a type is and where each of its fields sits, as the C compiler lays them out, without building anything. It also says when a pointer is two words, as a pointer to a trait is, and what an `own` field owns.
 
@@ -179,6 +181,72 @@ by own time:
 
 This program built a list of 300,000 strings and sorted it, so most of its time went into the sort. The full report, as text and as JSON, is written to `build/profile/`, and `dz test --profile` adds up the profiles of every test. The profiler measures what timing a call costs and leaves it out of every number.
 
+The report also says where the memory went. An allocation belongs to the line of your program that caused it, so a list that grows is charged to your `push`, not to a line inside the standard library:
+
+```text
+memory: 192.0 KiB held at the most; 1 allocation of 112 B on the heap, 1290 of 5827.9 KiB in regions
+
+allocated, by line, the heap's and the regions':
+         heap      times     regions      times  line
+          0 B          0  5783.0 KiB       1227  pm::sum  src/main.dz:20
+          0 B          0    44.0 KiB         45  pm::World::fill  src/main.dz:11
+
+held when the program held the most:
+    144.0 KiB  pm::sum  src/main.dz:17, its region
+     48.0 KiB  pm::main  src/main.dz:35, its region
+```
+
+If anything was never freed, such as two `Rc`s that point at each other, the report names the line that allocated it.
+
+A stretch of code gets a row of its own in the report with `#profile`:
+
+```dz
+#profile("physics") {
+    update_physics()
+}
+```
+
+It ends where the block does, by `return` or `break` too, and without `--profile` it is the plain block.
+
+Beside the report is a trace, `build/profile/<name>.trace.json`: a timeline of each thread's blocks, its longer calls and the log's lines, which [Perfetto](https://ui.perfetto.dev) opens. And `dz profile diff before.json after.json` compares two reports, with the largest change first.
+
+A program can also read its own profile while it runs, for a frame counter on the screen or a test that a loop allocates nothing: `Profile::now() - before` is what was allocated since `before`, and how long it took.
+
+## Logging
+
+`log_debug!`, `log_info!`, `log_warn!` and `log_error!` take a format string, as `println!` does, and add where they were written:
+
+```dz
+log_info!("loaded {} levels", 3)
+log_debug!("hp is {}", hp)
+log_warn!("hp is low: {}", hp)
+```
+
+```text
+info: loaded 3 levels (src/main.dz:32:5)
+warn: hp is low: 7 (src/main.dz:34:5)
+```
+
+The debug line is missing because a build says `info` and above. `dz run --log debug` shows it. A call below the chosen level is checked by the compiler and is not in the program, so it costs nothing to leave one in.
+
+The lines go to standard error. `Log::set_sink` sends them to a function of yours instead, to write them to a file or draw them in the game's own console, and it is told of a panic too.
+
+It also tells what dropping your values cost, type by type, and, for a program with threads, which line waited for a lock and for how long. This one has two threads that build lists of units and add up a score behind a `Mutex`:
+
+```text
+drops, by type, their own time and with the drops inside them:
+         own      total       drops  type
+    24.55 ms   24.55 ms      160000  std::String
+    18.40 ms   55.37 ms      160000  crowd::Unit
+    15.97 ms   71.34 ms         400  std::List<crowd::Unit>
+
+waited, by line, every thread's added up:
+       waited    longest     waits         of threads  for               line
+      4.73 ms    4.15 ms         9        400       2  a Mutex           crowd::march  src/main.dz:15
+```
+
+The lock was taken 400 times and only 9 of those had to wait, so the lock is not what to fix here. The report says the same of channels, of `Once` and of the end of a `parallel` block, and says what starting and joining the threads took.
+
 ## Debugging and release builds
 
 The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
@@ -218,7 +286,7 @@ dz build --target web     # build/web/: index.html, breakout.js and breakout.was
 dz run --target web       # serve that folder on localhost and open it in a browser
 ```
 
-A game's `while !WindowShouldClose()` loop needs no change: the build lets the browser draw between frames, through Emscripten's Asyncify. A game that hands the browser its frame function itself, under `#if OS_WEB`, turns that off with `asyncify = false` in its manifest's `[build.target.web]`, for a smaller and faster page. What changes is the C library's recipe, whose `target.web` table builds it for the web: raylib takes `PLATFORM_WEB`, OpenGL ES 2 and Emscripten's own GLFW. `#if OS_WEB` chooses what only the web does, and `#if POINTER_32` what depends on its 32-bit `usize`. A project that is a web game says `target = "web"` in its manifest's `[build]`, so `dz run` and the editor's F5 build for the browser with nothing typed. Files work as on the desktop: what `files` names is packed beside the page, which shows a bar of how much has come while it downloads, before the game starts, and whatever the game writes, its saves, is kept in the browser and there on the next visit. Threads work too, on the browser's Web Workers: a game that starts one needs its page served with two headers, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, which `dz run --target web` sends and itch.io sends when its "SharedArrayBuffer support" option is ticked. Served without them, the page says so instead of starting. A game that starts no thread is built without them and runs on any host. A browser keeps some keys for itself whatever the page does, F5 among them, which reloads it: a game meant for the browser saves with a letter, not a function key. The folder `build/web/` is the whole game, ready for any web server: its page is `index.html`, the game's canvas and nothing else, so for itch.io you zip the folder and upload it as it is.
+A game's `while !WindowShouldClose()` loop needs no change: the build lets the browser draw between frames, through Emscripten's Asyncify. A game that hands the browser its frame function itself, under `#if OS_WEB`, turns that off with `asyncify = false` in its manifest's `[build.target.web]`, for a smaller and faster page. Build the page you publish with `--release`: it is less than half the size. What changes is the C library's recipe, whose `target.web` table builds it for the web: raylib takes `PLATFORM_WEB`, OpenGL ES 2 and Emscripten's own GLFW. That table can also import a header only the web has, such as `emscripten.h`, and say there what its functions may do. `#if OS_WEB` chooses what only the web does, and `#if POINTER_32` what depends on its 32-bit `usize`. A project that is a web game says `target = "web"` in its manifest's `[build]`, so `dz run` and the editor's F5 build for the browser with nothing typed. Files work as on the desktop: what `files` names is packed beside the page, which shows a bar of how much has come while it downloads, before the game starts, and whatever the game writes, its saves, is kept in the browser and there on the next visit. Threads work too, on the browser's Web Workers: a game that starts one needs its page served with two headers, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, which `dz run --target web` sends and itch.io sends when its "SharedArrayBuffer support" option is ticked. Served without them, the page says so instead of starting. A game that starts no thread is built without them and runs on any host. A browser keeps some keys for itself whatever the page does, F5 among them, which reloads it: a game meant for the browser saves with a letter, not a function key. The folder `build/web/` is the whole game, ready for any web server: its page is `index.html`, the game's canvas and nothing else, so for itch.io you zip the folder and upload it as it is.
 
 ## What this costs
 

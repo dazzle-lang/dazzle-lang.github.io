@@ -33,9 +33,9 @@ You call it with a `!` after its name:
 println!("{}", max!(3, 7))          // prints 7
 ```
 
-`$a: expr` is a **capture**. It reads like a parameter: a name, then what it matches, here any expression. Every other token in the pattern, like `(` and `,`, has to be there exactly as written. In `expand`, `$a` puts back the code that was captured, exactly as it was written.
+`$a: expr` is a **capture**. It reads like a parameter: a name, then what it matches, here any expression. Every other token in the pattern, like `(` and `,`, has to be there exactly as written. In `expand`, `$a` puts back what was captured, and an expression goes back as one value: `$a * $a` with `1 + 2` is 9, as if you had written the brackets.
 
-So a capture written twice runs twice: `if $a > $b { $a } else { $b }` would call `roll()` twice in `max!(roll(), 1)`. That is why `max!` binds each capture once with `let`. An expression macro may start with `let`s, and its last expression is its value, as in any `{ … }` block used as a value: `let total = { let base = price * count; base + base / 10 }`. The `a` and `b` belong to the macro, so `max!(a, 7)` still reads your own `a` (see hygiene, below).
+A capture written twice still runs twice: `if $a > $b { $a } else { $b }` would call `roll()` twice in `max!(roll(), 1)`. That is why `max!` binds each capture once with `let`. An expression macro may start with `let`s, and its last expression is its value, as in any `{ … }` block used as a value: `let total = { let base = price * count; base + base / 10 }`. The `a` and `b` belong to the macro, so `max!(a, 7)` still reads your own `a` (see hygiene, below).
 
 A capture can match an expression (`expr`), a name (`ident`), a `type`, a `literal` such as a number or a string, one statement (`stmt`), a `{ … }` `block`, the statements inside a block (`code`), or one declaration (`decl`). Each one is read by the compiler's ordinary parser. So a type you pass to a macro gets the same error messages and the same completion as a type written anywhere else. Between the captures, the editor completes the words of the macro's pattern that may come next where you are typing.
 
@@ -151,7 +151,11 @@ error[DZ0526]: this format string has 2 placeholders but 1 argument was given
   │              ^^^^^^^^^^ 2 `{}` here
 ```
 
-So a function of your own that takes a format string, a `log` with levels for example, is written as a macro. It hands the string on to `println!`, which checks it against the arguments the caller wrote.
+So are `log_debug!`, `log_info!`, `log_warn!` and `log_error!`, which write to the program's log ([Tooling](/tour/tooling/#logging)).
+
+A function of your own that takes a format string is written as a macro too. It hands the string on to `println!`, which checks it against the arguments the caller wrote.
+
+`#profile("physics") { … }`, which times a block ([Tooling](/tour/tooling/#profiling)), is the compiler's own as well. None of these names can be given to a macro of yours.
 
 ## Choosing code when the program is built
 
