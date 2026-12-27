@@ -256,7 +256,7 @@ A binding is a module like any other, published in a repository of its own. rayl
 
 ```toml
 [dependencies]
-rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
+rl = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.1" }
 ```
 
 `Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material` and `AudioStream` are types of its own, each freeing what it holds when it goes out of scope, and their functions are its methods. So is the window, `rl::Window::open(800, 450, "title")`, which closes when it goes out of scope, and everything is drawn in a frame it begins, `let d = window.begin_drawing()`, which raylib shows when `d` goes out of scope:
@@ -280,28 +280,35 @@ A binding can be written over another. raygui's header includes `raylib.h`, so `
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
-gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.4.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.1" }
+gui = { git = "https://github.com/dazzle-lang/raygui", version = "0.5.0" }
 ```
 
 A binding needn't draw anything. [`dazzle-lang/cgltf`](https://github.com/dazzle-lang/cgltf) is cgltf, the glTF 2.0 reader in one header, which reads a scene made in Blender object by object: `gltf::Asset::load("level.glb")`, then `level.find_node("Door")`, a node's `world_transform()` as `std`'s `Mat4`, its mesh's `positions()` and `bounds()`, and the object's custom properties, `node.extras().number("health")`. Its nodes, meshes and materials are views of the asset, which they can't outlive. raylib compiles its own copy of cgltf into itself, so the binding's recipe renames cgltf's functions with defines that reach its source and its header alike, and a program uses both:
 
 ```toml
 [dependencies]
-rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
-gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.3.0" }
+rl   = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.1" }
+gltf = { git = "https://github.com/dazzle-lang/cgltf", version = "0.3.1" }
 ```
 
 [`dazzle-lang/sdl2`](https://github.com/dazzle-lang/sdl2) is SDL 2: windows, a 2D renderer, OpenGL contexts, input, game controllers and sound. `sdl::Window`, `Renderer`, `Texture`, `GLContext` and the rest each own what SDL made and free it when they go out of scope, and each create that can fail is fallible, so a null handle never reaches a program: `sdl::Window::create(…) or panic!("{}", sdl::get_error())`. An event is a value of one of SDL's event types, which a `switch` takes apart, `case KeyboardEvent(k)`, and a point is `std`'s `Vec2`.
+
+[`dazzle-lang/sdl3`](https://github.com/dazzle-lang/sdl3) is SDL 3, spelled the same way, with what SDL 3 added: pens, cameras, sound as streams, `sdl::AudioStream::open(sdl::DEFAULT_PLAYBACK, sound.spec)`, and other programs started and read. Its functions that can fail return an error with SDL's own message, so `sdl::Window::create(…) or return` hands it to the caller. A program uses one of the two:
+
+```toml
+[dependencies]
+sdl = { git = "https://github.com/dazzle-lang/sdl3", version = "0.2.0" }
+```
 
 A C++ library is bound the same way. [`dazzle-lang/imgui`](https://github.com/dazzle-lang/imgui) is Dear ImGui's core, read from its C++ header: an `imgui::Context` that destroys itself, and widgets that take what they change as a `&mut`, `imgui::checkbox("demo window", &mut show_demo)`. It knows nothing of any window or renderer. ImGui's own backends are bindings over it, each its own repository, so a program fetches only the ones it uses: [`imgui-sdl2`](https://github.com/dazzle-lang/imgui-sdl2) feeds a context an SDL 2 window's size and input, and [`imgui-opengl3`](https://github.com/dazzle-lang/imgui-opengl3) draws what each frame renders:
 
 ```toml
 [dependencies]
-sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
-imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0" }
-imgui_sdl2    = { git = "https://github.com/dazzle-lang/imgui-sdl2", version = "0.1.0" }
-imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.1.0" }
+sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.3.0" }
+imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.2.1" }
+imgui_sdl2    = { git = "https://github.com/dazzle-lang/imgui-sdl2", version = "0.2.0" }
+imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.2.0" }
 ```
 
 ```dz
