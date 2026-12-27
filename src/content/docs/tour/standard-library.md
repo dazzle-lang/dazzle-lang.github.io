@@ -115,7 +115,7 @@ A `String` also keeps a zero after its text, so it can be passed to a C function
 
 A character outside ASCII is written `\u{…}` in a literal: `"\u{e9}"` is `é`. `\x` takes only `\x00` to `\x7F`, as in Rust. In C, `"\xEE\x83\x97"` is three bytes, the UTF-8 of an icon, but a Dazzle literal holds characters, so it is an error, and the compiler tells you the `\u{e0d7}` to write.
 
-## Sorting and formatting
+## Sorting, filtering and formatting
 
 `sort()` sorts a `List` by `<`, and `sort_by` takes a function that says which of two items comes first:
 
@@ -123,6 +123,15 @@ A character outside ASCII is written `\u{…}` in a literal: `"\u{e9}"` is `é`.
 numbers.sort()
 players.sort_by(by_hp)    // fn by_hp(a: &Player, b: &Player) -> bool
 ```
+
+`retain` keeps the items a function says yes to and removes the others. Both take a closure too, which may use the names around it:
+
+```dz
+players.sort_by(fn(a, b) { return a.hp < b.hp })
+players.retain(fn(p) { return p.id != leaving })
+```
+
+A `HashMap`, a `HashSet` and a `SlotMap` have `retain` as well.
 
 `println!` and `format!` are macros, so their format strings are checked when the program is compiled ([Macros](/tour/macros/)). The set of format specs is small:
 
