@@ -30,6 +30,13 @@ let checked = 0;
 /** The generating command: `dz c` from 0.4; a release's pages may carry 0.3, which writes C++. */
 const GENERATE = 'generate';
 
+/** The imports, each through a function of JavaScript: called directly, node 22 crashed (a segmentation fault) in a compile that is right alone. */
+function plain(imports) {
+	const through = (f) => (...args) => f(...args);
+	const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+	return each(imports, (names) => each(names, through));
+}
+
 async function verify(name, command, source, expected) {
 	const work = fs.mkdtempSync(path.join(temp, `dz-check-${name}-`));
 	try {
@@ -52,7 +59,7 @@ async function verify(name, command, source, expected) {
 					stderr: err,
 					returnOnExit: true,
 				});
-				const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
+				const instance = await WebAssembly.instantiate(module, plain(wasi.getImportObject()));
 				code = wasi.start(instance);
 			} finally {
 				fs.closeSync(out);
