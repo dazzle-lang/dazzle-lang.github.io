@@ -52,10 +52,10 @@ pub List(capacity: usize = 0, loc: SourceLocation = #location) {
 | | |
 |---|---|
 | **`List<T>`** | A growable array, like C++'s `vector`. Indexing checks the bounds. |
-| **`Deque<T>`** | A queue you can push and pop at both ends. |
+| **`Deque<T>`** | A queue you can push and pop at both ends, and index like a `List`. |
 | **`BinaryHeap<T>`** | A priority queue: `pop` takes out the largest item. |
 | **`HashMap<K, V>`** | A hash table. A `HashMap<String, V>` can be looked up by a `&str` without making a `String`: `get_str`. |
-| **`HashSet<T>`** | A set, on the same table. |
+| **`HashSet<T>`** | A set, on the same table, with `union_with`, `intersect_with` and `difference_with` another. |
 | **`BitSet`** | A set of small numbers, one bit each. |
 | **`SlotMap<T>`** | Values behind keys that stop working once their value is removed. |
 
@@ -131,7 +131,7 @@ players.sort_by(fn(a, b) { return a.hp < b.hp })
 players.retain(fn(p) { return p.id != leaving })
 ```
 
-A `HashMap`, a `HashSet` and a `SlotMap` have `retain` as well.
+A `Deque`, a `HashMap`, a `HashSet` and a `SlotMap` have `retain` as well.
 
 `println!` and `format!` are macros, so their format strings are checked when the program is compiled ([Macros](/tour/macros/)). The set of format specs is small:
 
