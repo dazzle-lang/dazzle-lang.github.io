@@ -172,7 +172,7 @@ The same goes for C libraries. A C function is main-thread only unless its libra
 
 A `#[main_thread]` function can't be handed to C either, as a callback or in a C global, since C might call it from any thread. When the library's documentation says it calls back only on the thread that called it, the recipe says so with `same_thread`, naming the function that takes the callback or the global that keeps it.
 
-A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
+A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A function given to `spawn` may change its thread's copy, and says so with `kills` like any other. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
 
 A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List()`. A function's result is filled in from `main`, or built on first use by a `Once`.
 
@@ -217,7 +217,7 @@ let mut worker = spawn(produce, tx.clone(), 10)
 produce(tx, 0)
 ```
 
-Here two threads send numbers through `tx`, and `rx.recv()` takes them out one at a time.
+Here two threads send numbers through `tx`, and `rx.recv()` takes them out one at a time. When every sender is gone and nothing is left, `recv` gives `none`. When `rx` goes, what it never took is dropped, and a `send` after that gives `false`.
 
 ## Where memory goes: `lends`
 

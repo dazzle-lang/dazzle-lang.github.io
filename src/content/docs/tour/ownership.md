@@ -147,6 +147,8 @@ let b = a.clone()
 println!("{} and {}", a.name, b.name)   // prints a and a (copy)
 ```
 
+A field whose type has no default has nothing to start from, so `clone` gives it a value first, before any `return`, as a constructor does (`DZ0590` if not).
+
 There is no move constructor, no assignment operator and no default constructor to write: the compiler makes them from these three. In C++, a type that owns a resource needs a destructor, a copy constructor, a copy assignment, a move constructor and a move assignment (the "rule of five"), and a mistake in any of them is a bug the compiler doesn't see. The moves and the assignments follow from the rest, so Dazzle writes them for you.
 
 ## A moved-from value is reset, and never dropped
