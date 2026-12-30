@@ -82,10 +82,7 @@ error[E0502]: cannot borrow `strings` as immutable because it is also borrowed a
 
 ```dz
 fn append_next() {
-    let mut strings = List<String>()
-    strings.push(String("A"))
-    strings.push(String("B"))
-    strings.push(String("C"))
+    let mut strings = List([String("A"), String("B"), String("C")])
     for i in 0..strings.len() - 1 {
         let s = &mut strings[i]
         let next = &strings[i + 1]
@@ -118,10 +115,7 @@ Appending the whole neighbour works too. `push_str` may move the text of `string
 
 ```dz
 fn append_next_text() {
-    let mut strings = List<String>()
-    strings.push(String("A"))
-    strings.push(String("B"))
-    strings.push(String("C"))
+    let mut strings = List([String("A"), String("B"), String("C")])
     for i in 0..strings.len() - 1 {
         let s = &mut strings[i]
         s.push_str(strings[i + 1].as_str())
@@ -236,9 +230,7 @@ Pushing onto the blue team's list may move that list's items, not the map's, and
 
 ```dz
 fn two_values() {
-    let mut teams = HashMap<String, List<i32>>()
-    teams.insert(String("red"), List<i32>())
-    teams.insert(String("blue"), List<i32>())
+    let mut teams: HashMap<String, List<i32>> = [String("red"): [], String("blue"): []]
     let red = teams.get(&String("red")) or return
     if let &mut blue = teams.get_mut(&String("blue")) {
         blue.push(1)

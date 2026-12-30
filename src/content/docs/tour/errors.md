@@ -61,6 +61,21 @@ half(3) or ignore
 
 All of these follow one rule: what comes after `or` must either give a value of the right type, or leave, by `return`, `break`, `continue` or `panic!`.
 
+A function of your own can leave too. `#[no_return]` says that it never comes back to its caller, and the compiler holds its body to that:
+
+```dz
+#[no_return]
+fn die(why: &str) {
+    eprintln!("{}", why)
+    Process::exit(1)
+}
+
+fn main() {
+    let level = find_level("cave") or die("there is no level called cave")
+    level.play()
+}
+```
+
 ## A failure must be handled at the call
 
 There is no type that holds a failure, so there is nowhere to keep one for later. A call with no `or` is an error:

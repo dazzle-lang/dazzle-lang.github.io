@@ -68,6 +68,21 @@ println!("{}", orc.name)                // prints orc
 println!("{}", monsters.contains(k))    // prints false
 ```
 
+## Starting with values
+
+A `List`, a `Deque`, a `HashSet`, a `HashMap` and a `BinaryHeap` can be made with their first values. Where the type is already known, an array literal is enough. A map's entries are `key: value`:
+
+```dz
+let sizes = List([38, 40, 42])                                  // a List<i32>
+let seen = HashSet(["red", "blue"])
+
+let speeds: List<f32> = [1, 2.5]
+let prices: HashMap<&str, i32> = ["sword": 10, "bow": 7]
+let none_yet: List<String> = []
+```
+
+The same goes for a field, an argument, a function's result and a `static`. Each value moves in, as if you had written a `push` or an `insert` for it, so a key given twice keeps the last value. With no collection asked for, `[1, 2, 3]` is an array.
+
 ## Containers and `kills`
 
 Every container function that can move or free the items says so in its first line. `List`'s `push`, `insert`, `remove` and `clear` have a `kills` clause, and so do `HashMap`'s `insert` and `remove`. Functions that only read, like `len`, `get` and `contains`, have none.

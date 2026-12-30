@@ -194,6 +194,23 @@ println!("{} {}", c.name(), c as i32)       // prints Blue 6
 
 Where a `Color` is wanted, `.Blue` is enough: `paint(.Blue)`, `if c == .Red`. An enum's value is always one of its variants, which is what makes a `switch` over it exhaustive, so `as` turns an enum into a number and never a number into an enum: `Color::from_value(n)`, with `n` of any integer type, gives a `Color?`. Two names may share a value, as in many C enums, and then a `case` on one covers the other.
 
+An enum's methods are written in an `impl` block beside it, in any file of its module:
+
+```dz
+enum Dir { North, East, South, West }
+
+impl Dir {
+    pub fn first() -> Dir { return .North }
+
+    pub fn is_north(&self) -> bool { return self == .North }
+}
+
+let d = Dir::first()
+println!("{}", d.is_north())                // prints true
+```
+
+A struct's methods may be written in such blocks too, which is how a large type is split across files.
+
 C's flags are numbers that hold several names at once. `#[flags]` on an enum makes it one of those, each variant a bit, and `.{ … }` lists the ones a value holds:
 
 ```dz
@@ -278,7 +295,7 @@ fn count_above<T: Ord>(xs: &[]T, limit: &T) -> i32 {
 }
 ```
 
-`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`. A bound on its parameter is checked wherever the type is named: with `struct Job<T: Send>`, a `Job<Rc<i32>>` is an error in a field or a `let` as much as in a call.
+`&[]T` is a slice: a view of some `T`s stored one after another, such as an array's. So `count_above(&scores, &5)` works on an array of `i32`, and `count_above(&speeds, &1.0)` on an array of `f64`. A generic struct is written the same way: `struct Pair<T>`, used as `Pair<f32>{ first: 1.5, second: 2 }`. A bound on its parameter is checked wherever the type is named: with `struct Job<T: Send>`, a `Job<Rc<i32>>` is an error in a field or a `let` as much as in a call. A type argument is a type of values, so `void` is never one.
 
 Two arrays of the same length compare with `==` when their elements do, and `[]` is an empty slice wherever a slice is wanted, so a function that found nothing can `return []`.
 

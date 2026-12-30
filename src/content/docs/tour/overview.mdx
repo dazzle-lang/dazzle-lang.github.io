@@ -21,9 +21,10 @@ struct Player {
 }
 
 fn main() {
-    let mut players = List<Player>()
-    players.push(Player{ name: String("Ada") })
-    players.push(Player{ name: String("Bo"), hp: 80 })
+    let players = List([
+        Player{ name: String("Ada") },
+        Player{ name: String("Bo"), hp: 80 },
+    ])
 
     for &p in players {
         println!("{} has {} hp", p.name, p.hp)
