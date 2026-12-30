@@ -124,6 +124,8 @@ on tick(c: &mut Counter) -> Flow {
 
 While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and run `dz dev reload` in another terminal: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
 
+A program that uses a library for its window may not write `on tick` at all: [the library brings one](/tour/modules/#a-library-that-calls-your-program), and calls the program when there is a key or a frame.
+
 ## Tests
 
 A test is a function marked `#[test]`. It passes by returning and fails by panicking, for example when an `assert` is false. Put tests next to the code they check:

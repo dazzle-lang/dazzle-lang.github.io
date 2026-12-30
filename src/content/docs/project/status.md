@@ -33,7 +33,7 @@ Before it, 0.4 made C Dazzle's output in place of C++, built by clang, GCC, MSVC
 
 ## Next: 0.7
 
-**New code in a running program**, built already: `dz dev` swaps what you changed into a game or a server as it runs, its state kept, and a program is its `on start` and `on tick` in place of `fn main`. A library's own events, such as a window's frame and input, come next.
+**New code in a running program**, built already: `dz dev` swaps what you changed into a game or a server as it runs, its state kept, and a program is its `on start` and `on tick` in place of `fn main`. A library has events of its own too, such as a window's frame and input, which the program handles by the library's name.
 
 **Libraries made for an older Dazzle**: a module says which Dazzle it is for, and a release that changes the language uses that line to help the libraries written before it. With it, deeper audits of what safe code may do. [The roadmap](/project/roadmap/) shows each part and where it stands.
 

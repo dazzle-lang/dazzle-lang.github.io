@@ -183,6 +183,60 @@ A method there is the struct's own: it sees the private fields and is called as 
 
 `::` names something the compiler knows: a library, a type, an enum's variant, as in `geo::Point` or `Color::Red`. `.` reaches into a value, a field or a method, as in `player.steps`. `.` also follows pointers on its own, so Dazzle has no `->`.
 
+## A library that calls your program
+
+A window library knows when a key is pressed and when it is time to draw. Your program knows what to do then. So the library declares **events**, and says when each happens. This is a small one, `win`:
+
+```dz
+pub struct Event {
+    pub key: i32
+}
+
+pub events<T> {
+    /// A key was pressed.
+    input(state: &mut T, ev: &Event) {}
+    /// It is time to draw.
+    frame(state: &mut T) -> Flow
+}
+
+on tick<T>(state: &mut T) -> Flow {
+    let ev = Event{ key: 32 }
+    input(state, &ev)
+    return frame(state)
+}
+```
+
+A program handles each by the library's name:
+
+```dz
+struct Game {
+    pub jumps: i32 = 0
+}
+
+on start() -> Game {
+    return Game{}
+}
+
+on win::input(game: &mut Game, ev: &win::Event) {
+    if ev.key == 32 {
+        game.jumps += 1
+    }
+}
+
+on win::frame(game: &mut Game) -> Flow {
+    println!("{} jumps", game.jumps)
+    return .Stop
+}
+```
+
+```text
+1 jumps
+```
+
+The program has no `on tick`: the library brings it, and it is what calls the handlers, in the order it is written. The library never learns what `Game` is, and calls it `T`. An event with a body, such as `input` with `{}`, may be left out of a program.
+
+Each event has one handler, so there is never a question of which runs first. A program that handles the events of two libraries that each bring an `on tick` writes its own, and calls `win::tick(game)` where it wants that one to run. Without it, the compiler names both and shows what to write.
+
 ## What this costs
 
 - **A bare name doesn't say where it comes from.** The file that writes `Point` doesn't name `geo`. The editor shows it on hover, and go to definition takes you there.
