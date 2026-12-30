@@ -97,6 +97,22 @@ The swap happens between two ticks ([a program that keeps running](/start/first-
 
 If the new code can't use the old state, because a struct in it has a new field, say, the program starts again and tells you which type changed.
 
+Most types need to do nothing when new code comes in, as the program keeps all it had. One that made something from what is written in the code, such as a shader or a tone, can make it again:
+
+```dz
+struct Tone {
+    pub hz: f32
+}
+
+impl Reload for Tone {
+    fn reload(&mut self) {
+        self.hz = 440.0
+    }
+}
+```
+
+`reload` runs once for every `Tone` the program holds, before the next tick. A struct's fields go first, top to bottom, and then the struct itself, the other way round from `drop`.
+
 `dz run` and `dz build` have none of this in them.
 
 ## Tests and benchmarks
