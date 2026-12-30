@@ -89,12 +89,11 @@ So every Dazzle project reads alike. The editor formats with the same settings, 
 
 | | |
 |---|---|
-| `r` and Enter, in its window | builds, and swaps the code |
-| `dz dev reload`, from any other terminal | the same, and waits to say what happened: a script or an agent can use it |
-| `dz dev --watch` | does it on every save |
+| `dz dev reload`, from another terminal | builds, swaps the code, and says what happened: a script or an agent can use it |
+| `dz dev --watch` | swaps it on every save |
 | `dz dev restart`, `stop`, `status` | start again, end it, ask how it is |
 
-The swap happens between two ticks ([a program that keeps running](/start/first-program/#a-program-that-keeps-running)). The state stays as it was, and so do the statics, the C libraries with their windows and sounds, and the threads. A mistake in the new code is reported, and the old code goes on.
+The swap happens between two ticks ([a program that keeps running](/start/first-program/#a-program-that-keeps-running)). The state stays as it was, and so do the statics, the C libraries with their windows and sounds, and the threads. A mistake in the new code is reported, and the old code goes on. What you type in the window of `dz dev` is the program's.
 
 If the new code can't use the old state, because a struct in it has a new field, say, the program starts again and tells you which type changed.
 

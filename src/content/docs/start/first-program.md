@@ -122,7 +122,7 @@ on tick(c: &mut Counter) -> Flow {
 
 `on tick` answers with `.Continue`, or with `.Stop` to end the program. The state is dropped then, so what has to happen at the end goes in its `drop`. A program that can't start says so with `on start() !-> Counter`.
 
-While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and press `r` and Enter in its window: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
+While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and run `dz dev reload` in another terminal: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
 
 ## Tests
 
@@ -164,7 +164,7 @@ A normal build leaves the tests out.
 |---|---|
 | `dz new <dir>` | make a project: a manifest, a hello world and a test |
 | `dz run [dir]` | build and run (`--log debug` to see the log's debug lines) |
-| `dz dev [dir]` | run it, and put new code in it as it runs, when you press `r` or say `dz dev reload` |
+| `dz dev [dir]` | run it, and put new code in it as it runs, when you say `dz dev reload` in another terminal |
 | `dz build [dir]` | build an executable into `build/c/bin/` |
 | `dz test [dir] [filter]` | run the project's `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions, in a release build |
