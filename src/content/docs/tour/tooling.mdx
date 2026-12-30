@@ -95,7 +95,15 @@ So every Dazzle project reads alike. The editor formats with the same settings, 
 
 The swap happens between two ticks ([a program that keeps running](/start/first-program/#a-program-that-keeps-running)). The state stays as it was, and so do the statics, the C libraries with their windows and sounds, and the threads. A mistake in the new code is reported, and the old code goes on. What you type in the window of `dz dev` is the program's.
 
-If the new code can't use the old state, because a struct in it has a new field, say, the program starts again and tells you which type changed.
+You can change the types of the state too. Give a struct a new field, and every value of it that the program holds gets the field, at its default. Take a field away and it is dropped in each. The rest keeps its value, since fields are matched by name and type, and `dz dev reload` says what changed:
+
+```text
+swapped in 1.62 s: `Unit.speed` is new and starts at its default
+```
+
+A function kept in the state, such as what a button calls, becomes the new code's function of the same name.
+
+Some changes can't be made to a running program: a new field with no default, a variant taken out of an enum, or a change to a type that a static or an `Rc` holds. The program then starts again and tells you why.
 
 Most types need to do nothing when new code comes in, as the program keeps all it had. One that made something from what is written in the code, such as a shader or a tone, can make it again:
 
