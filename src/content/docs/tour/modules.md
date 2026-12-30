@@ -193,10 +193,16 @@ pub struct Event {
 }
 
 pub events<T> {
+    /// The window is open: make what the program keeps.
+    init() !-> T
     /// A key was pressed.
     input(state: &mut T, ev: &Event) {}
     /// It is time to draw.
     frame(state: &mut T) -> Flow
+}
+
+on start<T>() !-> T {
+    return init<T>()
 }
 
 on tick<T>(state: &mut T) -> Flow {
@@ -213,7 +219,7 @@ struct Game {
     pub jumps: i32 = 0
 }
 
-on start() -> Game {
+on win::init() !-> Game {
     return Game{}
 }
 
@@ -233,9 +239,11 @@ on win::frame(game: &mut Game) -> Flow {
 1 jumps
 ```
 
-The program has no `on tick`: the library brings it, and it is what calls the handlers, in the order it is written. The library never learns what `Game` is, and calls it `T`. An event with a body, such as `input` with `{}`, may be left out of a program.
+The program has no `on start` and no `on tick`: the library brings both, and they call the handlers, in the order they are written. The library never learns what `Game` is, and calls it `T`. An event with a body, such as `input` with `{}`, may be left out of a program.
 
-Each event has one handler, so there is never a question of which runs first. A program that handles the events of two libraries that each bring an `on tick` writes its own, and calls `win::tick(game)` where it wants that one to run. Without it, the compiler names both and shows what to write.
+A program is written in one of the two ways, never in both. `on start` or `on tick` beside a handler of `win`'s is an error, and so is a handler of a second library's. To use two such libraries at once, write your own `on start` and `on tick`, and call the functions of both. Each event has one handler, so there is never a question of which runs first.
+
+Some C libraries have the loop themselves, and call your program: SDL 3 does, and so do phones and browsers. A Dazzle library over one hands it these handlers with an `on run<T>`, so what SDL calls is your function, and nothing in your program changes. [The spec](/spec/03-projects-modules-and-imports/) has the details.
 
 ## What this costs
 

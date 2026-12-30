@@ -124,7 +124,7 @@ on tick(c: &mut Counter) -> Flow {
 
 While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and run `dz dev reload` in another terminal: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
 
-A program that uses a library for its window may not write `on tick` at all: [the library brings one](/tour/modules/#a-library-that-calls-your-program), and calls the program when there is a key or a frame.
+A library for a window may bring both, `on start` and `on tick`. Your program then handles [the library's events](/tour/modules/#a-library-that-calls-your-program) in their place: one that makes the state, one for a key, one for a frame.
 
 ## Tests
 
