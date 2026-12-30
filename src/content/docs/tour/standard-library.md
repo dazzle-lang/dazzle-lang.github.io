@@ -23,7 +23,7 @@ std = { open = true }
 
 Then `List`, `String` and `HashMap` are just there. With `open` left out, you write `std::List`.
 
-A few functions belong to no type, and those are in a module inside `std`. Reading what is typed is in `io`, so it is `io::read_line()`, or `std::io::read_line()` with `open` left out. There is nothing more to list in `dazzle.toml`.
+A few functions belong to no type, and those are in a module inside `std`. Reading what is typed is in `io`, so it is `io::read_line()`, or `std::io::read_line()` with `open` left out. JSON is in `json`. There is nothing more to list in `dazzle.toml`.
 
 ## Written in Dazzle
 
@@ -163,6 +163,74 @@ println!("[{:<8}] [{:^8}] [{:>8.2}]", "ada", "bo", 1.5)    // prints [ada     ] 
 ```
 
 A type of your own can be printed with `{}` by implementing the `Format` trait.
+
+## Saving to JSON
+
+One empty `impl` for each struct says that it can be written as JSON and read back:
+
+```dz
+struct Unit {
+    pub name: String
+    pub hp:   i32 = 100
+}
+
+struct Save {
+    pub level: i32 = 1
+    pub units: List<Unit> = []
+}
+
+impl Serialize for Unit {}
+impl Serialize for Save {}
+
+on start() {
+    let mut save = Save{ level: 4 }
+    save.units.push(Unit{ name: String("Ana") })
+
+    let text = json::write(&save)
+    println!("{}", text)
+
+    let back = json::read<Save>(text.as_str()) or { e ->
+        println!("{}", e.message)
+        return
+    }
+    println!("level {}, {} unit", back.level, back.units.len())
+}
+```
+
+It prints:
+
+```text
+{"level":4,"units":[{"name":"Ana","hp":100}]}
+level 4, 1 unit
+```
+
+The `impl` is empty because `Serialize` already has the code, which goes over the struct's fields. Each field's type needs an `impl` too, and the compiler names the field whose type has none. `std`'s own types have theirs, but for a fixed array such as `[3]i32`: use a `List`.
+
+- **A field that is missing from the text** keeps its default, and one your struct doesn't have is passed over. So a save made by an older or a newer version of your game still opens.
+- **A mistake says where it is:** `line 3, units[0].hp: expected a whole number, found "ten"`.
+- **Another name in the file** is a tag on the field, ``pub name: String `json:"player_name"` ``, and `` `json:"-"` `` leaves the field out.
+- **`json::write_lines`** gives each field a line of its own, for a file that people read.
+
+An enum, or a struct that should look different in the file, writes the two methods itself:
+
+```dz
+impl Serialize for Mood {
+    fn serialize(&self, to: &mut DataWriter) {
+        to.text(self.name())
+    }
+
+    fn deserialize(&mut self, from: &mut DataReader) !-> void kills self {
+        self = from.variant<Mood>() or return
+    }
+}
+```
+
+When you don't know the shape of the text, read a `json::Value` and look inside it. A step that finds nothing gives a null, so one `or` at the end is enough:
+
+```dz
+let v = json::read<json::Value>(text) or return
+let hp = v.get("units").at(0).get("hp").as_i64() or 100
+```
 
 ## The rest, in one list
 
