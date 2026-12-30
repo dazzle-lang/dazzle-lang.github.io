@@ -19,7 +19,7 @@ fn greet(text: &str) !-> i32 {
     return 0
 }
 
-fn main() {
+on start() {
     let name = parse_name("") or "stranger"        // fall back
     println!("hello, {}", name)
     greet("Ada") or ignore                         // deliberately drop the failure

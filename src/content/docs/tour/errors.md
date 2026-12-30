@@ -70,7 +70,7 @@ fn die(why: &str) {
     Process::exit(1)
 }
 
-fn main() {
+on start() {
     let level = find_level("cave") or die("there is no level called cave")
     level.play()
 }
@@ -123,12 +123,12 @@ let b = half(5) or { half(7) or -1 }
 
 Writing the two in a row, `half(5) or half(7) or -1`, is an error (`DZ0510`): the first call's `Error` would be lost without a word. The braces show which `or` belongs to which call.
 
-## A `main` that can fail
+## An `on start` that can fail
 
-`main` may be written `!-> void`, and then every call in it can end in `or return`. If it fails, the program prints the error and where it was made to standard error, and exits with 1:
+`on start` may be written `!-> void`, and then every call in it can end in `or return`. If it fails, the program prints the error and where it was made to standard error, and exits with 1:
 
 ```dz
-fn main() !-> void {
+on start() !-> void {
     let level = File::read_text(&Path("level.txt")) or return
     println!("{} bytes", level.byte_len)
 }

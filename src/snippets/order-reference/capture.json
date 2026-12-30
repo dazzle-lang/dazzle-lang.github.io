@@ -13,6 +13,6 @@
 	"placements": {
 		"command": "dz placements .",
 		"exit": 0,
-		"output": "src/main.dz:7:22: List<Order>  region: `main`; drop skipped\n1 allocation, 1 in a region\n"
+		"output": "src/main.dz:7:22: List<Order>  region: `on start`; drop skipped\n1 allocation, 1 in a region\n"
 	}
 }

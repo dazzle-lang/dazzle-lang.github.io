@@ -1,4 +1,4 @@
-fn main() {
+on start() {
     let mut scores = List<i32>()
     scores.push(10)
     let first = &mut scores[0]       // a reference into the list

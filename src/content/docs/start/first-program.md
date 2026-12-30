@@ -16,7 +16,7 @@ In short:
 To try something out, a single file is enough. Save this as `hello.dz`, anywhere:
 
 ```dz
-fn main() {
+on start() {
     println!("Hello, Ada!")
 }
 ```
@@ -64,10 +64,10 @@ output = "executable"
 
 ## The program
 
-`src/main.dz` has a `main`, a function it calls, and a test:
+`src/main.dz` has an `on start`, which is where a program begins, a function it calls, and a test:
 
 ```dz
-fn main() {
+on start() {
     println!("{}", greeting("world"))
 }
 
@@ -94,6 +94,35 @@ Hello, world!
 ```
 
 `dz` checks the program, writes C into `build/c/`, has a C compiler build it, and runs it.
+
+## A program that keeps running
+
+With `on start` alone, a program runs once and ends. One that goes on, such as a game or a server, gives back its **state** from `on start`, and has an `on tick`, which `dz` calls again and again with that state:
+
+```dz
+struct Counter {
+    pub n: i32 = 0
+}
+
+on start() -> Counter {
+    println!("started")
+    return Counter{}
+}
+
+on tick(c: &mut Counter) -> Flow {
+    c.n += 1
+    println!("tick {}", c.n)
+    Time::sleep(Duration::from_millis(500))
+    if c.n == 20 {
+        return .Stop
+    }
+    return .Continue
+}
+```
+
+`on tick` answers with `.Continue`, or with `.Stop` to end the program. The state is dropped then, so what has to happen at the end goes in its `drop`. A program that can't start says so with `on start() !-> Counter`.
+
+While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and press `r` and Enter in its window: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
 
 ## Tests
 
@@ -135,6 +164,7 @@ A normal build leaves the tests out.
 |---|---|
 | `dz new <dir>` | make a project: a manifest, a hello world and a test |
 | `dz run [dir]` | build and run (`--log debug` to see the log's debug lines) |
+| `dz dev [dir]` | run it, and put new code in it as it runs, when you press `r` or say `dz dev reload` |
 | `dz build [dir]` | build an executable into `build/c/bin/` |
 | `dz test [dir] [filter]` | run the project's `#[test]` functions, each in its own process |
 | `dz bench [dir]` | time the `#[bench]` functions, in a release build |

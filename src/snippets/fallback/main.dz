@@ -9,7 +9,7 @@ fn parse_name(text: &str) !-> &str in text {
     return text
 }
 
-fn main() {
+on start() {
     let name = parse_name("") or "stranger"          // fall back
     println!("hello, {}", name)
 

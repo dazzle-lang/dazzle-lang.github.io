@@ -34,7 +34,7 @@ fn report(positions: &List<f32>) {
     println!("{} positions", positions.len())
 }
 
-fn main() {
+on start() {
     let mut particles = List<Particle>()
     for i in 0..10000 {
         particles.push(Particle{ x: 0.0, speed: i as f32 * 0.01, trail: List<f32>() })

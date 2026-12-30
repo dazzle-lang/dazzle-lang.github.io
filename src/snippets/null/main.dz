@@ -12,7 +12,7 @@ fn find(players: &[2]Player, name: &str) -> (&Player)? in players {
     return none
 }
 
-fn main() {
+on start() {
     let players: [2]Player = [Player{ name: "ada" }, Player{ name: "bob" }]
     let p = find(&players, "eve")
     println!("{}", p.health)

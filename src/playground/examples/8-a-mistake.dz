@@ -5,7 +5,7 @@ fn parse_count(text: &str) !-> i32 {
     return text.byte_len as i32
 }
 
-fn main() {
+on start() {
     // This can fail, and nothing handles the failure. Add `or ignore`
     // to drop it deliberately, or `or 0` to fall back.
     parse_count("three")

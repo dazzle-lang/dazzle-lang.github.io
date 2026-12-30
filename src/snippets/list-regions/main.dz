@@ -10,7 +10,7 @@ fn show_preview() {
     println!("{}", preview[0])
 } // Reclaim show_preview’s region.
 
-fn main() {
+on start() {
     let mut notices = List<String>()
     // The array and string both use main’s region.
     add_notice(&mut notices)

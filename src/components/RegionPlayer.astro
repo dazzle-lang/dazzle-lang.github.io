@@ -49,7 +49,7 @@ const expect: [number, string][] = [
 	[L.previewCall, 'add_notice(&mut preview)'],
 	[L.previewPrint, 'println!'],
 	[L.previewEnd, '}'],
-	[L.main, 'fn main()'],
+	[L.main, 'on start()'],
 	[L.notices, 'let mut notices = List<String>()'],
 	[L.loop, 'for _ in 0..5'],
 	[L.call, 'add_notice(&mut notices)'],
@@ -293,7 +293,7 @@ function simulate(regionsOn: boolean): Step[] {
 		frames.pop();
 	};
 
-	const main = call('main', undefined, L.main, regionsOn ? 'main starts, with an empty region.' : 'main starts.', true);
+	const main = call('on start', undefined, L.main, regionsOn ? 'The program starts, with an empty region.' : 'The program starts.', true);
 	const notices: List = { owner: main, cap: 0, texts: [] };
 	snap(L.notices, 'An empty list allocates nothing.');
 	for (let i = 1; i <= 5; i++) {

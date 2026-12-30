@@ -30,7 +30,7 @@ fn measure(s: &Shape) -> f32 {               // dynamic dispatch: any implemente
     return s.twice()
 }
 
-fn main() {
+on start() {
     let sq = Square{ side: 3 }
     let n: f32 = 4
     println!("{} {} {}", total(&sq, &sq), measure(&sq), measure(&n))

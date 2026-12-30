@@ -261,7 +261,7 @@ impl As<Meters> for Feet {
     }
 }
 
-fn main() {
+on start() {
     let height = Feet{ v: 10 } as Meters
     println!("{}", height.v)                 // prints 3.048
 }
@@ -380,7 +380,7 @@ struct Player {
 // Nothing to write: the default does it.
 impl Save for Player {}
 
-fn main() {
+on start() {
     let mut text = String()
     Player{ hp: 80, level: 3 }.save(&mut text)
     println!("{}", text)                     // prints hp=80;level=3;

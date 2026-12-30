@@ -27,7 +27,7 @@ struct Level {
     }
 }
 
-fn main() {
+on start() {
     let mut level = Level("forest")
     level.spawn(Enemy{})
     let boss = level.first() or return      // a reference into the level's array

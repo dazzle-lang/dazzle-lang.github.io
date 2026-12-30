@@ -57,11 +57,11 @@ The compiler doesn't look inside `push` to know this. `push`'s signature says it
 
 You write `List<i32>()` and never say where its memory comes from. The compiler decides. A value that stays inside one function goes in that function's **region**, memory that is freed all at once when the function returns. A value returned to the caller is built where the caller keeps it. The heap is used only when neither is safe.
 
-`dz placements` shows each choice. Here a `squares` function builds a list and returns it to `main`:
+`dz placements` shows each choice. Here a `squares` function builds a list and returns it to `on start`:
 
 ```text
 src/main.dz:2:20: List<i32>  result: where `squares`'s caller keeps it
-src/main.dz:10:19: squares  region: `main`; drop skipped
+src/main.dz:10:19: squares  region: `on start`; drop skipped
 2 allocations, 1 in a region
 ```
 
@@ -95,7 +95,7 @@ Put `parallel` before a loop, or around calls that can run at the same time. You
 
 ## Fast rebuilds
 
-Dazzle compiles to C, which any C compiler builds: clang, GCC, MSVC or TCC. With TCC, which a release carries on Linux and Windows, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second. A second backend, Cranelift, is being built, for faster builds still and a JIT for hot reload. [Why C](/start/why-dazzle/#why-compile-to-c)
+Dazzle compiles to C, which any C compiler builds: clang, GCC, MSVC or TCC. With TCC, which a release carries on Linux and Windows, a one-function edit of a 4,000-line game rebuilds in about a quarter of a second. A second backend, Cranelift, is being built, for faster builds still. `dz dev` puts new code in a program [as it runs](/tour/tooling/#new-code-in-a-running-program), its state kept. [Why C](/start/why-dazzle/#why-compile-to-c)
 
 ## C libraries as they are
 

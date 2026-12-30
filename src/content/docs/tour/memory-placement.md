@@ -37,7 +37,7 @@ Each thread keeps one large block of memory for its regions, and uses it like a 
 A loop gets a region for each pass too. A list made inside the loop's body is freed at the end of each pass, not when the function returns:
 
 ```text
-src/main.dz:4:27: List<i32>  region: each pass of a loop in `main`; drop skipped
+src/main.dz:4:27: List<i32>  region: each pass of a loop in `on start`; drop skipped
 ```
 
 ## Results go where the caller wants them
@@ -54,7 +54,7 @@ fn squares(n: i32) -> List<i32> {
 }
 ```
 
-`main` calls it:
+`on start` calls it:
 
 ```dz
 let numbers = squares(4)
@@ -65,10 +65,10 @@ and the report shows both halves:
 
 ```text
 src/main.dz:2:20: List<i32>  result: where `squares`'s caller keeps it
-src/main.dz:10:19: squares  region: `main`; drop skipped
+src/main.dz:10:19: squares  region: `on start`; drop skipped
 ```
 
-The list is built once, directly in `main`'s region, and never copied. In C++ or Rust, the same function would build it on the heap.
+The list is built once, directly in `on start`'s region, and never copied. In C++ or Rust, the same function would build it on the heap.
 
 ## The heap, when nothing else is safe
 
@@ -81,7 +81,7 @@ for n in 1..1000 {
 }
 ```
 
-In `main`'s region, all 999 lists would pile up until `main` returned, though only the last one is ever used. So the compiler puts them on the heap, where each old list is freed as soon as it is replaced. `dz placements --heap` lists only what goes on the heap, with the reason:
+In `on start`'s region, all 999 lists would pile up until `on start` returned, though only the last one is ever used. So the compiler puts them on the heap, where each old list is freed as soon as it is replaced. `dz placements --heap` lists only what goes on the heap, with the reason:
 
 ```text
 src/main.dz:12:18: squares  heap: assigned to `latest` on every pass of a loop
@@ -102,11 +102,11 @@ let name = String("Ada Lovelace, the first programmer")
 names.push(name)
 ```
 
-Both end up in `main`'s region:
+Both end up in `on start`'s region:
 
 ```text
-src/main.dz:2:21: List<String>  region: `main`; drop skipped
-src/main.dz:3:16: String  region: `main`; drop skipped
+src/main.dz:2:21: List<String>  region: `on start`; drop skipped
+src/main.dz:3:16: String  region: `on start`; drop skipped
 ```
 
 (The string is long on purpose. A string of 15 bytes or fewer, on a 64-bit target, is stored inside the `String` itself and allocates nothing.)
@@ -121,7 +121,7 @@ Across a call, the compiler doesn't look inside the function. It reads the funct
 pub fn push(&mut self, v: T) kills self@items sends v to self
 ```
 
-`sends v to self` means: after the call, what `v` owns belongs to the list. That is how `main` above knew to put the string where the list was.
+`sends v to self` means: after the call, what `v` owns belongs to the list. That is how `on start` above knew to put the string where the list was.
 
 Your own functions say it too. This one keeps a name in a list it was lent:
 

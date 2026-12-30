@@ -14,7 +14,7 @@ struct Buffer {
     }
 }
 
-fn main() {
+on start() {
     let a = Buffer()
     let _b = a
     println!("copied, a sees {}", a.first())

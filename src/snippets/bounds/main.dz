@@ -1,4 +1,4 @@
-fn main() {
+on start() {
     let scores: [3]i32 = [10, 20, 30]
     let i: usize = 5
     println!("{}", scores[i])

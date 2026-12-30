@@ -8,7 +8,7 @@ fn show_preview() {
     println!("{}", preview[0])
 }
 
-fn main() {
+on start() {
     let mut notices = List<String>()
     for _ in 0..5 {
         add_notice(&mut notices)

@@ -3,7 +3,7 @@ struct Player {
     pub score:  i32
 }
 
-fn main() {
+on start() {
     let mut count: i32
     let p: Player
     count += 1

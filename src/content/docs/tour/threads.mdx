@@ -174,7 +174,7 @@ A `#[main_thread]` function can't be handed to C either, as a callback or in a C
 
 A static needs no attribute when its type is made for threads (an atomic, a `Mutex` or a `Once`, below), or when it is `#[thread_local]`, which gives each thread its own copy. A function given to `spawn` may change its thread's copy, and says so with `kills` like any other. A reference to that copy can't be lent to parallel code (`DZ0441`), since the thread that owns it goes on writing it by name. Nor can it be given to a function that hands its argument to parallel code.
 
-A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List()`. A function's result is filled in from `main`, or built on first use by a `Once`.
+A static starts as a constant, or as a constructor given constants, which runs when the program starts: `static TEXTURES: List<Texture> = List()`. A function's result is filled in from `on start`, or built on first use by a `Once`.
 
 ## Threads of their own, atomics and a mutex
 
@@ -203,7 +203,7 @@ total += sum
 COUNT.add(1)
 ```
 
-Back in `main`, after both joins, `COUNT.load()` is 2 and the total is 499500.
+Back in `on start`, after both joins, `COUNT.load()` is 2 and the total is 499500.
 
 A `Thread` you don't join runs on by itself, and ends with the program. Join the threads when a static's `drop` matters: statics are dropped at the end of the program only if no thread it started is still running, because that thread may be using one.
 

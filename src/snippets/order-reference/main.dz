@@ -3,7 +3,7 @@ struct Order {
     pub total_cents: i32
 }
 
-fn main() {
+on start() {
     let mut orders = List<Order>()
     orders.push(Order{ number: 17, total_cents: 2000 })
 

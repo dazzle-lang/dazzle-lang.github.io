@@ -8,7 +8,7 @@ fn save(name: &str) !-> void {
     }
 }
 
-fn main() {
+on start() {
     save("slot1")
     println!("saved")
 }

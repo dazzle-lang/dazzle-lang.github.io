@@ -83,6 +83,23 @@ compact_arms = true     # a `switch` case whose body is one value stays on one l
 
 So every Dazzle project reads alike. The editor formats with the same settings, so saving a file and running `dz fmt` agree.
 
+## New code in a running program
+
+`dz dev` builds a program, runs it, and puts your new code in it without stopping it, when you ask:
+
+| | |
+|---|---|
+| `r` and Enter, in its window | builds, and swaps the code |
+| `dz dev reload`, from any other terminal | the same, and waits to say what happened: a script or an agent can use it |
+| `dz dev --watch` | does it on every save |
+| `dz dev restart`, `stop`, `status` | start again, end it, ask how it is |
+
+The swap happens between two ticks ([a program that keeps running](/start/first-program/#a-program-that-keeps-running)). The state stays as it was, and so do the statics, the C libraries with their windows and sounds, and the threads. A mistake in the new code is reported, and the old code goes on.
+
+If the new code can't use the old state, because a struct in it has a new field, say, the program starts again and tells you which type changed.
+
+`dz run` and `dz build` have none of this in them.
+
 ## Tests and benchmarks
 
 A test is a function marked `#[test]`, written beside the code it checks. It passes by returning and fails by panicking:
@@ -158,7 +175,7 @@ The compiler decides where each allocation lives: in a region that belongs to a 
 
 ```text
 $ dz placements
-src/main.dz:2:21: List<String>  region: `main`
+src/main.dz:2:21: List<String>  region: `on start`
 src/main.dz:4:20: String  heap: stored in `words` on every pass of a loop
 2 allocations, 1 in a region
 ```

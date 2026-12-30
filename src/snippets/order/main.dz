@@ -7,6 +7,6 @@ fn both(a: i32, b: i32) -> i32 {
     return a + b
 }
 
-fn main() {
+on start() {
     let _ = both(say("first"), say("second"))
 }

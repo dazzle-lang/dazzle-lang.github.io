@@ -22,7 +22,7 @@ impl Clone for Level {                 // opt-in: without it, a Level is move-on
     }
 }
 
-fn main() {
+on start() {
     let mut a = Level("forest")
     a.enemies.push(10)
     let b = a.clone()                  // a copy: runs `clone`

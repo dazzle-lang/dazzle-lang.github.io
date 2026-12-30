@@ -18,7 +18,7 @@ fn describe(c: &Command) -> const &str {
     }
 }
 
-fn main() {
+on start() {
     let c = Command::Move{ x: 1, y: 2 }
     println!("{} {}", describe(&c), describe(&Command::Say{ text: "hello" }))
 }

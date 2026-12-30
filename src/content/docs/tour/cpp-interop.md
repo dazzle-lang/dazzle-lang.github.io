@@ -442,7 +442,7 @@ int main(void) {
 }
 ```
 
-`score_init` makes the library's statics and runs its `main`, if it has one. C calls it once, before anything else, and `score_shutdown` once at the end. A debug build panics if an exported function is called before the init. `[build] init` and `shutdown` give the two other names.
+`score_init` makes the library's statics and runs its `on start`, if it has one. C calls it once, before anything else, and `score_shutdown` once at the end. A debug build panics if an exported function is called before the init. `[build] init` and `shutdown` give the two other names.
 
 An exported function takes and returns only what C can spell: numbers, `bool`, `char`, enums, `&cstr`, pointers and references, plain functions, and structs of the library's own, which the header writes out. A `&str`, a slice, a `List`, a generic function or one that can fail is an error that says so. C checks none of Dazzle's rules, so a pointer it passes has to be valid.
 

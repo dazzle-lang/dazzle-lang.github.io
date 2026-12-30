@@ -22,7 +22,7 @@ fn find(xs: &List<i32>, v: i32) -> (&i32)? in xs {  // none when it is not there
     return none
 }
 
-fn main() {
+on start() {
     let big: i32 = 2147483647
     let shift: i32 = 33
     let huge: f64 = 3.0e10

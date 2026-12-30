@@ -14,7 +14,7 @@ fn checkout(register: &mut Register) kills register.receipt {
     file_receipt(register, receipt)
 }
 
-fn main() {
+on start() {
     let mut register: Register
     checkout(&mut register)
     println!("{}", register.receipt.total())

@@ -1,4 +1,4 @@
-fn main() {
+on start() {
     let health: i32 = 300
     let stored: u8 = health
     println!("{}", stored)
