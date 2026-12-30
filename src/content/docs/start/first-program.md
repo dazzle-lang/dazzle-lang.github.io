@@ -93,7 +93,7 @@ dz run
 Hello, world!
 ```
 
-`dz` checks the program, writes C into `build/c/`, has a C compiler build it, and runs it.
+`dz` checks the program, writes C into `build/c/`, has a C compiler build it, and runs it. It ends with exit code 0; `Process::exit(3)` ends it with another.
 
 ## A program that keeps running
 
@@ -120,9 +120,35 @@ on tick(c: &mut Counter) -> Flow {
 }
 ```
 
-`on tick` answers with `.Continue`, or with `.Stop` to end the program. The state is dropped then, so what has to happen at the end goes in its `drop`. A program that can't start says so with `on start() !-> Counter`.
+`on tick` answers with `.Continue`, or with `.Stop` to end the program. The state is dropped then, so what has to happen at the end goes in its `drop`. A program that can't start says so with `on start() !-> Counter`. What `on start` gives back is always the state and never an exit code, so `dz` warns about a number that no `on tick` uses.
 
 While you work on it, run it with `dz dev` in place of `dz run`. Change what `tick` prints, save, and run `dz dev reload` in another terminal: the new code goes on from the number the old one had reached. [Tooling](/tour/tooling/#new-code-in-a-running-program) has the rest.
+
+### Reading what is typed
+
+A program in a terminal waits for a line with `io::read_line()`, in its `on tick`:
+
+```dz
+struct Todo {
+    pub items: List<String> = List<String>()
+}
+
+on start() -> Todo {
+    println!("What is there to do?")
+    return Todo{}
+}
+
+on tick(todo: &mut Todo) -> Flow {
+    let text = io::read_line() or return .Stop
+    todo.items.push(text)
+    println!("{} to do", todo.items.len())
+    return .Continue
+}
+```
+
+It gives the line, or nothing once the input ends: Ctrl+Z on Windows, Ctrl+D elsewhere, or the end of what was piped in. New code from `dz dev reload` goes in after the next line, since the tick is waiting for one.
+
+### A library that runs the loop
 
 A library for a window may bring both, `on start` and `on tick`. Your program then handles [the library's events](/tour/modules/#a-library-that-calls-your-program) in their place: one that makes the state, one for a key, one for a frame.
 

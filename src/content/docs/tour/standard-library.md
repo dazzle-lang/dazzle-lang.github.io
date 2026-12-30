@@ -23,6 +23,8 @@ std = { open = true }
 
 Then `List`, `String` and `HashMap` are just there. With `open` left out, you write `std::List`.
 
+A few functions belong to no type, and those are in a module inside `std`. Reading what is typed is in `io`, so it is `io::read_line()`, or `std::io::read_line()` with `open` left out. There is nothing more to list in `dazzle.toml`.
+
 ## Written in Dazzle
 
 `std` is Dazzle source, one declaration to a file, in [`crates/dz_project/src/std/`](https://github.com/dazzle-lang/Dazzle/tree/master/crates/dz_project/src/std) in the compiler's repository. The compiler compiles it like your code. Inside, a container uses `unsafe` code to manage raw memory, as any container in any language must. What you call are ordinary Dazzle functions, with signatures you can read.
@@ -169,7 +171,8 @@ A type of your own can be printed with `{}` by implementing the `Format` trait.
 - **Files.** `Path`, `File` and `Directory`: `File::read_text`, `File::write_text`, `File::copy`, `File::rename`, `Directory::list`. Every call that touches the disk can fail, and says so ([Errors](/tour/errors/)).
 - **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly.
 - **Logging and profiling.** `Log::set_sink` sends the log's lines to a function of yours, and `Profile::now()` reads the program's own profile while it runs ([Tooling](/tour/tooling/#logging)).
-- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`. What `print!` writes into a pipe or a file is held until there is enough of it, and `Process::flush()` sends it out now.
+- **What is typed and printed**, in `io`. `io::read_line()` waits for a line, and `io::read_text()` and `io::read_bytes()` give all that is left. Whatever was piped in is read the same way. `io::write_bytes(bytes)` writes bytes that are not text. What `print!` writes into a pipe or a file is held until there is enough of it, and `io::flush()` sends it out now.
+- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
 - **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
 - **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).
 - **The traits the language uses.** `Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits such as `Add`, `Iterate` for `for` loops and `Format` for `{}`. Your own types implement them to work with the language's syntax.
