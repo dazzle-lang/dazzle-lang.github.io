@@ -37,7 +37,7 @@ In short:
 | Copies | `Copy` is bitwise; `Clone` is explicit | Plain data copies; everything else moves, and `a.clone()` copies |
 | Inheritance | None | Single struct inheritance with `virtual` and `override`, opt-in |
 | Any number of type parameters | None: a trait over tuples is implemented once per length, often by a macro | [Type parameter packs](/tour/types-and-generics/#any-number-of-types-packs), `<..T>`, as in C++ |
-| Backends | LLVM; Cranelift for debug builds is in progress | C, built by any C compiler (clang, GCC, MSVC, TCC); Cranelift is being built |
+| Backends | LLVM; Cranelift for debug builds is in progress | Cranelift for debug builds, and C, built by any C compiler (clang, GCC, MSVC, TCC) |
 | C libraries | Bindings, through bindgen or by hand | Built from source and used from their headers, with no bindings |
 | C++ libraries | Bindings, through cxx or a C API | Used from their headers, through C wrappers `dz` writes |
 | Packages | Cargo and crates.io | `dz`, with a `dazzle.toml` per module; dependencies fetched with git, no registry |
@@ -328,7 +328,7 @@ Rust's rules are stricter, and Rust gets things for them that Dazzle doesn't hav
 
 - you write C++ today and want safety without lifetimes, or a `&mut` that must be the only way to its value;
 - you use C libraries and want to call them from their headers, with no bindings;
-- you want debug builds that rebuild in a fraction of a second, with a fast C compiler such as TCC.
+- you want debug builds that rebuild in a fraction of a second.
 
 ## Read next
 

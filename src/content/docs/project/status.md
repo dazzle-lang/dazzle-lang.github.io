@@ -35,11 +35,13 @@ Before it, 0.4 made C Dazzle's output in place of C++, built by clang, GCC, MSVC
 
 **New code in a running program**, built already: `dz dev` swaps what you changed into a game or a server as it runs, its state kept even when you add a field to a struct in it, and a program is its `on start` and `on tick` in place of `fn main`. A library may have events of its own, such as a window's frame and input, which a program handles in place of those two, by the library's name, and a type says with `impl Reload` what it does once new code is in.
 
+**Builds with no C compiler**, built already: `dz` makes the machine code of a debug build itself, by Cranelift, on Windows, Linux and macOS. What it makes runs faster than TCC's, and a debugger shows its lines and variables. A release build goes through C, as before.
+
 **Libraries made for an older Dazzle**: a module says which Dazzle it is for, and a release that changes the language uses that line to help the libraries written before it. With it, deeper audits of what safe code may do. [The roadmap](/project/roadmap/) shows each part and where it stands.
 
 ## Later
 
-A second backend, Cranelift, beside C, for faster builds: on Windows it builds every example, those with C and C++ libraries too, though no release has it yet; and microcontrollers. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
+Microcontrollers: builds with no heap and no operating system. The open work, task by task, is the [backlog](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks.md).
 
 ## How fast it is
 

@@ -3,12 +3,12 @@ title: Install Dazzle
 description: Install dz, the Dazzle compiler, with one command on Linux, macOS and Windows, or build it from source; the C compiler it needs; and the VS Code extension.
 ---
 
-Dazzle is one program, `dz`, which checks your code, writes C and has a C compiler build it. This page installs it, says which C compiler it uses, and adds the VS Code extension.
+Dazzle is one program, `dz`, which checks your code and builds it. This page installs it, says when it needs a C compiler and which, and adds the VS Code extension.
 
 In short:
 
 - One command installs `dz` on Linux, macOS and Windows.
-- On Linux and Windows a release brings its own C compiler, TCC, for debug builds. An optimised build, and every build on macOS, needs a C compiler of your own.
+- On Windows a debug build needs nothing more. An optimised build, and every build on Linux and macOS, uses a C compiler of your own.
 - A project that uses a C++ library also needs a C++ compiler.
 
 ## Install
@@ -39,17 +39,17 @@ The installer reads three settings from the environment: `DAZZLE_HOME`, where to
 
 ## A C compiler
 
-`dz` writes C and has a C compiler build it ([why C](/start/why-dazzle/#why-compile-to-c)). On Linux and Windows a release carries one, TCC, which `dz` uses for a debug build when you name no other. On Windows it comes with the Windows API's headers, MinGW-w64's, so it builds a program with a window, such as the raylib, RGFW and sokol examples, with no compiler of your own. An optimised build (`--release`, `--shipping`) needs an optimising compiler, and on macOS every build needs one of your own:
+`dz` makes the machine code of a debug build itself, by Cranelift. For an optimised one it writes C and has a C compiler build it ([why C](/start/why-dazzle/#why-compile-to-c)). A debug build still needs one to link the program and to build the C libraries it uses. On Windows a release carries it, TCC. It comes with the Windows API's headers, MinGW-w64's, so it builds a program with a window, such as the raylib, RGFW and sokol examples, with no compiler of your own. An optimised build (`--release`, `--shipping`) needs an optimising compiler, and on Linux and macOS a debug build is linked by yours too:
 
-- **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`. Even the TCC a release carries needs the C library's development files, its headers and what a program is linked with: `sudo apt install libc6-dev`, `sudo dnf install glibc-devel` or `sudo pacman -S glibc`. Without them, `dz` says which to install.
+- **Linux:** gcc or clang from your distribution: `sudo apt install gcc`, `sudo dnf install gcc` or `sudo pacman -S gcc`. On a system with neither, a debug build goes through C, with a TCC that the release carries. `dz dev` needs one of the two. TCC still needs the C library's development files, its headers and what a program is linked with: `sudo apt install libc6-dev`, `sudo dnf install glibc-devel` or `sudo pacman -S glibc`. Without them, `dz` says which to install.
 - **macOS:** Xcode's command line tools, `xcode-select --install`. `dz` reads the Mac's own headers with their libclang, which matches the SDK they come with; the one a release carries reads a web build's, which Apple's is too old for.
 - **Windows:** LLVM's clang, `winget install LLVM.LLVM`, with the Visual Studio Build Tools for the C library; or Visual Studio's `cl.exe`, which `--cc cl` uses from a regular shell.
 
-Which compiler `dz` uses: the one named by `--cc`, else by the `DZ_CC` environment variable, else by `cc` in the manifest's `[build]` table. With none named, a debug build uses the TCC it ships with, and an optimised build the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows. A compiler you name is used or the build fails: `dz` never quietly picks another.
+Which compiler `dz` uses: the one named by `--cc`, else by the `DZ_CC` environment variable, else by `cc` in the manifest's `[build]` table. Naming one, or `--backend c`, also has a debug build go through C. With none named, a debug build uses Cranelift, on Windows with the TCC it ships with. On Linux and macOS, and for an optimised build, `dz` takes the first of `cc`, `clang` and `gcc` it finds, then MSVC on Windows. A compiler you name is used or the build fails: `dz` never quietly picks another.
 
 A project that uses a C++ library, such as Dear ImGui, needs a C++ compiler as well, for the library and for the C wrappers `dz` writes over its header. It is named the same way, with `--cxx`, `DZ_CXX` or `cxx` under `[build]`. With none named, it is the C compiler's own C++ driver (`clang++` for `clang`, `g++` for `gcc`), else the first of `clang++`, `g++` and `c++`. On Windows, where the Windows SDK is installed, a project with a C++ library or one built with CMake takes the clang that comes with Visual Studio when it is there (the installer calls it "C++ Clang tools for Windows"), then the first of `cc`, `clang` and `gcc` that is not MinGW's, then `cl.exe`. Visual Studio's own clang is always new enough for its C++ headers; one installed apart may not be.
 
-On Windows that compiler builds the libraries only, in a debug build: each is a DLL beside the program, and TCC still builds your code, so an edit does not wait for the slower compiler. A compiler you name builds everything, so leave `cc` and `cxx` out of the manifest unless the project needs them. On Linux, a project with such a library is built by the system's compiler throughout.
+On Windows that compiler builds the libraries only, in a debug build: each is a DLL beside the program, and Cranelift still builds your code, so an edit does not wait for the slower compiler. A compiler you name builds everything, so leave `cc` and `cxx` out of the manifest unless the project needs them. On Linux and macOS that compiler also links the program.
 
 Some C libraries are built by their own CMake project, such as SDL3 in the `sdl3` example. Those need **CMake** too.
 

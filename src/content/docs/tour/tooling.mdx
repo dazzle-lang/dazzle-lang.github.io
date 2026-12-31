@@ -294,7 +294,7 @@ The lock was taken 400 times and only 9 of those had to wait, so the lock is not
 
 ## Debugging and release builds
 
-The generated C carries `#line` directives that point back at your `.dz` files, so gdb, LLDB, the Visual Studio debugger and other profilers show your source. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
+A debug build is made by Cranelift, inside `dz`, and gdb shows its lines, its variables and its calls by the names in your `.dz` files. One made through C, with `--backend c` or a compiler you name, carries `#line` directives that point back at them, so LLDB, the Visual Studio debugger and other profilers show your source too. Debugging with gdb from the VS Code extension, a `String` shows as its text and a `List` as its elements. `--track-memory` records every allocation and reports leaks and double frees with the line that caused them. `dz expand` shows exactly what a macro wrote.
 
 `--release` builds with optimisations and link-time optimisation, so the C compiler can inline across modules. `#[inline]` on a small function called in a tight loop makes every call to it inlined in an optimised build.
 
