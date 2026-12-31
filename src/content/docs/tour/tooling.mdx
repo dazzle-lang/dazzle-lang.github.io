@@ -90,7 +90,7 @@ So every Dazzle project reads alike. The editor formats with the same settings, 
 | | |
 |---|---|
 | `dz dev reload`, from another terminal | builds, swaps the code, and says what happened: a script or an agent can use it |
-| `dz dev --watch` | swaps it on every save |
+| `dz dev --watch` | does it on every save, of your code or of anything in the project's `files` |
 | `dz dev restart`, `stop`, `status` | start again, end it, ask how it is |
 
 The swap happens between two ticks ([a program that keeps running](/start/first-program/#a-program-that-keeps-running)). The state stays as it was, and so do the statics, the C libraries with their windows and sounds, and the threads. A mistake in the new code is reported, and the old code goes on. What you type in the window of `dz dev` is the program's.
@@ -105,21 +105,26 @@ A function kept in the state, such as what a button calls, becomes the new code'
 
 Some changes can't be made to a running program: a new field with no default, taking out an enum's variant that a value still has, or a change to a type that is behind a raw pointer or that another thread shares. The program then starts again and tells you why.
 
-Most types need to do nothing when new code comes in, as the program keeps all it had. One that made something from what is written in the code, such as a shader or a tone, can make it again:
+Most types need to do nothing when new code comes in, as the program keeps all it had. One that made something from a file, such as a texture, or from what is written in the code, can make it again:
 
 ```dz
-struct Tone {
-    pub hz: f32
+struct Texture {
+    pub path:   const &str
+    pub pixels: String
 }
 
-impl Reload for Tone {
+fn load(path: const &str) -> String {
+    return File::read_text(&Path(path)) or String("missing")
+}
+
+impl Reload for Texture {
     fn reload(&mut self) {
-        self.hz = 440.0
+        self.pixels = load(self.path)
     }
 }
 ```
 
-`reload` runs once for every `Tone` the program holds, before the next tick. A struct's fields go first, top to bottom, and then the struct itself, the other way round from `drop`.
+So paint the file anew and ask for a reload: the texture is read again, though no code has changed. `reload` runs once for every `Texture` the program holds, before the next tick. A struct's fields go first, top to bottom, and then the struct itself, the other way round from `drop`.
 
 `dz run` and `dz build` have none of this in them.
 
