@@ -155,8 +155,8 @@ const ticks = Array.from({ length: Math.round(top / 0.5) + 1 }, (_, k) => k * 0.
 // Build time, from `dz build --timings`: Dazzle's own phases, importing C and C++ headers,
 // the C or C++ compiler and the link, and whatever none of them accounts for. Since T-0102
 // the link is a phase of its own; before it, it was part of `C++ compiler`.
-const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'emit C++', 'emit C', 'build stamp'];
-const COMPILER = ['C++ compiler', 'C compiler', 'C and C++ libraries', 'C libraries', 'link'];
+const OWN = ['manifests', 'lex and parse', '#if and macros', 'resolve names', 'type check', 'ownership', 'placement', 'instantiate generics', 'lower', 'emit C++', 'emit C', 'cranelift', 'build stamp'];
+const COMPILER = ['C++ compiler', 'C compiler', 'C and C++ libraries', 'C libraries', 'runtime', 'library DLLs', 'link'];
 // The language the latest run's Dazzle half was compiled from, as its legends name it.
 const target = isC(latest) ? 'C' : 'C++';
 const buildParts = (b) => {
@@ -189,20 +189,26 @@ const rustBuild = (p, k) => {
 	const rr = rustOf(latest, p);
 	return rr && KINDS.every((x) => rr[x.key] != null) ? rr[k] : null;
 };
-// In debug, Dazzle is also built as `dz build` builds with no compiler named: by the TCC a
-// release ships (T-0347). It does not depend on the C++ compiler, so the run records it once
-// a program, with the first compiler's results, as `tcc_build` and `tcc_rebuild`. Only
-// Dazzle has such a build; the C++ and Rust halves have nothing like it.
-const tccKey = (k) => k.replace('debug_', 'tcc_');
-const tccBuild = (p, k) => (debug ? (latest.results.find((r) => r.program === p && r[tccKey(k)])?.[tccKey(k)] ?? null) : null);
-const hasTcc = debug && programs.every((p) => KINDS.every((k) => tccBuild(p, k.key)));
-// The builds a program shows, in order: the TCC's, then Dazzle beside C++ for each compiler.
-const buildColumns = [...(hasTcc ? ['tcc'] : []), ...compilers];
-const buildOf = (p, c, k) => (c === 'tcc' ? tccBuild(p, k) : find(latest, p, c)?.[k]);
-const buildLabel = (c) => (c === 'tcc' ? 'TCC' : cxxLabel(latest, c));
+// In debug, Dazzle is also built with nothing of the machine's: by Cranelift, as `dz build` does
+// (T-1606), and through C by the TCC a release ships (T-0347). Neither depends on the C++ compiler,
+// so the run records each once a program, with the first compiler's results, as `clif_build` and
+// `clif_rebuild`, `tcc_build` and `tcc_rebuild`. Only Dazzle has such builds; the C++ and Rust
+// halves have nothing like them, and a run from before Cranelift has the TCC's alone.
+const OWN_BUILDS = { clif: 'Cranelift', tcc: 'TCC' };
+const ownBuild = (p, how, k) => {
+	const key = k.replace('debug_', `${how}_`);
+	return debug ? (latest.results.find((r) => r.program === p && r[key])?.[key] ?? null) : null;
+};
+const has = (how) => debug && programs.every((p) => KINDS.every((k) => ownBuild(p, how, k.key)));
+const owns = Object.keys(OWN_BUILDS).filter(has);
+// The builds a program shows, in order: those, then Dazzle beside C++ for each compiler.
+const buildColumns = [...owns, ...compilers];
+const buildOf = (p, c, k) => (owns.includes(c) ? ownBuild(p, c, k) : find(latest, p, c)?.[k]);
+const buildLabel = (c) => OWN_BUILDS[c] ?? cxxLabel(latest, c);
+const ownTitle = (c) => (owns.includes(c) ? `Dazzle by ${OWN_BUILDS[c]} over clang's C++` : undefined);
 const buildMax = Math.max(
 	...latest.results.flatMap((r) =>
-		KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp, rustBuild(r.program, k.key) ?? 0, tccBuild(r.program, k.key)?.dazzle ?? 0]),
+		KINDS.flatMap((k) => [r[k.key].dazzle, r[k.key].cpp, rustBuild(r.program, k.key) ?? 0, ...owns.map((how) => ownBuild(r.program, how, k.key)?.dazzle ?? 0)]),
 	),
 );
 // The memory a build from clean held at once, every process it ran summed; runs from before
@@ -328,7 +334,7 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 									const b = buildOf(p, c, k.key);
 									if (!b) return null;
 									const parts = buildParts(b);
-									// The TCC's build has no C++ of its own: its figure is over clang's.
+									// Dazzle's own builds have no C++ beside them: their figure is over clang's.
 									const over = b.cpp ?? llvm[k.key].cpp;
 									return (
 										<div class="pair">
@@ -348,7 +354,7 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 													</div>
 												)}
 											</div>
-											<div class="ratio" title={c === 'tcc' ? "Dazzle with its TCC over clang's C++" : undefined}>
+											<div class="ratio" title={ownTitle(c)}>
 												{(b.dazzle / over).toFixed(1)}×
 											</div>
 										</div>
@@ -389,7 +395,7 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 												</div>
 											)}
 										</div>
-										<div class="ratio" title={c === 'tcc' ? "Dazzle with its TCC over clang's C++" : undefined}>
+										<div class="ratio" title={ownTitle(c)}>
 											{(b.dazzle_peak_kib / (b.cpp_peak_kib ?? llvm[CLEAN].cpp_peak_kib)).toFixed(1)}×
 										</div>
 									</div>
@@ -411,15 +417,20 @@ const phaseColumns = programs.flatMap((p) => buildColumns.map((c) => ({ program:
 				</section>
 			))}
 			<p class="legend">
-				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> {target} compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s: clang's, for the TCC and Rust.
+				<span class="key own" /> Dazzle's own phases <span class="key headers" /> C and C++ headers (libclang) <span class="key other" /> other <span class="key compiler" /> {target} compiler and link, on the generated code <span class="key cpp" /> the C++ program, one compiler invocation <span class="key rust" /> the Rust program, <code>cargo build</code>. Every figure on the right is over C++'s: clang's, for Cranelift, the TCC and Rust.
 			</p>
 			<p class="legend">
-				{hasTcc && (
+				{has('clif') && (
 					<>
-						<strong>TCC</strong> is Dazzle as <code>dz build</code> builds when no compiler is named: by the TCC that ships with Dazzle, which compiles C in a fraction of the time clang and GCC take, and does not optimise. C++ and Rust have nothing like it.{' '}
+						<strong>Cranelift</strong> is Dazzle as <code>dz build</code> makes a debug build: <code>dz</code> writes the machine code itself, and no C compiler reads it.{' '}
 					</>
 				)}
-				<code>{buildFlags}</code>{hasTcc && ' for clang and GCC'}. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated {target} again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
+				{has('tcc') && (
+					<>
+						<strong>TCC</strong> is Dazzle built through C, as <code>--backend c</code> does when no compiler is named: by the TCC that ships with it, which compiles C in a fraction of the time clang and GCC take, and does not optimise. C++ and Rust have nothing like it.{' '}
+					</>
+				)}
+				<code>{buildFlags}</code>{owns.length > 0 && ' for clang and GCC'}. Each the median of {latest.results[0][KINDS[0].key].builds} builds. From clean, <code>build/</code> is deleted first. A one-line change is a function appended to the program's source, whose number changes before each build, after one more build that is not counted: Dazzle compiles the program's own generated {target} again and links, and C++ compiles its one file again. Rust gets the same change to its source, and is built by <code>cargo build{debug ? '' : ' --release'}</code> from an empty target folder; a program written several ways shows the median of its versions.
 				{hasBuildMemory && ' Memory is the most a build from clean held at once, every process it ran summed: each page shared between them counted once.'}
 			</p>
 			{KINDS.map((k) => (
