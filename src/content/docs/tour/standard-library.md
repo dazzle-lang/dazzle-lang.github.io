@@ -23,7 +23,7 @@ std = { open = true }
 
 Then `List`, `String` and `HashMap` are just there. With `open` left out, you write `std::List`.
 
-A few functions belong to no type, and those are in a module inside `std`. Reading what is typed is in `io`, so it is `io::read_line()`, or `std::io::read_line()` with `open` left out. JSON is in `json`. There is nothing more to list in `dazzle.toml`.
+A few functions belong to no type, and those are in a module inside `std`. Reading what is typed is in `io`, so it is `io::read_line()`, or `std::io::read_line()` with `open` left out. JSON is in `json`, TOML in `toml` and CSV in `csv`. There is nothing more to list in `dazzle.toml`.
 
 ## Written in Dazzle
 
@@ -231,6 +231,87 @@ When you don't know the shape of the text, read a `json::Value` and look inside 
 let v = json::read<json::Value>(text) or return
 let hp = v.get("units").at(0).get("hp").as_i64() or 100
 ```
+
+## Settings in TOML
+
+The same `impl` reads a struct from TOML, the format of `dazzle.toml`, and writes it back:
+
+```dz
+struct Window {
+    pub width:  i32 = 800
+    pub height: i32 = 600
+}
+
+struct Config {
+    pub name:   String
+    pub speed:  f64 = 1.0
+    pub window: Window
+}
+
+impl Serialize for Window {}
+
+impl Serialize for Config {}
+
+on start() !-> void {
+    let text = `
+name = "Space"    # the title
+
+[window]
+width = 1280
+`
+    let config = toml::read<Config>(text) or return
+    println!("{} is {} wide", config.name, config.window.width)
+
+    let out = toml::write(&config) or return
+    print!("{}", out)
+}
+```
+
+It prints:
+
+```text
+Space is 1280 wide
+name = "Space"
+speed = 1.0
+
+[window]
+width = 1280
+height = 600
+```
+
+Defaults, tags (`` `toml:"title"` ``) and messages with the line of a mistake work as in JSON. A date is read as a `String`. TOML has no null, so a field of type `T?` that is `none` is left out.
+
+## Tables in CSV
+
+Each row is a struct, and the first line of the text names the fields:
+
+```dz
+struct Unit {
+    pub name: String
+    pub hp:   i32 = 100
+}
+
+impl Serialize for Unit {}
+
+on start() !-> void {
+    let mut units = csv::read<Unit>("name,hp\nAna,90\nBo,75\n") or return
+    units.push(Unit{ name: String("Cat") })
+
+    let text = csv::write(&units) or return
+    print!("{}", text)
+}
+```
+
+It prints:
+
+```text
+name,hp
+Ana,90
+Bo,75
+Cat,100
+```
+
+The columns may be in any order, and one your struct doesn't have is passed over. `csv::read<Unit>(text, ';')` reads a file whose cells are separated by something else. An empty cell is an empty `String` or a `none`, and a mistake where a number is expected. A field that is a list or a struct has no place in a row, so give each row a type of its own.
 
 ## The rest, in one list
 
