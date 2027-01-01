@@ -56,7 +56,7 @@ pub List(capacity: usize = 0, loc: SourceLocation = #location) {
 | **`List<T>`** | A growable array, like C++'s `vector`. Indexing checks the bounds. |
 | **`Deque<T>`** | A queue you can push and pop at both ends, and index like a `List`. |
 | **`BinaryHeap<T>`** | A priority queue: `pop` takes out the largest item. |
-| **`HashMap<K, V>`** | A hash table. A `HashMap<String, V>` can be looked up by a `&str` without making a `String`: `get_str`. |
+| **`HashMap<K, V>`** | A hash table. A `HashMap<String, V>` can be looked up by a `&str` without making a `String`: `get_str`. A tuple can be a key: `HashMap<(i32, i32), Tile>` keeps a grid by its places. |
 | **`HashSet<T>`** | A set, on the same table, with `union_with`, `intersect_with` and `difference_with` another. |
 | **`BitSet`** | A set of small numbers, one bit each. |
 | **`SlotMap<T>`** | Values behind keys that stop working once their value is removed. |
