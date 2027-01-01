@@ -173,7 +173,17 @@ A number after the colon is the least width. Numbers go at its right and everyth
 println!("[{:<8}] [{:^8}] [{:>8.2}]", "ada", "bo", 1.5)    // prints [ada     ] [   bo   ] [    1.50]
 ```
 
-A type of your own can be printed with `{}` by implementing the `Format` trait.
+A container is printed by what it holds:
+
+```dz
+let wave: List<i32> = [3, 5, 8]
+let prices: HashMap<&str, i32> = ["sword": 10]
+println!("{} {}", wave, prices)        // prints [3, 5, 8] {sword: 10}
+```
+
+A `HashMap` and a `HashSet` keep no order, so neither does what is printed.
+
+A type of your own can be printed with `{}` by implementing the `Format` trait. A list of them can then be printed too.
 
 ## Saving to JSON
 
