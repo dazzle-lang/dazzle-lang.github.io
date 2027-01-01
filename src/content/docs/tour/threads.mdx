@@ -54,13 +54,55 @@ error[DZ0430]: a pass of `parallel for` writes `total`, which every pass shares
   │         ^^^^^ written by every pass at once
 ```
 
-Add up the total after the loop instead, or keep it in an [atomic](#threads-of-their-own-atomics-and-a-mutex).
+To add something up, or to make a list, [give each thread its own](#a-result-from-every-pass-into).
 
 Two more rules follow from the passes running at once. A pass can't stop the others, so `break` and `return` are errors in the body (`continue` is fine: it ends that pass). And a pass may reach the list it loops over only through its own element, since other passes are writing the rest.
 
 The list holds the values themselves. A `List<&mut Unit>` is refused, because it may hold one `&mut` twice, and two passes would then write one unit.
 
 The threads that run the passes are started by the first parallel loop or block, one per core, and kept for the rest of the program, so a loop run every frame starts no new thread.
+
+## A result from every pass: `into`
+
+Write `into` and a variable after what the loop goes over, and each thread gets a variable of its own by that name. When the loop ends, they are put together into yours:
+
+```dz
+struct Totals {
+    pub hp:        i32
+    pub strongest: i32
+}
+
+impl Merge for Totals {
+    fn merge(&mut self, part: Totals) {
+        hp += part.hp
+        strongest = strongest.max(part.strongest)
+    }
+}
+
+let mut all = Totals{}
+parallel for &u in units into all {
+    all.hp += u.hp
+    all.strongest = all.strongest.max(u.hp)
+}
+println!("{} {}", all.hp, all.strongest)
+```
+
+No thread waits for another: each adds to its own `all`, and nothing is locked. Each starts as `Totals{}` would, at the type's default.
+
+`Merge` is the trait that says how two are made one. Lists, strings, sets and most of the other collections have it, so a loop can go `into` a plain `List`:
+
+```dz
+let mut names = List<String>()
+parallel for &u in units into names {
+    if u.hp > 50 {
+        names.push(u.name.clone())
+    }
+}
+```
+
+The lists are put together in the order of the loop, so `names` comes out as a plain `for` would have made it.
+
+A number has no `merge`, because the compiler can't know whether you want the sum or the highest. A struct of your own says it, as `Totals` does. One thing to know about sums of `f32` and `f64`: adding in another order rounds differently, so the last digits can change with the number of cores.
 
 ## Calls side by side: `parallel { }`
 
