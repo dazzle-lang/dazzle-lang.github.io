@@ -324,6 +324,24 @@ Cat,100
 
 The columns may be in any order, and one your struct doesn't have is passed over. `csv::read<Unit>(text, ';')` reads a file whose cells are separated by something else. An empty cell is an empty `String` or a `none`, and a mistake where a number is expected. A field that is a list or a struct has no place in a row, so give each row a type of its own.
 
+## Running another program
+
+```dz
+on start() !-> void {
+    let code = Process("git").arg("status").arg("--short").run() or return
+    println!("git ended with {}", code)
+
+    let head = Process("git").arg("rev-parse").arg("HEAD").output() or return
+    println!("built from {}", head.text.trim())
+}
+```
+
+`run` waits until the program ends and gives its exit code. What it prints is shown, as if your own program had printed it. `output` gives you the text instead, next to the `code`.
+
+Each argument is given on its own and arrives exactly as it is, with its spaces and quotes. No shell reads them, so a file name that a user typed can never turn into another command. To add arguments in a loop, keep the value: `let mut p = Process("tar")`, then `p.arg(name)` for each, then `p.run()`.
+
+A program that ends with a code other than 0 is not an error, as some use it for an answer. One that can't be started is: `cannot start git: there is no such program`. On Windows, a `.cmd` file such as `npm` is a script and not a program, so it is `Process("cmd").arg("/c").arg("npm")`. A page on the web can start nothing, and both calls are errors there.
+
 ## The rest, in one list
 
 - **Handles.** `Box<T>` owns one value on its own, and `b.clone()` is a second box with a copy of it, unless `T` has a `virtual` method: the box may then hold a type derived from `T`, which a copy would cut short. `Rc<T>` shares one value and counts its owners, and `Weak<T>` points at it without keeping it alive. A call that would free, through one `Rc`, what another of its arguments still refers to is refused (`DZ0420`): copy what you need first, or free it after the call. There is no separate `Arc` for threads ([Threads](/tour/threads/)).
@@ -332,7 +350,7 @@ The columns may be in any order, and one your struct doesn't have is passed over
 - **Time and randomness.** `Instant::now()`, `Duration`, `Time::sleep`. `Random::range(1, 7)` rolls a die, and `Random::seed(n)` makes a run repeat exactly. For numbers that nothing else in the program can change, such as a level made from its number, make a generator of your own: `let mut rng = Rng(42)`, then `rng.range(1, 7)`.
 - **Logging and profiling.** `Log::set_sink` sends the log's lines to a function of yours, and `Profile::now()` reads the program's own profile while it runs ([Tooling](/tour/tooling/#logging)).
 - **What is typed and printed**, in `io`. `io::read_line()` waits for a line, and `io::read_text()` and `io::read_bytes()` give all that is left. Whatever was piped in is read the same way. `io::write_bytes(bytes)` writes bytes that are not text. What `print!` writes into a pipe or a file is held until there is enough of it, and `io::flush()` sends it out now.
-- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`.
+- **The process.** `Process::args()`, `Process::env(name)` and `Process::exit(code)`; and a value of it runs [another program](#running-another-program).
 - **Threads.** `spawn`, `Atomic<T>`, `Mutex<T>`, `Once<T>` and `channel<T>()` ([Threads](/tour/threads/)).
 - **Reflection.** `typeof<T>()` describes a type: its name, fields and their offsets ([Types and generics](/tour/types-and-generics/)).
 - **The traits the language uses.** `Drop`, `Clone`, `Eq`, `Ord`, `Hash`, the operator traits such as `Add`, `Iterate` for `for` loops and `Format` for `{}`. Your own types implement them to work with the language's syntax.
