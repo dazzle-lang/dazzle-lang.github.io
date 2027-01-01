@@ -70,9 +70,9 @@ src/main.dz:10:19: squares  region: `on start`; drop skipped
 
 The list is built once, directly in `on start`'s region, and never copied. In C++ or Rust, the same function would build it on the heap.
 
-## The heap, when nothing else is safe
+## A variable that is replaced in a loop
 
-A region frees nothing until it ends. Usually that is what makes it fast, but sometimes it would waste memory. Here a new list replaces `latest` on each pass of the loop:
+A region is fast because everything in it is freed in one step, when it ends. That is no help to a variable that gets a new value again and again, and drops the old one each time. Here a new list replaces `latest` on each pass of the loop:
 
 ```dz
 let mut latest = List<i32>()
@@ -81,11 +81,31 @@ for n in 1..1000 {
 }
 ```
 
-In `on start`'s region, all 999 lists would pile up until `on start` returned, though only the last one is ever used. So the compiler puts them on the heap, where each old list is freed as soon as it is replaced. `dz placements --heap` lists only what goes on the heap, with the reason:
+`on start`'s region can't end while the loop runs, so each old list would have to be freed by itself. So the compiler gives `latest` two regions and uses them in turn. Each new list is built in the one the old list isn't in, and then the old list's region is emptied in one step, ready for the next pass. The loop never holds more than two lists, and once both regions have grown big enough it asks the system for nothing more:
 
 ```text
-src/main.dz:12:18: squares  heap: assigned to `latest` on every pass of a loop
-3 allocations: 1 on the heap, 0 in a shared region
+src/main.dz:12:18: squares  region: one of two used in turn by `latest`
+```
+
+## The heap, when nothing else is safe
+
+Some values come and go one at a time. This list keeps the last five messages:
+
+```dz
+let mut recent = List<String>()
+for n in 1..1000 {
+    recent.push(format!("message number {} of the day", n))
+    if recent.len() > 5 {
+        let _ = recent.remove_at(0)
+    }
+}
+```
+
+The message that `remove_at` takes out leaves the list, and could go anywhere from there. So the messages are on the heap, where each is freed by itself. `dz placements --heap` lists only what goes on the heap, with the reason:
+
+```text
+src/main.dz:4:21: String  heap: moved to `_`, once taken out of `recent` (line 6)
+2 allocations: 1 on the heap, 0 in a shared region
 ```
 
 Other values go on the heap because the compiler can't follow them: anything handed to C or C++ code, anything held in a static, and what an `Rc` holds.
