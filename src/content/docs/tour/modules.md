@@ -159,6 +159,8 @@ To make the whole dependency part of the library's interface, its manifest marks
 
 A module says which versions of Dazzle it is for with `dazzle` in its `[module]` table. `dazzle = "0.5"` is 0.5 or anything newer, patch releases included. Add a patch number, `"0.5.1"`, only when the module uses something that release added. `dazzle = ">=0.5, <0.7"` stops before 0.7, for when you know that a newer version breaks the module. If a library needs another version than the one you have, the error names it (`DZ0011`), and nothing else is reported. Leave the line out and any version will do.
 
+The line also keeps a module working as Dazzle changes. In a module that says `dazzle = "0.6"`, names that the standard library gained in 0.7, such as `Rng`, never hide or clash with the same name in a library the module uses. What 0.7 dropped is still accepted there, or `dz fix` rewrites it, and code that now means something else gets a warning (`DZ0013`). Code found to be unsafe is refused whatever the line says.
+
 A program has one module of each name. Two libraries that each bring their own `util`, from different folders, are an error (`DZ0010`), and so are two versions of one library: have every module depend on the same one.
 
 A dependency that nothing in the module uses is a warning, `DZ0313`, so the list stays honest.
