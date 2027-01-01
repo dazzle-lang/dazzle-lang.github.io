@@ -128,6 +128,18 @@ on start() {
 }
 ```
 
+## Fewer threads: `parallel(n)`
+
+A plain `parallel` uses every core. To leave some for other work, say how many threads may run it at once, for a loop or for a block:
+
+```dz
+parallel(2) for &mut n in numbers {
+    n *= scale
+}
+```
+
+The number can be a constant, a variable or any other integer expression, and it counts the thread that starts the loop. It changes how fast the loop runs, and never what it gives.
+
 ## What may cross: `Send` and `Share`
 
 Some values must never reach another thread. Two traits (a **trait** is a set of methods a type provides, like an interface) say which may:
