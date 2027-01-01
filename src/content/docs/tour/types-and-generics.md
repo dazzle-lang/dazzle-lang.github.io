@@ -432,7 +432,7 @@ let low = count_if(&players, fn(p) { return p.hp < limit })
 
 The parameters' types come from where the closure is passed. What it uses from around it is taken by reference: `&` for what it reads, `&mut` for what it writes. Nothing is copied.
 
-A closure is a **view**, as a reference is: it can be passed to a function and called, but it can't be stored in a struct or returned past the variables it uses. So it can never outlive them. Its type is `view fn(…)`, as in `sort_by`'s parameter, `view fn(&T, &T) -> bool`.
+A closure is a **view**, as a reference is: it can be passed to a function and called, but it can't be stored in a plain struct, and one that uses anything around it, a field of `self` too, can't leave the function it is written in. So it can never outlive what it uses. Its type is `view fn(…)`, as in `sort_by`'s parameter, `view fn(&T, &T) -> bool`.
 
 Closures are how a loop picks and changes what it goes over. `filter` keeps the items its closure says yes to, and `map` gives what its closure makes of each:
 
