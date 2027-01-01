@@ -107,6 +107,27 @@ Run those two one after the other, or give each call memory of its own.
 
 The check needs nothing but the arguments. `&mut a` means the call may write `a`, and `&a` means it only reads it. That is why the call is written in the block itself, and not hidden in a closure handed to a library function. A closure the block calls is checked by what it captures: two calls of one that writes `n` are refused.
 
+Sometimes one step needs two of the calls to be finished, but not the rest. Put those in a function with a `parallel` block of its own. Here the units are placed as soon as the map and the units are loaded, while the sounds are still loading:
+
+```dz
+fn load_world(w: &mut World) kills w lends w {
+    parallel {
+        load_map(&mut w.map)
+        load_units(&mut w.units)
+    }
+    place_units(&mut w)
+}
+
+on start() {
+    let mut world = World{}
+    let mut sounds = List<String>()
+    parallel {
+        load_world(&mut world)
+        load_sounds(&mut sounds)
+    }
+}
+```
+
 ## What may cross: `Send` and `Share`
 
 Some values must never reach another thread. Two traits (a **trait** is a set of methods a type provides, like an interface) say which may:
