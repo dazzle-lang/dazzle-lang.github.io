@@ -434,6 +434,17 @@ The parameters' types come from where the closure is passed. What it uses from a
 
 A closure is a **view**, as a reference is: it can be passed to a function and called, but it can't be stored in a struct or returned past the variables it uses. So it can never outlive them. Its type is `view fn(…)`, as in `sort_by`'s parameter, `view fn(&T, &T) -> bool`.
 
+Closures are how a loop picks and changes what it goes over. `filter` keeps the items its closure says yes to, and `map` gives what its closure makes of each:
+
+```dz
+let floor = 20
+for hp in players.filter(fn(p) { return p.hp > floor }).map(fn(p) { return p.hp / 2 }) {
+    println!("{}", hp)
+}
+```
+
+With players of 80, 15 and 40 points this prints 40 and 20. No list is made on the way: each player goes through both closures as the loop reaches it. The steps chain in any order and number, and `indexed()`, which counts, is one of them.
+
 ## Declarations inside a function
 
 A struct, enum, union, function or constant may be declared inside a function body, when only that function needs it. It is seen anywhere in its block, above its line too, and nowhere outside it:

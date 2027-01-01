@@ -150,6 +150,17 @@ players.retain(fn(p) { return p.id != leaving })
 
 A `Deque`, a `HashMap`, a `HashSet` and a `SlotMap` have `retain` as well.
 
+A part of a list, or an array, is sorted where it is, through a slice. A slice has `sort`, `sort_by`, `swap`, `reverse`, `contains` and `index_of`, and [`filter` and `map`](/tour/types-and-generics/#closures) too:
+
+```dz
+let mut scores = [40, 10, 30, 20]
+scores[..].sort()             // 10 20 30 40
+scores[2..4].reverse()        // 10 20 40 30
+for &s in scores[..].filter(fn(s) { return s > 15 }) {
+    print!("{} ", s)          // prints 20 40 30
+}
+```
+
 `println!` and `format!` are macros, so their format strings are checked when the program is compiled ([Macros](/tour/macros/)). The set of format specs is small:
 
 ```dz
