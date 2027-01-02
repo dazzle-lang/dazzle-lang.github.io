@@ -35,7 +35,7 @@ The one exception is a literal: the `2` above takes the type it is used as.
 
 Silent conversions are one of the most common sources of bugs in C++ game code: an `int` that quietly becomes a `float`, or a negative number that becomes a huge unsigned one. Forbidding them costs an `as` you can see.
 
-Integer overflow wraps around, as it does in C, in every build. Adding 1 to an `i8` holding 127 gives -128. In C++ that is undefined for signed numbers; in Dazzle it is defined, and methods like `checked_add` are there when you want to catch it.
+A sum that doesn't fit its type stops the program while you develop: adding 1 to an `i8` holding 127 is a panic that names both numbers and the line. In a `--release` build it wraps around, to -128. In C++ that is undefined for signed numbers. Methods like `saturating_add`, `checked_add` and `wrapping_add` say what you want instead, in both builds ([Safety](/tour/safety/#arithmetic-is-defined) has more).
 
 Float arithmetic gives the same bits everywhere, whatever the processor and the C compiler, in debug and release builds alike. So a game that saves a seed and the player's input can play the same match again on another machine. That covers `+`, `-`, `*`, `/`, `%` and `sqrt`. `sin`, `exp` and their like come from the system's C library, and their last digits may differ.
 

@@ -49,7 +49,7 @@ Dazzle's peak memory is under C++'s on every program, and under Rust's or within
 - **The battle:** 9% slower than the Rust version written as index loops with clang, and 19% faster with g++. What is left with clang is the bounds checks on the two values a query hands out for each entity, made before the system's own test skips half of them, where the Rust version indexes after it, and what Rust tells LLVM about its references that C cannot say.
 - **The ray tracer:** level with C++. With g++ it is 22% slower than Rust, as g++'s C++ half is too.
 
-Apart from the battle's, the language's safety does not explain the gaps to C++. With every bounds check and panic compiled out of the generated C++, and the flags that define integer overflow, aliasing and endless loops turned off, neither the JSON reader and writer nor the ray tracer ran faster with either compiler ([T-0234](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0234-what-kept-json-raytrace-behind-c.md)). Those costs stay by design all the same: indexing is bounds-checked in every build, integer arithmetic wraps, and division checks its divisor.
+Apart from the battle's, the language's safety does not explain the gaps to C++. With every bounds check and panic compiled out of the generated C++, and the flags that define integer overflow, aliasing and endless loops turned off, neither the JSON reader and writer nor the ray tracer ran faster with either compiler ([T-0234](https://github.com/dazzle-lang/Dazzle/blob/master/docs/tasks/T-0234-what-kept-json-raytrace-behind-c.md)). Those costs stay by design all the same: indexing is bounds-checked in every build, integer arithmetic wraps in a release build, and division checks its divisor.
 </Aside>
 
 </TabItem>

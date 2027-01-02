@@ -34,7 +34,7 @@ In short:
 | Headers, include order and the preprocessor | **Modules**: a `dazzle.toml` per module, no headers, and declaration order doesn't matter |
 | Struct members public by default | **Private by default**, enforced by the compiler |
 | Implicit numeric conversions | **None**: conversions are written with `as` |
-| Signed overflow, division by zero and oversized shifts are undefined | **Defined**: overflow wraps, division by zero panics, and a shift's count is taken modulo the type's width |
+| Signed overflow, division by zero and oversized shifts are undefined | **Defined**: overflow panics in a debug build and wraps in a release one, division by zero panics, and a shift's count is taken modulo the type's width |
 | Undefined behaviour anywhere a rule is broken | **None in code without `unsafe`**, data races included |
 | Function overloading and argument-dependent lookup | **One name, one function** |
 | Implicit constructors and conversion operators | A conversion is written, `x as T`, which a type defines with `impl As<T>`. One that also has `impl ImplicitAs<T>` converts on its own **only when passed as an argument**, at most once |

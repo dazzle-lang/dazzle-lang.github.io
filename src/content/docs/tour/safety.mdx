@@ -10,7 +10,7 @@ In short:
 - In C++, some mistakes have no defined result: reading past the end of an array, a signed number overflowing, using a null pointer. The compiler may assume they never happen, and the program may then do anything. In Dazzle each of these is a compile error, a panic, or has one defined result.
 - A few checks happen while the program runs, such as checking an index against the length, and they stay in release builds.
 - Code that only a person can vouch for, such as code using raw pointers, is marked `unsafe`, so you can find every place the promise depends on someone being careful.
-- Rust makes the same promise. Dazzle keeps it with different rules for references, and its arithmetic wraps on overflow in every build, where Rust's panics in debug builds.
+- Rust makes the same promise. Dazzle keeps it with different rules for references. A sum that overflows is handled as Rust handles it: it stops a debug build and wraps in a release one.
 
 ## What the earlier pages covered
 
@@ -57,37 +57,61 @@ A panic ends the program. Dazzle has no exceptions, so nothing can catch it and 
 
 ## Arithmetic is defined
 
-In C++, an `int` that overflows is undefined, and so are some shifts and divisions. In Dazzle every operation on numbers has one result, the same in every build and with every C compiler:
+In C++, an `int` that overflows is undefined, and so are some shifts and divisions. In Dazzle every operation on numbers has a defined result, the same with every C compiler. Only the first and the third row differ between a debug build and a release one:
 
 | Operation | In Dazzle |
 |---|---|
-| Integer overflow, signed included | wraps around, as unsigned numbers do in C |
+| `+`, `-` or `*` whose result doesn't fit the integer type | panics in a debug build; in a release build it wraps around, as unsigned numbers do in C |
 | Integer `/` or `%` by zero | panics; dividing by a constant `0` is a compile error |
-| `MIN / -1` | wraps to `MIN`, and `MIN % -1` is 0 |
+| `MIN / -1`, and `-MIN` | doesn't fit either: panics in a debug build, `MIN` in a release one. `MIN % -1` is 0 |
 | A shift by the number's width or more | the count wraps too: `1 << 40` on an `i32` is `1 << 8`, which is 256 |
 | A float converted to an integer | stops at the integer's smallest or largest value, and NaN becomes 0 |
 | A float divided by zero | infinity or NaN, as in C |
 | `%` on floats | the remainder with the dividend's sign, as C's `fmod` and Rust's `%`: `-1.5 % 1.0` is `-0.5`, and NaN for a divisor of zero |
 
-So adding one to the largest `i32` gives the smallest:
+While you develop, a sum that doesn't fit is a bug you want to see, so `dz run`, `dz dev` and `dz test` stop at it and name both numbers:
 
 ```dz
-let mut big: i32 = 2147483647
-big += 1
-println!("{}", big)               // prints -2147483648
+struct Player {
+    pub hp: u8 = 20
+
+    pub fn take_damage(&mut self, amount: u8) {
+        hp -= amount
+    }
+}
+
+on start() {
+    let mut player = Player{}
+    player.take_damage(25)
+}
 ```
 
-Wrapping is right for hashes and random numbers, and it is what C++ programmers already expect from unsigned numbers. When you want something else, ask for it. `checked_add` gives nothing on overflow, and `saturating_sub` stops at the limit:
+```text
+panic: 20 - 25 does not fit in `u8`
+  at src/main.dz:5:9
+  `wrapping_sub` is for a wrap that is meant
+```
+
+The fix is to say what should happen, and then it is the same in both builds. `saturating_sub` stops at the limit, `checked_sub` gives nothing, and `wrapping_sub` comes round, which is right for hashes and random numbers:
 
 ```dz
-let a: i32 = 2147483647
-let sum = a.checked_add(1) or -1
-println!("{}", sum)                       // prints -1
-let small: u32 = 0
-println!("{}", small.saturating_sub(1))   // prints 0
+hp = hp.saturating_sub(amount)            // 0
+let left = hp.checked_sub(amount) or 0
+let mixed = seed.wrapping_mul(31).wrapping_add(7)
 ```
 
-A count that wrapped never gives a container too little room. Asked for more memory than there can be, as `List<i32>(n as usize)` does when `n` is negative, it panics with "capacity overflow" at that line.
+The game you release, built with `--release`, doesn't check: a test on every sum made programs that add up long lists several times slower. **So the two builds can differ**: where a sum overflows that no test ever reached, the debug build would have stopped, and the released game carries on with a number that came round, 251 instead of -5 above. It can be wrong, but it can never reach outside a list, since an index is checked in both builds. If you would rather have the stop in the released game too, say so in `dazzle.toml`, for the whole program and the libraries it uses:
+
+```toml
+[build]
+check_overflow = true
+```
+
+A library can say the same in its own `dazzle.toml`. Then its own code is checked in every release build that uses it, and the rest of the program is as you set it.
+
+When every number in the sum is a constant, the compiler knows the answer, and `let hp: u8 = 200 + 100` is a compile error.
+
+A wrong count never gives a container too little room. Asked for more memory than there can be, as `List<i32>(n as usize)` does when `n` is negative, it panics with "capacity overflow" at that line.
 
 ## No null references
 
@@ -171,7 +195,7 @@ Why the reference rules are enough is written down in [the soundness argument](h
 ## What this costs
 
 - **Checks at run time.** An index costs a comparison, and so does a division. They stay in release builds. When you are sure, `unsafe { x or unreachable }` is checked in debug builds and free in release.
-- **Wrapping arithmetic.** The C compiler can't assume a signed number never overflows, an assumption it sometimes uses to make loops faster.
+- **Sums that are defined.** In a release build the C compiler can't assume a signed number never overflows, an assumption it sometimes uses to make loops faster. In a debug build each sum is checked.
 - **A panic is the end.** An index out of range stops the whole program, where a C++ program might have carried on with a wrong value and failed later, somewhere harder to find.
 
 The promise and its edges are in [§1.1](/spec/01-design-principles/#11-non-goals), arithmetic in [§5.1](/spec/05-types/#51-primitives), indexing in [§5.3](/spec/05-types/#53-arrays-slices-and-strings) and panics in [§9.8](/spec/09-errors-and-absence/#98-what-is-not-an-error-panics). Next: [Errors](/tour/errors/).
