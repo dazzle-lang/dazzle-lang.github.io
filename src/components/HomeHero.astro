@@ -1,79 +1,93 @@
 ---
+// The home page opens with what Dazzle is, beside a program and what it prints. Any other
+// page with a hero gets Starlight's own.
 import DefaultHero from '@astrojs/starlight/components/Hero.astro';
-import { Code } from '@astrojs/starlight/components';
+import { Code, LinkButton } from '@astrojs/starlight/components';
 import { snippet } from './snippets.js';
 import { isHome as home } from '../base.js';
 
 const isHome = home(Astro.url.pathname);
-const example = isHome ? snippet('keep-reference') : undefined;
+const example = isHome ? snippet('parallel-units') : undefined;
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
 ---
 
 {example ? (
 	<div class="home-hero">
-		<DefaultHero />
-		<section class="home-example" aria-label="A reference kept while its list changes">
-			<Code code={example.dz} lang="dz" title="main.dz" wrap={true} />
-			<p class="home-result"><span>Output</span> <code>{example.capture.dazzle.output.trim()}</code></p>
-		</section>
+		<div class="home-intro">
+			<div class="home-words">
+				<h1 id="_top" data-page-title>{title}</h1>
+				<p class="tagline">{tagline}</p>
+				<div class="actions">
+					{actions.map(({ text, link, variant, icon }) => (
+						<LinkButton href={link} variant={variant} icon={icon?.type === 'icon' ? icon.name : undefined}>{text}</LinkButton>
+					))}
+				</div>
+			</div>
+			<section class="home-example" aria-label="A loop that runs on every core">
+				<Code code={example.dz} lang="dz" title="main.dz" wrap={true} />
+				<p class="home-result"><span>Output</span> <code>{example.capture.dazzle.output.trim()}</code></p>
+			</section>
+		</div>
 	</div>
 ) : <DefaultHero />}
 
 <style>
 	.home-hero {
+		padding-block: clamp(2.5rem, 6vw, 5.5rem) clamp(3rem, 6vw, 5rem);
+		color: var(--sl-color-white);
+	}
+	.home-intro {
 		display: grid;
-		gap: clamp(1.5rem, 3vw, 3rem);
-		align-items: center;
-		padding-block: clamp(1.5rem, 5vw, 4.5rem) clamp(2.5rem, 5vw, 4.5rem);
+		gap: 2.5rem clamp(2rem, 5vw, 4.5rem);
 	}
-	.home-hero :global(.hero) {
-		grid-template-columns: minmax(0, 1fr);
-		padding: 0;
+	.home-words {
+		min-width: 0;
 	}
-	.home-hero :global(.hero .stack) {
-		text-align: start;
+	h1 {
+		margin: 0;
+		max-width: 18ch;
+		font-size: clamp(2.1rem, 4vw, 3.25rem);
+		line-height: 1.08;
+		color: var(--sl-color-white);
 	}
-	.home-hero :global(.hero .copy) {
-		align-items: flex-start;
+	.tagline {
+		max-width: 44ch;
+		margin-block: 1.25rem 2rem;
+		font-size: clamp(1.05rem, 1.5vw, 1.2rem);
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
 	}
-	.home-hero :global(.hero .actions) {
-		justify-content: flex-start;
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
 		gap: 0.75rem;
-	}
-	.home-hero :global(.hero h1) {
-		max-width: 15ch;
-		font-size: clamp(2.4rem, 4.4vw, 4rem);
-		letter-spacing: -0.035em;
-		line-height: 1.06;
-	}
-	.home-hero :global(.hero .tagline) {
-		max-width: 40ch;
-		font-size: clamp(1rem, 1.7vw, 1.2rem);
 	}
 	.home-example {
 		min-width: 0;
-		padding: 0.7rem;
-		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.8rem;
-		background: var(--sl-color-gray-6);
 	}
 	.home-result {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 0.65rem;
+		gap: 0.25rem 0.75rem;
 		align-items: baseline;
 		margin: 0;
-		padding: 0.65rem 0.3rem 0.15rem;
-		font-size: 0.8rem;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-block-start: 0;
+		font-size: var(--sl-text-sm);
 	}
 	.home-result span {
-		color: var(--sl-color-gray-2);
+		color: var(--sl-color-gray-3);
 	}
 	.home-result code {
-		color: var(--sl-color-accent-high);
+		font-family: var(--__sl-font-mono);
+		color: var(--sl-color-white);
 	}
-	@media (min-width: 56rem) {
-		.home-hero {
-			grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+	@media (min-width: 60rem) {
+		.home-intro {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+			align-items: center;
 		}
 	}
 </style>

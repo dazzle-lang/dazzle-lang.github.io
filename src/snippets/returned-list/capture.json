@@ -1,0 +1,17 @@
+{
+	"versions": {
+		"dz": "dz 0.6.0",
+		"dazzle_commit": "0fd3a876",
+		"g++": "g++ (Rev7, Built by MSYS2 project) 13.1.0"
+	},
+	"dazzle": {
+		"command": "dz run --release .",
+		"exit": 0,
+		"output": "9\r\n"
+	},
+	"placements": {
+		"command": "dz placements .",
+		"exit": 0,
+		"output": "src/main.dz:2:20: List<i32>  result: where `squares`'s caller keeps it\nsrc/main.dz:10:19: squares  region: `main`; drop skipped\n2 allocations, 1 in a region\n"
+	}
+}

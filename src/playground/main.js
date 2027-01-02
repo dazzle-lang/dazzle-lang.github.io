@@ -57,7 +57,7 @@ const examples = Object.entries(
 		return { slug, label, text: text.replace(/\r\n?/g, '\n') };
 	});
 const proofSources = import.meta.glob(
-	'../snippets/{keep-reference,ended-reference,list-regions,receipt-transfer}/main.dz',
+	'../snippets/{parallel-units,parallel-race,returned-list,keep-reference,ended-reference,list-regions,receipt-transfer}/main.dz',
 	{ query: '?raw', import: 'default', eager: true },
 );
 for (const [path, text] of Object.entries(proofSources)) {

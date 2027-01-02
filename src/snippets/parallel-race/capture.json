@@ -1,0 +1,12 @@
+{
+	"versions": {
+		"dz": "dz 0.6.0",
+		"dazzle_commit": "0fd3a876",
+		"g++": "g++ (Rev7, Built by MSYS2 project) 13.1.0"
+	},
+	"dazzle": {
+		"command": "dz check .",
+		"exit": 1,
+		"output": "\u001b[0m\u001b[1m\u001b[38;5;9merror[DZ0430]\u001b[0m\u001b[1m: a pass of `parallel for` writes `total`, which every pass shares\u001b[0m\n  \u001b[0m\u001b[36m┌─\u001b[0m src/main.dz:9:9\n  \u001b[0m\u001b[36m│\u001b[0m\n\u001b[0m\u001b[36m9\u001b[0m \u001b[0m\u001b[36m│\u001b[0m         \u001b[0m\u001b[31mtotal\u001b[0m += h\n  \u001b[0m\u001b[36m│\u001b[0m         \u001b[0m\u001b[31m^^^^^\u001b[0m \u001b[0m\u001b[31mwritten by every pass at once\u001b[0m\n  \u001b[0m\u001b[36m│\u001b[0m\n  \u001b[0m\u001b[36m=\u001b[0m help: the passes run at the same time, so each writes only the element it is given; change what the loop needs before or after it, or keep it in the element (spec §22.3)\n\n\n1 error emitted\n"
+	}
+}

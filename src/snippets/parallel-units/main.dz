@@ -1,0 +1,17 @@
+struct Unit {
+    pub x:     f32
+    pub speed: f32
+}
+
+fn main() {
+    let mut units = List<Unit>()
+    for i in 0..100000 {
+        units.push(Unit{ x: 0.0, speed: i as f32 })
+    }
+
+    // Runs on every core, with nothing locked.
+    parallel for &mut u in units {
+        u.x += u.speed * 0.5
+    }
+    println!("{} units moved", units.len())
+}
