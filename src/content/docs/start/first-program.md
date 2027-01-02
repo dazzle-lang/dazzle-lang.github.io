@@ -174,6 +174,16 @@ fn clamp_keeps_values_in_range() {
 }
 ```
 
+A test may take parameters. `dz test` then runs it with many values of each, and a failure shows the smallest it found:
+
+```dz
+#[test]
+fn clamp_stays_in_range(x: f32) {
+    let y = clamp01(x)
+    assert(y >= 0 && y <= 1)
+}
+```
+
 `dz test` runs each test in its own process, so one crash doesn't hide the others:
 
 ```text
@@ -207,6 +217,7 @@ A normal build leaves the tests out.
 | `dz expand <file>` | the file with every macro expanded |
 | `dz api [name]` | signatures and comments, from `std`, the libraries and the project |
 | `dz query <name>` | where a name is declared, and where it is used (`references`) |
+| `dz query uses [library]` | where the program touches files, threads, C code and so on, or what it uses of a library |
 | `dz rename <name> <new>` | rename something everywhere, checked first |
 | `dz doc`, `dz examples` | the specification, a one-page primer and working programs, built into `dz` |
 | `dz lsp` | the language server, which editors run |

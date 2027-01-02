@@ -153,6 +153,42 @@ running 2 tests
   tooltest::clamp_is_wrong_on_purpose
 ```
 
+A test that takes parameters is run with many values of each, and `dz test` makes them:
+
+```dz
+pub struct Player {
+    pub hp:    u32 = 100
+    pub armor: u32 = 0
+
+    pub fn take_damage(&mut self, amount: u32) {
+        if amount > armor {
+            hp -= amount - armor
+        }
+    }
+}
+
+#[test]
+fn damage(mut player: Player, amount: u32) {
+    player.take_damage(amount)
+}
+```
+
+Nothing here says what to look for. The subtraction goes below zero when the damage is more than the player has left, which [stops a test](/tour/safety/#arithmetic-is-defined), and the failure is shown with the smallest values that reach it:
+
+```text
+running 1 test
+  FAIL  game::damage
+          player = Player{ hp: 0, armor: 0 }, amount = 1
+          panic: 0 - 1 does not fit in `u32`
+            at src/main.dz:7:13
+            `wrapping_sub` is for a wrap that is meant
+          stack, innermost first:
+            game::Player::take_damage at src/main.dz:7
+            game::damage at src/main.dz:14
+```
+
+The values are numbers, text, lists, arrays, optionals, tuples, enums and the structs of those, with the ends of each type always among them. They are the same on every run, so a test does not pass one day and fail the next; `dz test --seed 7` tries others. A `return` at the top leaves out values the test is not about, and `dz test` says how many it left out.
+
 A function marked `#[bench]` is a benchmark. `dz bench` builds it optimised, since timing an unoptimised build measures nothing anyone ships, and runs it as many times as it takes to measure:
 
 ```text
@@ -194,9 +230,32 @@ What the language server knows can also be asked from a shell, which is how a [c
 dz api search split                  # find a function in std, a dependency or the project
 dz query references Player::hp       # every use of a name
 dz query references rl::Window       # a name is given as your code writes it
+dz query uses                        # where the program touches files, threads, C code and so on
+dz query uses rl                     # what it uses of a library, and where
 dz rename Player::hp health          # rename it everywhere, checked before anything is written
 dz doc §6.7                          # the specification, built into dz
 ```
+
+`dz query uses` is for a program you didn't write, or didn't write alone. It lists each place that reaches something outside the program, by what it reaches:
+
+```text
+$ dz query uses
+files
+    src/main.dz:735:27   Path::exists  in roguelike::draw
+    src/main.dz:1117:36  Path::exists  in roguelike::update
+
+threads
+    src/main.dz:1212:17  parallel  in roguelike::update
+
+randomness
+    src/main.dz:1259:16  Random::next_u64  in roguelike::on start
+
+libraries
+    rl     454 places  touches C code, which may do anything
+    rogue  461 places  touches files, threads
+```
+
+Nothing has to be written in the code for it: no function says in its signature what it touches. C code may do anything, so a call into C is listed as that, never as nothing.
 
 ## Where the memory went
 

@@ -49,6 +49,8 @@ The agent can also ask about the code itself, and change it safely:
 |---|---|
 | see what a name is and where it is declared | `dz query Player::health` |
 | list every use, and the function each is in | `dz query references Player::health` |
+| see where the program touches files, other programs, threads, the time or C code | `dz query uses` |
+| list what it uses of a library, and where | `dz query uses rl` |
 | rename something everywhere, checked before anything is written | `dz rename Player::health hp` |
 | read the errors, with their fixes | `dz check --format=json` |
 | read the test results | `dz test --format=json`, which exits 1 when the project doesn't build and 2 when a test fails |
