@@ -93,8 +93,8 @@ export default defineConfig({
 		starlight({
 			title: 'Dazzle',
 			description: DESCRIPTION,
-			logo: { src: './src/assets/wordmark.png', alt: 'Dazzle', replacesTitle: true },
-			favicon: '/favicon.png',
+			logo: { light: './src/assets/wordmark-light.svg', dark: './src/assets/wordmark-dark.svg', alt: 'Dazzle', replacesTitle: true },
+			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'Dazzle on GitHub', href: 'https://github.com/dazzle-lang/Dazzle' }],
 			// Hand-written pages are edited here; the spec's pages set their own `editUrl`,
 			// pointing at the Dazzle repository they come from.
@@ -114,9 +114,11 @@ export default defineConfig({
 				// The phone's menu button, made to close in Safari before 17.
 				MobileMenuToggle: './src/components/MenuToggle.astro',
 			},
-			customCss: ['./src/styles/custom.css'],
-			expressiveCode: { shiki: { langs: [dazzle] } },
+			customCss: ['@fontsource-variable/archivo/wdth.css', '@fontsource-variable/jetbrains-mono/wght.css', './src/styles/custom.css'],
+			expressiveCode: { shiki: { langs: [dazzle] }, styleOverrides: { borderRadius: '0.25rem', frames: { shadowColor: 'transparent' } } },
 			head: [
+				// For a browser that shows no SVG icon.
+				{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '64x64', href: withBase('/favicon.png') } },
 				// The development docs repeat most of a release's pages, and a search engine
 				// should send a reader to the release's.
 				...(channel === 'next' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : []),

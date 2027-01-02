@@ -1,0 +1,12 @@
+fn squares(n: i32) -> List<i32> {
+    let mut list = List<i32>()
+    for i in 0..n {
+        list.push(i * i)
+    }
+    return list
+}
+
+on start() {
+    let numbers = squares(4)
+    println!("{}", numbers[3])
+}

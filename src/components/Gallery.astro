@@ -98,7 +98,7 @@ const items = [
 	.tile {
 		display: flex;
 		flex-direction: column;
-		border-radius: 0.8rem;
+		border-radius: var(--dz-radius);
 		overflow: hidden;
 		border: 1px solid var(--sl-color-gray-5);
 		background: var(--sl-color-gray-6);
@@ -112,13 +112,25 @@ const items = [
 	.tile:hover,
 	.tile:focus-visible {
 		transform: translateY(-3px);
-		border-color: var(--sl-color-accent);
+		border-color: var(--sl-color-gray-3);
 		box-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.6);
 	}
 	@media (min-width: 50rem) {
 		.tile.wide {
 			grid-column: span 2;
 			grid-row: span 2;
+		}
+	}
+	/* Four columns: the last two tiles share the last row. */
+	@media (min-width: 72rem) {
+		.dz-gallery {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.tile:nth-last-child(-n + 2) {
+			grid-column: span 2;
+		}
+		.tile:nth-last-child(-n + 2) .shot {
+			aspect-ratio: 16 / 7;
 		}
 	}
 	.shot {
@@ -151,10 +163,10 @@ const items = [
 	}
 	.lib {
 		font-size: var(--sl-text-xs);
-		color: var(--sl-color-accent-high);
-		background: var(--sl-color-accent-low);
+		color: var(--sl-color-gray-2);
+		background: var(--sl-color-gray-5);
 		padding: 0.1rem 0.5rem;
-		border-radius: 999px;
+		border-radius: var(--dz-radius);
 		white-space: nowrap;
 	}
 	.caption p {

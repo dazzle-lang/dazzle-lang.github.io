@@ -29,7 +29,7 @@ const SNIPPETS = path.join(SITE, 'src/snippets');
 const REPO = path.resolve(process.env.DAZZLE_REPO ?? path.join(SITE, '../Dazzle'));
 const DZ = path.resolve(process.env.DZ ?? path.join(REPO, 'target/release/dz'));
 const COMPILERS = ['g++', 'clang++'];
-const PLACEMENT_EXAMPLES = new Set(['order-reference', 'list-regions', 'receipt-transfer', 'region-steps']);
+const PLACEMENT_EXAMPLES = new Set(['order-reference', 'returned-list', 'list-regions', 'receipt-transfer', 'region-steps']);
 
 
 if (!fs.existsSync(DZ)) {
@@ -48,7 +48,10 @@ const firstLine = (cmd) => run(cmd, ['--version']).stdout.split('\n')[0].trim();
 const versions = {
 	dz: run(DZ, ['--version']).stdout.trim(),
 	dazzle_commit: run('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).stdout.trim(),
-	...Object.fromEntries(COMPILERS.map((c) => [c, firstLine(c)])),
+	// A compiler that is not here is missed only by a snippet with a C++ half.
+	...Object.fromEntries(
+		COMPILERS.filter((c) => !spawnSync(c, ['--version']).error).map((c) => [c, firstLine(c)]),
+	),
 };
 
 function record(command, result) {

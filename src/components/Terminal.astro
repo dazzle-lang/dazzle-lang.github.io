@@ -13,6 +13,7 @@ interface Props {
 	exit?: number;
 	title?: string;
 	compact?: boolean;
+	wrap?: boolean;
 }
 
 const props = Astro.props;
@@ -35,11 +36,8 @@ const status =
 		: null;
 ---
 
-<figure class:list={['dz-terminal', { compact: props.compact, 'wrap-output': props.captureKind === 'placements' }]} aria-label={props.title ?? 'Terminal output'}>
-	<div class="bar" aria-hidden="true">
-		<span class="dot"></span><span class="dot"></span><span class="dot"></span>
-		{props.title && <span class="title">{props.title}</span>}
-	</div>
+<figure class:list={['dz-terminal', { compact: props.compact, 'wrap-output': props.wrap || props.captureKind === 'placements' }]} aria-label={props.title ?? 'Terminal output'}>
+	{props.title && <div class="bar" aria-hidden="true"><span class="title">{props.title}</span></div>}
 	<pre>{command && <code><span class="prompt">$ </span><span class="command">{command}</span>{'\n'}</code>}<code set:html={body} />{status && <code class="status">{'\n'}{status}</code>}</pre>
 </figure>
 
@@ -47,10 +45,10 @@ const status =
 	/* Always a dark terminal, in both themes: it is a picture of a terminal. The colours are
 	   codespan's error red, warning yellow and help blue, as `dz` prints them. */
 	.dz-terminal {
-		--term-bg: #0f1117;
-		--term-bar: #1a1d26;
-		--term-fg: #d6d9e0;
-		--term-dim: #7d8494;
+		--term-bg: #0c0c10;
+		--term-bar: #1c1c23;
+		--term-fg: #dedcd6;
+		--term-dim: #92919a;
 		--ansi-red: #ff6b6b;
 		--ansi-yellow: #f7c548;
 		--ansi-green: #5fd38d;
@@ -58,11 +56,10 @@ const status =
 		--ansi-cyan: #4dd4e6;
 		--ansi-magenta: #e58cf5;
 		margin: 1.25rem 0;
-		border-radius: 0.6rem;
+		border-radius: var(--dz-radius);
 		overflow: hidden;
 		background: var(--term-bg);
-		border: 1px solid #2a2f3b;
-		box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.55);
+		border: 1px solid #32323b;
 	}
 	.bar {
 		display: flex;
@@ -70,28 +67,12 @@ const status =
 		gap: 0.4rem;
 		padding: 0.5rem 0.8rem;
 		background: var(--term-bar);
-		border-bottom: 1px solid #2a2f3b;
-	}
-	.dot {
-		width: 0.7rem;
-		height: 0.7rem;
-		border-radius: 50%;
-		background: #3a3f4c;
-	}
-	.dot:nth-child(1) {
-		background: #ff5f57;
-	}
-	.dot:nth-child(2) {
-		background: #febc2e;
-	}
-	.dot:nth-child(3) {
-		background: #28c840;
+		border-bottom: 1px solid #32323b;
 	}
 	.title {
-		margin-left: 0.6rem;
 		color: var(--term-dim);
 		font-size: var(--sl-text-xs);
-		font-family: var(--sl-font-system-mono);
+		font-family: var(--__sl-font-mono);
 	}
 	pre {
 		margin: 0;
@@ -100,7 +81,7 @@ const status =
 		background: transparent;
 		border: 0;
 		color: var(--term-fg);
-		font-family: var(--sl-font-system-mono);
+		font-family: var(--__sl-font-mono);
 		font-size: 0.8rem;
 		line-height: 1.45;
 	}

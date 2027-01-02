@@ -12,10 +12,10 @@ head:
     content: '{"@context":"https://schema.org","@type":"ComputerLanguage","name":"Dazzle","alternateName":"Dazzle programming language","url":"https://dazzle-lang.github.io/","description":"A safe systems language with the control of C++. It checks references at compile time, chooses where memory comes from, compiles to C, and uses C libraries straight from their headers.","license":"https://opensource.org/licenses/MIT","sameAs":"https://github.com/dazzle-lang/Dazzle"}'
 hero:
   title: A safe systems language for games, engines and tools
-  tagline: The control of C++, with references checked when you compile, no allocator to pass around, and C libraries used straight from their headers.
+  tagline: The control and speed of C++, with dangling references and data races caught when you compile. No garbage collector, no lifetimes to write and no allocator to pass around.
   actions:
     - text: Try this example
-      link: /playground/?example=keep-reference
+      link: /playground/?example=parallel-units
       icon: right-arrow
     - text: Take the tour
       link: /tour/overview/
@@ -23,111 +23,212 @@ hero:
 ---
 
 import Gallery from '../../components/Gallery.astro';
+import HomeBench from '../../components/HomeBench.astro';
 import ProofExample from '../../components/ProofExample.astro';
 import ParallelCompare from '../../components/ParallelCompare.astro';
+import Terminal from '../../components/Terminal.astro';
+
+<section class="home-section">
 
 <span id="what-dazzle-is"></span>
+<span id="what-it-gives-you"></span>
+
+## What sets Dazzle apart
+
+<div class="home-cards">
+	<article>
+		<h3>Threads without data races</h3>
+		<p>Put <code>parallel</code> before a loop and it runs on every core. If one thread could write memory that another is using, the program doesn't compile.</p>
+		<a href="/tour/threads/">Threads</a>
+	</article>
+	<article>
+		<h3>Memory safety without lifetimes</h3>
+		<p>References work like C++'s. Using one after its memory was freed or moved is a compile error, and there are no lifetimes to write.</p>
+		<a href="/tour/references/">References</a>
+	</article>
+	<article>
+		<h3>No garbage collector, no allocator</h3>
+		<p>Memory is freed at a known point. The compiler decides where each value lives, often in a region that is freed in one step.</p>
+		<a href="/tour/memory-placement/">Where memory comes from</a>
+	</article>
+	<article>
+		<h3>New code in a running game</h3>
+		<p><code>dz dev</code> puts what you changed into the program as it runs and keeps its state, even after you add a field to a struct.</p>
+		<a href="/tour/tooling/#new-code-in-a-running-program">Live code</a>
+	</article>
+	<article>
+		<h3>C and C++ libraries as they are</h3>
+		<p>Name a library's header and call it. There are no bindings to write, and <code>dz</code> builds the library from its sources.</p>
+		<a href="/tour/cpp-interop/">C and C++ libraries</a>
+	</article>
+	<article>
+		<h3>Desktop and browser</h3>
+		<p>The same program builds for Windows, Linux, macOS and the web. A debug build needs no C compiler, and a release build uses clang, GCC or MSVC.</p>
+		<a href="/project/status/#what-it-runs-on">What it runs on</a>
+	</article>
+</div>
+
+</section>
+
+<section class="home-section">
+
+<div class="home-split">
+<div>
+
 <span id="safe-code-without-a-borrow-checker"></span>
-
-## What Dazzle is
-
-Dazzle is a systems language for code where you care when memory is allocated and freed: games, engines and tools, and later embedded code. It compiles to C. A program with no `unsafe` code in it never reads freed memory, on one thread or many.
-
-In short:
-
-- **Memory is freed at a known point**, when the value that owns it goes away. There is no garbage collector.
-- **References work like C++'s.** Two may point at the same value, even while one changes it. What the compiler refuses is a reference used after its memory was freed or moved.
-- **No lifetimes.** A reference can't be stored in a struct, so there is nothing to annotate.
-- **No allocator.** The compiler decides where each value's memory comes from.
-
-## A reference that stays good
-
-The example at the top keeps a reference to the first score. Changing the score is fine: the value stays where it is, and `first` sees the new one. Pushing onto the list is different, because the list may move its items to a bigger block of memory. Use `first` after that push and the compiler refuses, naming the call:
-
-<details>
-<summary>See the error</summary>
-
-<ProofExample name="ended-reference" />
-
-</details>
-
-The compiler doesn't look inside `push` to know this. `push`'s signature says it may move the list's items, and every function that may free or move memory says so in the same way. [References](/tour/references/) explains how.
-
-## No allocator to pass around
-
-You write `List<i32>()` and never say where its memory comes from. The compiler decides. A value that stays inside one function goes in that function's **region**, memory that is freed all at once when the function returns. A value returned to the caller is built where the caller keeps it. The heap is used only when neither is safe.
-
-`dz placements` shows each choice. Here a `squares` function builds a list and returns it to `on start`:
-
-```text
-src/main.dz:2:20: List<i32>  result: where `squares`'s caller keeps it
-src/main.dz:10:19: squares  region: `on start`; drop skipped
-2 allocations, 1 in a region
-```
-
-[Where memory comes from](/tour/memory-placement/)
 
 ## Every core, one keyword
 
-Put `parallel` before a loop, or around calls that can run at the same time. Your types stay as they are, `Rc` included, and the compiler checks that while one thread writes something, no other touches it. [Threads](/tour/threads/)
+`parallel for` runs a loop's passes on every core. `parallel { }` runs several calls side by side, such as physics and animation.
+
+The compiler checks that while one thread writes something, no other touches it. Here every pass adds to the same `total`. In C++ that compiles, and can give a different answer on every run. In Dazzle it is an error that points at the line.
+
+Nothing is locked while the program runs, unless you ask for it. [More about threads](/tour/threads/)
+
+</div>
+<div>
+
+<ProofExample name="parallel-race" />
+
+</div>
+</div>
+
+### The same change in Rust
+
+Your types stay as they are when code goes parallel, `Rc` included.
 
 <ParallelCompare />
 
-<span id="what-it-gives-you"></span>
+</section>
+
+<section class="home-section">
+
+<span id="as-fast-as-the-c-you-would-write"></span>
+
+## As fast as C++, and often faster
+
+<HomeBench />
+
+</section>
+
+<section class="home-section home-split">
+<div>
+
+## A reference that stays good
+
+Here `first` points at a score inside a list. Changing the score is fine: the value stays where it is, and `first` sees the new one. Two references to one value are allowed, even while one of them changes it.
+
+Pushing onto the list is different, because the list may move its items to a bigger block of memory. Use `first` after that and the compiler refuses, naming the call.
+
+It knows this from `push`'s signature, which says the items may move. Every function that may free or move memory says so in the same way, and `dz fix` writes it for you. [More about references](/tour/references/)
+
+</div>
+<div>
+
+<ProofExample name="ended-reference" />
+
+</div>
+</section>
+
+<section class="home-section home-split">
+<div>
+
+## No allocator to pass around
+
+You write `List<i32>()` and never say where its memory comes from. A value that stays inside one function goes in that function's **region**, memory that is freed all at once when the function returns. A value returned to the caller is built where the caller keeps it, and never copied. The heap is used only when neither is safe.
+
+`dz placements` shows every choice. Here a `squares` function builds a list and returns it to `on start`, and the list is built once, in `on start`'s own region. [More about memory](/tour/memory-placement/)
+
+</div>
+<div>
+
+<ProofExample name="returned-list" showOutput={false} />
+<Terminal snippet="returned-list" captureKind="placements" />
+
+</div>
+</section>
+
+<section class="home-section">
+
 <span id="one-clause-for-everything-that-can-fail"></span>
+<span id="fast-rebuilds"></span>
 
-## The rest of the language
+## One tool for the whole job
 
-<div class="home-topics">
-	<section>
-		<h3>Cleanup at the end of the scope</h3>
-		<p>A type that owns something frees it when it goes away. It needs at most three special members: a constructor, <code>drop</code> and <code>clone</code>. <a href="/tour/ownership/">Ownership</a></p>
-	</section>
-	<section>
-		<h3>Errors as values</h3>
-		<p>A function that can fail says so in its signature, and one <code>or</code> clause handles errors and missing values alike. <a href="/tour/errors/">Errors</a></p>
-	</section>
-	<section>
-		<h3>A compiler that helps</h3>
-		<p><code>dz explain</code> explains an error, <code>dz fix</code> applies the fixes the compiler is sure of, and <code>dz check --format=json</code> gives both to scripts and coding agents. <a href="/tour/tooling/">Tools</a> · <a href="/start/agents/">Coding agents</a></p>
-	</section>
+<div class="home-cards">
+	<article>
+		<h3>Errors that explain themselves</h3>
+		<p>Every error has a code. <code>dz explain</code> says what the rule is and why, and <code>dz fix</code> applies the fixes the compiler is sure of.</p>
+		<a href="/tour/tooling/">Tools</a>
+	</article>
+	<article>
+		<h3>Tests, benchmarks and a profiler</h3>
+		<p>They come with <code>dz</code>, and so does the formatter. <code>{'dz run --profile'}</code> prints where the time went, by function and line.</p>
+		<a href="/tour/tooling/#profiling">Profiling</a>
+	</article>
+	<article>
+		<h3>Ready for coding agents</h3>
+		<p><code>{'dz check --format=json'}</code> gives every error and its fix as data, for scripts and for the agent that writes code with you.</p>
+		<a href="/start/agents/">Coding agents</a>
+	</article>
 </div>
 
-## Fast rebuilds
+</section>
 
-While you work, `dz` makes the machine code itself, by Cranelift, so a small edit is built again in a fraction of a second. A release build is C, which clang, GCC or MSVC optimises. `dz dev` puts new code in a program [as it runs](/tour/tooling/#new-code-in-a-running-program), its state kept. [Why C](/start/why-dazzle/#why-compile-to-c)
+<section class="home-section">
 
-## C libraries as they are
-
-Name a library's headers in the project's manifest, and call its functions, structs and constants from Dazzle with no bindings to write. `dz` builds the library from its sources, or with its own CMake. A C++ library works from its header too, through C wrappers `dz` writes. Debuggers and profilers show your `.dz` files, not the generated C. [C and C++ libraries](/tour/cpp-interop/)
+<span id="c-libraries-as-they-are"></span>
 
 ## Built with Dazzle
 
-Runnable projects on raylib, SDL3, sokol and Box2D. Each one has its Dazzle source and the manifest that brings in its libraries.
+Each of these is a project you can copy, with its Dazzle source and the manifest that brings in its C libraries. There is also a [roguelike of eleven thousand lines](https://github.com/dazzle-lang/Dazzle/tree/master/examples/roguelike), which runs on the desktop and in a browser.
 
 <Gallery />
 
+</section>
+
+<section class="home-section">
+
 ## Install
+
+<div class="home-commands">
+<div>
 
 On Linux or macOS:
 
-```bash
+```bash frame="none"
 curl -fsSL https://dazzle-lang.github.io/install.sh | sh
 ```
 
+</div>
+<div>
+
 On Windows, in PowerShell:
 
-```powershell
+```powershell frame="none"
 irm https://dazzle-lang.github.io/install.ps1 | iex
 ```
 
+</div>
+</div>
+
 Then run `dz new hello`, `cd hello` and `dz run`. [Installing Dazzle](/start/install/)
 
+</section>
+
+<section class="home-section home-split">
+<div>
+
 <span id="bugs-c-lets-through"></span>
-<span id="as-fast-as-the-c-you-would-write"></span>
 
 ## Before you choose it
+
+</div>
+<div>
 
 Dazzle is young, at 0.6, and still changing. Its standard library is small next to C++'s or Rust's. Its safety has costs too: no references in structs, signatures that say what they may free, and a check on every index. [Why Dazzle](/start/why-dazzle/#what-it-costs) lists them.
 
 [Why Dazzle](/start/why-dazzle/) · [Specification](/spec/) · [Benchmarks](/project/benchmarks/) · [Roadmap](/project/roadmap/) · [GitHub](https://github.com/dazzle-lang/Dazzle)
+
+</div>
+</section>

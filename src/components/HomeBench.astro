@@ -1,0 +1,173 @@
+---
+// Every whole-program benchmark of the newest release, each as its time next to the same
+// program in C++. The words count what the run says, so a new run never leaves them wrong.
+const files = import.meta.glob('../data/benchmarks/*.json', { import: 'default', eager: true });
+const order = (r) => `${r.date} ${r.time ?? ''} ${r.commit}`;
+const run = Object.values(files).sort((a, b) => (order(a) < order(b) ? -1 : 1)).at(-1);
+
+const NAMES = {
+	astar: 'A* search',
+	double_buffer: 'Event queue',
+	ecs: 'ECS battle',
+	ecs_frames: 'ECS game, by frame',
+	expr: 'Parser and evaluator',
+	frame: 'Draw list, by frame',
+	frame_systems: 'Frame of several systems',
+	frame_temps: 'Frame of temporaries',
+	generics: 'Generic code',
+	json: 'JSON reader and writer',
+	load_once: 'Large temporary',
+	nbody: 'N-body, on every core',
+	parse_then_build: 'Parse, then build',
+	raytrace: 'Ray tracer',
+	short_threads: 'Short threads',
+	words: 'Word count',
+};
+// Rust's half is sometimes written more than one way: the fastest is the one to beat.
+const rust = Object.fromEntries(
+	run.rust.map((r) => [r.program, Math.min(...Object.values(r.versions).map((v) => v.median))]),
+);
+const rows = run.results
+	.filter((r) => r.cxx === 'clang++')
+	.map((r) => ({
+		name: NAMES[r.program] ?? r.program,
+		ratio: r.dazzle.median / r.cpp.median,
+		ms: [r.dazzle.median, r.cpp.median].map((s) => Math.round(s * 1000)),
+		beatsRust: r.dazzle.median < rust[r.program],
+		lighter: r.dazzle.peak_kib < r.cpp.peak_kib,
+	}))
+	.sort((a, b) => a.ratio - b.ratio);
+const count = (key) => rows.filter(key).length;
+const all = (n) => (n === rows.length ? `all ${n}` : String(n));
+const MAX = Math.max(1.15, ...rows.map((r) => r.ratio + 0.05));
+const pct = (v) => `${((v / MAX) * 100).toFixed(2)}%`;
+---
+
+<div class="hb not-content">
+	<div class="words">
+		<p>
+			{rows.length} whole programs, each written in Dazzle, C++ and Rust, and built with matching flags.
+			Dazzle {run.version} is faster than C++ in {all(count((r) => r.ratio < 1))} of them and faster than Rust in{' '}
+			{all(count((r) => r.beatsRust))}, and it uses less memory than C++ in {all(count((r) => r.lighter))}.
+		</p>
+		<p>
+			The C++ is written as most people write it, with the standard containers. Every index in Dazzle is
+			checked, in these builds too.
+		</p>
+		<p><a href="/project/benchmarks/">All the benchmarks</a></p>
+	</div>
+	<figure>
+		<figcaption>Dazzle's time next to C++'s. Shorter is faster.</figcaption>
+		<ul style={`--one: ${pct(1)}`}>
+			{rows.map((r) => (
+				<li title={`${r.name}: ${r.ms[0]} ms in Dazzle, ${r.ms[1]} ms in C++`}>
+					<span class="name">{r.name}</span>
+					<span class="track"><span class="bar" style={`width: ${pct(r.ratio)}`} /></span>
+					<span class="value">{r.ratio.toFixed(2)}×</span>
+				</li>
+			))}
+			<li class="axis" aria-hidden="true"><span /><span class="track"><span class="one">C++ = 1</span></span><span /></li>
+		</ul>
+		<p class="how">Both built by clang, on Linux. Median of ten runs.</p>
+	</figure>
+</div>
+
+<style>
+	.hb {
+		display: grid;
+		gap: 2rem clamp(2rem, 5vw, 4.5rem);
+		margin-block-start: 1.5rem;
+	}
+	.words p {
+		max-width: 60ch;
+		margin: 0 0 1rem;
+		line-height: 1.75;
+		color: var(--sl-color-gray-2);
+	}
+	.words a {
+		color: var(--sl-color-white);
+		text-underline-offset: 0.2em;
+	}
+	figure {
+		min-width: 0;
+		margin: 0;
+	}
+	figcaption,
+	.how {
+		margin: 0 0 1rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.how {
+		margin: 0.5rem 0 0;
+	}
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		display: grid;
+		grid-template-columns: 11rem minmax(0, 1fr) 3.25rem;
+		gap: 0.75rem;
+		align-items: center;
+		height: 1.65rem;
+		font-size: var(--sl-text-sm);
+	}
+	li:not(.axis):hover {
+		background: var(--sl-color-gray-6);
+	}
+	.name {
+		overflow: hidden;
+		color: var(--sl-color-gray-2);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.track {
+		position: relative;
+		display: flex;
+		align-items: center;
+		height: 100%;
+	}
+	/* Where C++ is, in every row. */
+	.track::after {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		left: var(--one);
+		border-inline-start: 1px solid var(--sl-color-gray-4);
+	}
+	.bar {
+		height: 0.7rem;
+		border-radius: 0 0.2rem 0.2rem 0;
+		background: var(--sl-color-gray-3);
+	}
+	.value {
+		color: var(--sl-color-white);
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+	}
+	.axis .track::after {
+		inset-block: 0 70%;
+	}
+	.one {
+		position: absolute;
+		left: var(--one);
+		translate: -50% 0.15rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+		white-space: nowrap;
+	}
+	@media (max-width: 30rem) {
+		li {
+			grid-template-columns: 8.5rem minmax(0, 1fr) 2.75rem;
+			gap: 0.5rem;
+		}
+	}
+	@media (min-width: 60rem) {
+		.hb {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+			align-items: start;
+		}
+	}
+</style>

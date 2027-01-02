@@ -19,6 +19,8 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@fontsource-variable/archivo": "^6.0.3",
+    "@fontsource-variable/jetbrains-mono": "^6.0.3",
     "@lezer/highlight": "^1.2.5",
     "astro": "^7.2.10",
     "codemirror": "^6.0.2",
